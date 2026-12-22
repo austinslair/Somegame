@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { City, SPIRE, BRIDGE, LOFT, HOUSE, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
+import { City, S, SPIRE, BRIDGE, LOFT, HOUSE, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
 const city = new City(), idle = () => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false });
 const run = (p, s, f) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, f(t)); };
 
@@ -31,14 +31,19 @@ test('swinging down an avenue makes ground and never enters a wall', () => {
   assert.equal(inside, 0); assert.ok(swings > 4, `${swings} swings`); assert.ok(p.pos.z < 1500 - 350, `only reached ${p.pos.z}`); assert.ok(maxS > 24 && maxS < 80);
 });
 test('the loft window opens, and only then can you climb in', () => {
-  const p = new Player(city), walk = () => { p.place(2014.5, 5.05, -138.6); run(p, .5, () => ({ ...idle(), mz: -1 })); };
-  walk(); assert.ok(p.pos.z > -140.2, `closed: ${p.pos.z}`); city.setWindow(1, true); walk(); assert.ok(p.pos.z < -142 && Math.abs(p.pos.y - 5) < .2, `open: ${p.pos.z},${p.pos.y}`); city.setWindow(1, false);
+  const L = city.windows.findIndex(w => !w.sash), p = new Player(city), walk = () => { p.place(2014.5, 5.05, -138.6); run(p, .5, () => ({ ...idle(), mz: -1 })); };
+  walk(); assert.ok(p.pos.z > -140.2, `closed: ${p.pos.z}`); city.setWindow(L, true); walk(); assert.ok(p.pos.z < -142 && Math.abs(p.pos.y - 5) < .2, `open: ${p.pos.z},${p.pos.y}`); city.setWindow(L, false);
 });
 test('the house: front door, stairs to the bedroom floor, and the bedroom window', () => {
   const p = new Player(city), go = (x, z, s = 6) => run(p, s, () => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < .3 ? idle() : { ...idle(), mx: dx / d * .5, mz: dz / d * .5 }; });
   p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128, 2); assert.ok(p.pos.z > -126.2, 'the door is shut'); city.setDoor(true); p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128); assert.ok(p.pos.z < -127, `door ${p.pos.z}`); go(2409.3, -127.6, 1); go(2411, -127.7, 1.5); go(2411, -137); assert.ok(Math.abs(p.pos.y - HOUSE.up) < .1, `stairs ${JSON.stringify(p.pos)}`);
   go(2409.3, -137.5, 2); go(2409.3, -133.8, 2); go(2406.5, -133.8, 2); assert.ok(p.pos.x < 2407.5 && p.pos.y > 4, `bedroom ${JSON.stringify(p.pos)}`);
   const climb = () => { p.place(2405.1, 4.05, -124.6); go(2405.1, -128, 1.2); return p.pos.z; }; assert.ok(climb() > -126.2); city.setWindow(0, true); assert.ok(climb() < -127 && p.pos.y > 4, JSON.stringify(p.pos)); city.setWindow(0, false);
+});
+test('nothing grows or lies in the road, and lawns stop at the pavement', () => {
+  let bad = []; for (const c of city.chunks.values()) { for (let k = 0; k < c.trees.length; k += 4) if (c.trees[k + 1] < .1 && Math.abs(c.trees[k + 2] - BRIDGE.z) > 30 && city.paved(c.trees[k], c.trees[k + 2])) bad.push(['tree', c.trees[k], c.trees[k + 2]]);
+    for (const A of [c.main, c.near]) for (let k = 0; k < A.length; k += 11) if (A[k + 9] === S.GRASS) for (const sx of [-.5, .5]) for (const sz of [-.5, .5]) if (city.paved(A[k] + A[k + 3] * sx, A[k + 2] + A[k + 5] * sz, 3.9)) bad.push(['lawn', A[k], A[k + 2]]); }
+  assert.deepEqual(bad.slice(0, 5), []);
 });
 test('every lift lands on open floor', () => {
   for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }

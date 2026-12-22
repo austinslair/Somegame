@@ -25,7 +25,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
 - Ten story missions in three parts, with a decision that changes the ending and a final boss, four timed line runs with best times, street calls, and thirty harbour lights to relight
 - A working phone: Squall (an in-game social feed whose people are made up and answer what you post), a camera with selfies, texts and calls, a map with pins, jobs, music, suits, and a keyboard you can touch or type on. Nothing leaves the game
-- Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door that opens, a small sliding bedroom window you crawl through from the porch roof, and a bed that changes the time of day
+- Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door on a real hinge with a handle you grip, three upstairs sash windows you pull up and down by hand (climb in from the porch roof), and a bed that changes the time of day
 - People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
 - Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
 - A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it

@@ -40,6 +40,11 @@ export class Sound {
     else if (k === 'bend') this.tone(240, .07, 'triangle', .06, .7);
     else if (k === 'grab') this.hiss(360, .09, .09, 1.2);
     else if (k === 'mantle') this.hiss(500, .2, .12, .8, 'bandpass', 2);
+    else if (k === 'latch') { this.hiss(3200, .03, .1 * x); this.tone(1150, .035, 'square', .035 * x, .7); }
+    else if (k === 'shut') { this.hiss(260, .13, .3 * x, 1.2, 'lowpass', .6); this.tone(96, .14, 'sine', .3 * x, .6); this.hiss(3000, .03, .08 * x); }
+    else if (k === 'stop' || k === 'knock') { this.hiss(420, .07, .16 * x, 1.2, 'lowpass', .6); this.tone(150, .07, 'triangle', .1 * x, .6); }
+    else if (k === 'creak') this.tone(310 + Math.random() * 90, .16, 'sawtooth', .008 * x, 1.18);
+    else if (k === 'rub') this.hiss(760 + Math.random() * 160, .13, .055 * x, 2, 'bandpass', 1.1);
     else if (k === 'window') { this.hiss(420, .32, .12, 3, 'bandpass', 1.6); this.tone(170, .1, 'triangle', .12, .6); }
     else if (k === 'maskOn') { this.hiss(900, .16, .14, 1); this.tone(520, .1, 'sine', .06, 1.5, this.c.currentTime + .1); this.tone(1040, .16, 'sine', .05, 0, this.c.currentTime + .2); }
     else if (k === 'maskOff') { this.hiss(1500, .3, .13, .8, 'bandpass', .35); this.tone(700, .16, 'sine', .05, .5); }

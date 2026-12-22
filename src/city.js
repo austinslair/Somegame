@@ -106,6 +106,11 @@ export class City {
     return a < 0 || b < 0 || a >= CIN || b >= CJN ? 0 : this.cells[b * CIN + a];
   }
 
+  // is there a road here? the same rule the ground is painted by
+  paved(x, z, m = 0) {
+    const at = (a, b) => this.cell(Math.floor(a / AV), Math.floor(b / ST)) === 1; if (!(at(x + 16, z + 10) || at(x - 16, z + 10) || at(x + 16, z - 10) || at(x - 16, z - 10))) return false;
+    return Math.abs(((x + 90) % 180 + 180) % 180 - 90) < 15 + m || Math.abs(((z + 45) % 90 + 90) % 90 - 45) < 9 + m;
+  }
   // ---- city plan
   #layout() {
     for (let j = CJ0; j < CJ0 + CJN; j++) for (let i = CI0; i < CI0 + CIN; i++) {
@@ -122,6 +127,8 @@ export class City {
       else if (t === 2) this.#park(x0, z0, x1, z1, r);
       else if (t === 4 || t === 5) this.#shore(x0, z0, x1, z1, r, t);
     }
+    // trees scattered over the parks and the waterfront keep off the streets that run along their edges
+    for (const c of this.chunks.values()) { const T = c.trees, K = []; for (let k = 0; k < T.length; k += 4) if (T[k + 1] > 0 || !this.paved(T[k], T[k + 2], 1.2)) K.push(T[k], T[k + 1], T[k + 2], T[k + 3]); c.trees = K; }
     this.#bridge();
     this.#house();
     this.#loft();
@@ -347,7 +354,7 @@ export class City {
   #park(x0, z0, x1, z1, r) {
     const lake = (x, z) => ((x + 60) / 190) ** 2 + ((z + 1300) / 150) ** 2 < 1.15;
     for (let k = 0; k < 34; k++) { const x = x0 + r() * AV, z = z0 + r() * ST; if (!lake(x, z) && Math.abs(Math.sin(x * .012 + z * .009)) > .16) this.tree(x, z, .9 + r() * .9); }
-    for (let k = 0; k < 3; k++) { const x = x0 + r() * AV, z = z0 + r() * ST; if (!lake(x, z)) { this.prop(x, 0, z, 2, .45, .6, 0x7a5a3a, 0, true); this.prop(x + 3, 0, z, .14, 4, .14, 0x33413f); this.prop(x + 3, 4, z, .5, .5, .5, 0xffd9a0, S.GLOW); } }
+    for (let k = 0; k < 3; k++) { const x = x0 + 21 + r() * (AV - 46), z = z0 + 15 + r() * (ST - 30); if (!lake(x, z)) { this.prop(x, 0, z, 2, .45, .6, 0x7a5a3a, 0, true); this.prop(x + 3, 0, z, .14, 4, .14, 0x33413f); this.prop(x + 3, 4, z, .5, .5, .5, 0xffd9a0, S.GLOW); } }
     if (r() < .1) { const x = x0 + 90, z = z0 + 45; if (!lake(x, z)) { for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.prop(x + a, 0, z + b, .6, 4, .6, 0xd8cfbc, 0, true); this.box(x - 6.5, 4, z - 6.5, x + 6.5, 4.6, z + 6.5, 0x5f8a7c, 0); this.box(x - 4, 4.6, z - 4, x + 4, 5.8, z + 4, 0x5f8a7c, 0); } }
   }
   #shore(x0, z0, x1, z1, r, t) {
@@ -413,10 +420,10 @@ export class City {
   // the row: narrow two-storey frame houses, each with its gable to the street
   #homeBlock(z0, r) {
     const W = 8.6, tone = [0x6d7a58, 0x9a6a62, 0x3f638c, 0xa89a72, 0x7c5f79, 0x5f7f7a, 0xa5754d, 0x8b8f93, 0x74503f]; let k = 0;
-    for (const x of [2360.6, 2371, 2381.4, 2391.6, 2420.6, 2431, 2441.4, 2451.8, 2462.2, 2472.6, 2483, 2492.6]) if (x + W < 2501.5) this.#cottage(x, W, -140.5, -128, 1, tone[(k++ * 4 + 1) % 9], r);
-    for (let q = 0; q < 13; q++) this.#cottage(2360.6 + q * 10.6, W, z0 + 5, z0 + 17, -1, tone[(q * 4 + 3) % 9], r);
+    for (const x of [2360.6, 2371, 2381.4, 2391.6, 2420.6, 2431, 2441.4, 2451.8, 2462.2, 2472.6, 2483, 2492.6]) if (x + W < 2501.5) this.#cottage(x, W, -140.5, -128, 1, tone[(k++ * 4 + 1) % 9], r, 20.4);
+    for (let q = 0; q < 13; q++) this.#cottage(2360.6 + q * 10.6, W, z0 + 7.5, z0 + 19.5, -1, tone[(q * 4 + 3) % 9], r, 7.5);
   }
-  #cottage(x, w, a, b, side, col, r) {
+  #cottage(x, w, a, b, side, col, r, yard) {   // yard: how far the lawn may run before the pavement
     const f = side > 0 ? b : a, C = S.CLAP, N = { near: true, solid: false }, trim = 0xcfc9ba, dark = 0x2a2d30, seed = Math.floor(r() * 900), H = 6.9, mir = r() < .5 ? 1 : -1, cx = x + w / 2, zf = d => f + side * d, bx = (x0, y0, d0, x1, y1, d1, c, st = 0, o = N) => this.box(x0, y0, Math.min(zf(d0), zf(d1)), x1, y1, Math.max(zf(d0), zf(d1)), c, st, o);
     this.box(x, 0, a, x + w, H, b, col, C, { seed }); this.roofs.push({ axis: 'z', x0: x, x1: x + w, z0: a, z1: b, y: H, h: w * .56, over: .5, wall: col, col: pick(r, [0x35373a, 0x3b332e, 0x2f3638]), vent: side });
     // the front room steps forward under its own low gable
@@ -432,7 +439,7 @@ export class City {
     for (let q = 0; q < 3; q++) bx(dx - .85, 0, D, dx + .85, .5 - q * .17, D + .75 + q * .3, 0x7a756b, 0, { near: true }); for (const s of [-1, 1]) { bx(dx + s * .82 - .03, .5, D + .1, dx + s * .82 + .03, 1.45, D + .16, trim); bx(dx + s * .82 - .03, 0, D + 1.28, dx + s * .82 + .03, 1.05, D + 1.34, trim); for (let q = 0; q < 5; q++) bx(dx + s * .82 - .035, 1.36 - q * .085, D + .12 + q * .24, dx + s * .82 + .035, 1.43 - q * .085, D + .38 + q * .24, trim); }
     // downpipe, bins, path, grass and a hedge under the window
     const px = mir > 0 ? x + w - .34 : x + .34, pc = 0x5c5a54; bx(px - .04, .32, D + .02, px + .04, h - .3, D + .1, pc); bx(px - .04, h + .75, .02, px + .04, H - .25, .1, pc); for (let q = 0; q < 2; q++) { const u = cx + mir * (w / 2 - .34 - q * .72), c = [0x1f3142, 0x24382c][q]; bx(u - .28, .06, D + .5, u + .28, .92, D + 1.1, c, 0, { near: true }); bx(u - .31, .92, D + .45, u + .31, 1, D + 1.13, c); }
-    bx(dx - .75, 0, D + 1.3, dx + .75, .025, 21, 0x8a847a); bx(x - .6, 0, D, x + w + .6, .018, 20.4, 0x4e6530, S.GRASS); for (let q = 0; q < 3; q++) this.tree(wx - 1.1 + q * 1.1, zf(D + .7), .16 + r() * .05); if (r() < .6) this.tree(x + (mir > 0 ? 1.6 : w - 1.6), zf(8 + r() * 6), .6 + r() * .3); this.box(cx - mir * 2.2 - .45, H + 1, f - side * 8 - .4, cx - mir * 2.2 + .45, H + w * .56 + .7, f - side * 8 + .4, 0x6e4a3c, 0, { near: true });
+    bx(dx - .75, 0, D + 1.3, dx + .75, .025, yard + (yard > 9 ? .6 : 0), 0x8a847a); bx(x - .4, 0, D, Math.min(2501, x + w + .4), .018, yard, 0x4e6530, S.GRASS); for (let q = 0; q < 3; q++) this.tree(wx - 1.1 + q * 1.1, zf(D + .7), .16 + r() * .05); if (r() < .6) this.tree(x + (mir > 0 ? 1.6 : w - 1.6), zf(yard > 9 ? 8 + r() * 6 : 5), yard > 9 ? .6 + r() * .3 : .42 + r() * .12); this.box(cx - mir * 2.2 - .45, H + 1, f - side * 8 - .4, cx - mir * 2.2 + .45, H + w * .56 + .7, f - side * 8 + .4, 0x6e4a3c, 0, { near: true });
     this.buildings.push({ x: cx, z: (a + b) / 2, w, d: b - a, h: H, open: false });
   }
   // two real storeys: hall and stairs in the middle, living room and laundry west, kitchen east, bedrooms and bath above
@@ -449,8 +456,8 @@ export class City {
       this.wall('z', z1 - .3, z1 - .25, x0 + .25, hr, lo, hi, fw, l, I, N); this.wall('z', ze - .3, ze - .25, xm, x1 - .25, lo, hi, fe, l, I, N); this.wall('z', z0 + .25, z0 + .3, x0 + .25, x1 - .25, lo, hi, b, l, I, N); this.wall('x', x0 + .25, x0 + .3, z0 + .25, z1 - .25, lo, hi, w, l, I, N); this.wall('x', x1 - .3, x1 - .25, z0 + .25, ze - .25, lo, hi, we, l, I, N);
       for (const [a, c, y, t] of w) pane('x', x0 + .12, a, c, y, t); for (const [a, c, y, t] of we) pane('x', x1 - .12, a, c, y, t); for (const [a, c, y, t] of b) pane('z', z0 + .12, a, c, y, t);
     }
-    pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', z1 - .12, 2408.75, 2410.05, 5.1, 6.9); pane('z', ze - .12, 2413, 2416.6, .9, 2.9); pane('z', ze - .12, 2413.9, 2415.7, 5.1, 6.7);
-    this.opening(2404.4, 2405.8, 4.9, 6.5, z1 - .12); this.windows[this.windows.length - 1].sash = true;
+    pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', ze - .12, 2413, 2416.6, .9, 2.9); 
+    this.opening(2404.4, 2405.8, 4.9, 6.5, z1 - .12); this.opening(2408.75, 2410.05, 5.1, 6.9, z1 - .12); this.opening(2413.9, 2415.7, 5.1, 6.7, ze - .12); for (const w of this.windows) { w.sash = true; for (const x of [w.x0 + .02, w.x1 - .02]) P(x, w.y0, w.z, .05, w.y1 - w.y0, .23, trim); P((w.x0 + w.x1) / 2, w.y1 - .03, w.z, w.x1 - w.x0, .05, .23, trim); P((w.x0 + w.x1) / 2, w.y0 - .02, w.z, w.x1 - w.x0, .03, .25, trim); }
     this.door = { x0: 2408.5, x1: 2410.2, y0: 0, y1: 2.7, z: z1 - .12, open: false, o: this.col.length }; this.solid(2408.5, 0, z1 - .18, 2410.2, 2.7, z1 - .06); this.points.push({ kind: 'door', label: 'Open the door', x: 2409.35, y: .3, z: z1 + .1 });
     this.box(2408.5, 0, z1 - .25, 2410.2, .3, z1, 0x8a7f6c, 0, { near: true }); this.box(2408.55, .3, z1 - .22, 2410.15, .315, z1 - .02, 0xb9a26a, 0, N); this.box(2408.24, 0, z1 - .72, 2410.24, .17, z1 - .31, wood, I);   // the sill the door closes on, level with the porch, and a step down into the hall
     // corner boards, water table, casings, chimney
@@ -497,7 +504,7 @@ export class City {
     this.solid(2414.85, 0, -114.3, 2416.75, 1.1, -109.7); this.solid(2415, 1.1, -114.1, 2416.6, 1.75, -111);
     this.item('cargo', 2406.9, .03, -118.6, .35, { out: true }); this.solid(2406.5, 0, -119.1, 2407.6, .7, -117.3); this.item('bike', 2415.3, .02, -127.1, Math.PI / 2, { out: true, c: 0x2c6a86, rz: 0 });
     this.points.push({ kind: 'wash', label: 'Wash your suit', x: 2403.8, y: 0, z: -137.9 }, { kind: 'suits', label: 'Change suit', x: 2406.4, y: U, z: -133.6 }, { kind: 'bed', label: 'Rest until later', x: 2404.9, y: U, z: -131.6 },
-      { kind: 'window', win: this.windows.length - 1, label: 'Open the window', x: 2405.1, y: U, z: z1 }, { kind: 'talk', who: 'dalia', label: 'Talk to Dalia', x: 2413.9, y: 0, z: -137 }, { kind: 'talk', who: 'bash', label: 'Talk to Bash', x: 2405.7, y: 0, z: -118.4 });
+      ...this.windows.map((w, i) => ({ kind: 'window', win: i, label: 'Open the window', x: (w.x0 + w.x1) / 2, y: U, z: w.z })), { kind: 'talk', who: 'dalia', label: 'Talk to Dalia', x: 2413.9, y: 0, z: -137 }, { kind: 'talk', who: 'bash', label: 'Talk to Bash', x: 2405.7, y: 0, z: -118.4 });
     this.stats.enterable++; this.buildings.push({ x: 2410, z: -133, w: 16, d: 14, h: 13.4, open: true });
   }
 
@@ -686,7 +693,9 @@ export class City {
     return { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: ax === 0 ? sg : 0, ny: ax === 1 ? sg : 0, nz: ax === 2 ? sg : 0, top: bo < 0 ? 0 : b[bo + 4], o: bo };
   }
   // the window's collider drops out of the way while it is open
-setWindow(i, open) { const b = this.cb, w = this.windows[i]; w.open = open; if (w.sash) { b[w.o + 1] = open ? w.y0 + (w.y1 - w.y0) * .53 : w.y0; return; } b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
+  setWindow(i, open) { const b = this.cb, w = this.windows[i]; if (w.sash) return this.setSash(i, open ? 1 : 0); w.open = open; b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
+  // a sash part way up: a is 0 shut to 1 full
+  setSash(i, a) { const w = this.windows[i]; w.open = a > .88; this.cb[w.o + 1] = w.y0 + (w.y1 - w.y0) * .53 * a; }
   setDoor(open) { const d = this.door, b = this.cb; d.open = open; b[d.o + 1] = open ? -60 : d.y0; b[d.o + 4] = open ? -59 : d.y1; }
   // are you at an open sash, where the only way through is on your knees?
   crawl(p) { for (const w of this.windows) if (w.sash && w.open && Math.abs(p.x - (w.x0 + w.x1) / 2) < 1 && Math.abs(p.z - w.z) < 1.15 && p.y > w.y0 - 1.3 && p.y < w.y0 + .6) return true; return false; }
