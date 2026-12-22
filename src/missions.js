@@ -39,7 +39,7 @@ export const MISSIONS = [
     rings('Cross the bridge to Queens', () => [[640, 22, -360], [820, 36, -360], [1080, 58, -360], [1180, 66, -345], [1385, 48, -360], [1590, 66, -345], [1800, 46, -355], [1985, 28, -345], [1980, 20, -230]]),
     go("Go home: Marsh's Wash & Net", loftDoor, 7), say([TEO, 'Two lines, no broken bones. Your grandmother would have yelled at both of us. Come in, you smell like a bilge.']) ] },
   { id: 2, name: 'Salt and Soap', brief: 'Clean the suit and find out who owns the machines.', start: loftDoor, time: 'dawn', steps: [
-    say([TEO, 'River salt eats sailcloth. A filthy suit charges your pulse at half speed, so wash it when it looks bad. Machine four. The others bite.']),
+    say([TEO, 'River salt eats sailcloth. A filthy suit charges your pulse at half speed, so wash it when it looks bad. Machine four. The others bite. And helmets off indoors, if you like. Nobody here will tell.']),
     use('Wash your suit at the machines', 'wash'), use('Pick a suit from the rail', 'suits'),
     say([PRI, "I traced the crane signals. They're coming from the Almanac Spire: the tide-forecasting computer."], [INE, 'The thing that prints the tide tables?'], [PRI, 'It has been ordering steel. A lot of steel.']),
     fight('Machines on the street. Knock them down', [2070, 0, -90], [[2, 0], [2, 1]]), say([TEO, 'Not in front of my shop!']) ] },

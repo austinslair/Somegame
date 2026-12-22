@@ -4,16 +4,21 @@ import { merge, M, litMaterial } from './shading.js';
 
 // slots: 0 coat, 1 trousers, 2 dark trim, 3 accent, 4 lens, 5 metal, 6 fin tip
 export const SUITS = [
-  { id: 'gannet', name: 'Gannet', head: 'hood', need: 0, note: 'The first one. Sailcloth coat, saffron hood, ink-dipped fins.', c: [0xeee6d2, 0x4a5458, 0x17191c, 0xe9a93c, 0x6fd6c8, 0x8f9797, 0x17191c] },
-  { id: 'dockhand', name: 'Dockhand', head: 'brim', need: 2, note: 'Hi-vis orange oilskin with a wide storm brim.', c: [0xd9651f, 0x3c3a36, 0x26231f, 0xd9d5bd, 0xffd27a, 0xa7a294, 0xd9d5bd] },
-  { id: 'nightwatch', name: 'Night Watch', head: 'hood', need: 4, note: 'Tarred black with teal piping. Made for after dark.', c: [0x1d2b30, 0x11181b, 0x0b0d0f, 0x37a596, 0xffb85a, 0x55656a, 0x37a596] },
-  { id: 'brass', name: 'Hardhat Diver', head: 'dome', need: 6, note: "Teo's old salvage helmet over canvas.", c: [0xa98a5a, 0x6f5b3f, 0x33291d, 0xc98f2e, 0xbdf3e6, 0xc99b3c, 0x33291d] },
-  { id: 'tug', name: 'Tug Captain', head: 'brim', need: 8, note: 'Bottle green wool, cream stack band.', c: [0x2f5c46, 0x2a2d30, 0x15191a, 0xe8dfc6, 0xffc766, 0xb08d4c, 0xe8dfc6] },
+  { id: 'gannet', name: 'Gannet', head: 'hood', need: 0, note: 'The first one. Cream polyester shell, saffron hood, ink-dipped fins.', c: [0xeee6d2, 0x4a5458, 0x17191c, 0xe9a93c, 0x6fd6c8, 0x8f9797, 0x17191c] },
+  { id: 'dockhand', name: 'Dockhand', head: 'brim', need: 2, note: 'Hi-vis orange polyester with a wide storm brim.', c: [0xd9651f, 0x3c3a36, 0x26231f, 0xd9d5bd, 0xffd27a, 0xa7a294, 0xd9d5bd] },
+  { id: 'nightwatch', name: 'Night Watch', head: 'hood', need: 4, note: 'Black polyester twill with teal piping. Made for after dark.', c: [0x1d2b30, 0x11181b, 0x0b0d0f, 0x37a596, 0xffb85a, 0x55656a, 0x37a596] },
+  { id: 'brass', name: 'Hardhat Diver', head: 'dome', need: 6, note: "Teo's old salvage helmet over a tan polyester suit.", c: [0xa98a5a, 0x6f5b3f, 0x33291d, 0xc98f2e, 0xbdf3e6, 0xc99b3c, 0x33291d] },
+  { id: 'tug', name: 'Tug Captain', head: 'brim', need: 8, note: 'Bottle green polyester, cream stack band.', c: [0x2f5c46, 0x2a2d30, 0x15191a, 0xe8dfc6, 0xffc766, 0xb08d4c, 0xe8dfc6] },
   { id: 'stormglass', name: 'Storm Glass', head: 'dome', need: 'buoys', note: 'Earned by relighting fifteen harbour lights.', c: [0x7d6a9a, 0x3a3550, 0x1d1a2b, 0xf0c27a, 0xfff0c4, 0xb9b2cc, 0xf0c27a] },
 ];
 const cap = (r, l, a = 8) => new THREE.CapsuleGeometry(r, l, 3, a), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), sph = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b);
 
-function headGeo(kind) {
+export function headGeo(kind) {
+  // Ines without her helmet: cropped dark curls, thick brows, a radio bud in one ear
+  if (kind === 'bare') return merge([{ g: sph(.118, 18, 14), m: M(0, .135, .01, 0, 0, 0, .9, 1.14, 1), s: 7 }, { g: sph(.07, 16, 12), m: M(0, .058, .04, 0, 0, 0, .95, .72, .95), s: 7 }, { g: cyl(.05, .058, .13, 10), m: M(0, 0, -.005), s: 7 },
+    { g: new THREE.ConeGeometry(.018, .05, 6), m: M(0, .125, .13, -.35), s: 7 }, ...[-1, 1].flatMap(s => [{ g: sph(.014, 8, 6), m: M(s * .04, .148, .112), s: 2 }, { g: box(.042, .009, .012), m: M(s * .041, .176, .112, 0, 0, -s * .12), s: 2 }, { g: sph(.024, 8, 6), m: M(s * .107, .13, .005, 0, 0, 0, .5, 1.2, .9), s: 7 }]),
+    { g: box(.042, .007, .01), m: M(0, .078, .117), s: 2 }, { g: cyl(.014, .014, .02, 8), m: M(.118, .13, .008, 0, 0, Math.PI / 2), s: 3 },
+    ...Array.from({ length: 34 }, (_, i) => { const y = 1 - i / 33 * 1.25, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, x = Math.cos(a) * r, z = Math.sin(a) * r; return z > .45 && y < .62 ? null : { g: new THREE.IcosahedronGeometry(.041, 1), m: M(x * .102, .16 + y * .12, -.012 + z * .108), s: 2 }; }).filter(Boolean)]);
   const lens = [{ g: cyl(.062, .062, .05, 14), m: M(-.062, .13, .125, Math.PI / 2 - .1, 0, .0), s: 4 }, { g: cyl(.062, .062, .05, 14), m: M(.062, .13, .125, Math.PI / 2 - .1, 0, 0), s: 4 }, { g: new THREE.TorusGeometry(.066, .014, 6, 16), m: M(-.062, .135, .148, -.1), s: 5 }, { g: new THREE.TorusGeometry(.066, .014, 6, 16), m: M(.062, .135, .148, -.1), s: 5 }];
   const face = [{ g: sph(.135), m: M(0, .13, 0, 0, 0, 0, .95, 1.12, 1), s: 2 }, { g: cyl(.055, .06, .12, 8), m: M(0, 0, 0), s: 2 }];
   if (kind === 'dome') return merge([{ g: sph(.2, 18, 14), m: M(0, .13, 0), s: 5 }, { g: cyl(.21, .23, .07, 18), m: M(0, -.03, 0), s: 3 }, { g: cyl(.1, .1, .08, 16), m: M(0, .15, .17, Math.PI / 2), s: 4 }, { g: new THREE.TorusGeometry(.105, .02, 6, 18), m: M(0, .15, .205), s: 3 }, ...[-1, 1].map(s => ({ g: cyl(.055, .055, .06, 12), m: M(s * .185, .15, .05, 0, 0, Math.PI / 2), s: 4 })), { g: cyl(.03, .04, .09, 8), m: M(0, .34, -.02), s: 5 }]);
@@ -24,28 +29,29 @@ function headGeo(kind) {
 
 export class Hero {
   constructor(scene) {
-    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; scene.add(this.root); this.mat = litMaterial(SUITS[0].c, [0, 0, 0, 0, .75], { side: THREE.DoubleSide });
+    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; scene.add(this.root); this.mat = litMaterial(SUITS[0].c, [0, 0, 0, 0, .75], { side: THREE.DoubleSide }); this.mat.uniforms.uFabric.value = 1; this.mat.uniforms.pal.value[7].set(0xa9714c);
     const J = (p, x, y, z, parts) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); if (parts) { const m = new THREE.Mesh(merge(parts), this.mat); m.frustumCulled = false; o.add(m); } return o; };
     this.body = J(this.root, 0, .95, 0);
     this.hips = J(this.body, 0, 0, 0, [{ g: cap(.135, .08), m: M(0, .02, 0, 0, 0, Math.PI / 2, 1, 1, .85), s: 1 }, { g: cyl(.165, .17, .07, 14), m: M(0, .09, 0, 0, 0, 0, 1, 1, .8), s: 2 }, { g: box(.09, .06, .04), m: M(0, .09, .14), s: 5 }, { g: cyl(.055, .055, .09, 10), m: M(-.17, .07, .02, 0, 0, Math.PI / 2), s: 5 }]);
     // split coat-tails
     this.tails = [-1, 1].map(s => J(this.hips, s * .075, .06, -.1, [{ g: box(.15, .44, .022), m: M(0, -.22, 0, 0, 0, s * .05), s: 0 }, { g: box(.15, .08, .026), m: M(-s * .01, -.43, 0, 0, 0, s * .05), s: 6 }]));
-    this.chest = J(this.body, 0, .12, 0, [{ g: cap(.165, .24, 12), m: M(0, .22, 0, 0, 0, 0, 1.08, 1, .78), s: 0 }, { g: box(.05, .36, .02), m: M(.03, .2, .128, -.03), s: 3 }, { g: cyl(.12, .16, .08, 12), m: M(0, .43, 0), s: 2 }, { g: box(.27, .26, .11), m: M(0, .24, -.16), s: 2 }, { g: cyl(.07, .07, .24, 12), m: M(0, .28, -.22, 0, 0, Math.PI / 2), s: 5 }, { g: box(.38, .05, .3), m: M(0, .3, 0, 0, 0, .55), s: 2 }]);
-    this.head = J(this.chest, 0, .5, 0); this.headMesh = new THREE.Mesh(headGeo('hood'), this.mat); this.headMesh.frustumCulled = false; this.head.add(this.headMesh);
+    this.chest = J(this.body, 0, .12, 0, [{ g: cap(.165, .24, 12), m: M(0, .22, 0, 0, 0, 0, 1.08, 1, .78), s: 0 }, { g: box(.014, .38, .02), m: M(0, .2, .13, -.03), s: 5 }, ...[-1, 1].map(q => ({ g: box(.022, .3, .02), m: M(q * .085, .25, .118, -.03, 0, q * .3), s: 3 })), { g: cyl(.12, .16, .08, 12), m: M(0, .43, 0), s: 2 }, { g: box(.27, .26, .11), m: M(0, .24, -.16), s: 2 }, { g: cyl(.07, .07, .24, 12), m: M(0, .28, -.22, 0, 0, Math.PI / 2), s: 5 }, { g: box(.38, .05, .3), m: M(0, .3, 0, 0, 0, .55), s: 2 }]);
+    this.head = J(this.chest, 0, .5, 0); this.headMesh = new THREE.Mesh(headGeo('hood'), this.mat); this.headMesh.frustumCulled = false; this.head.add(this.headMesh); this.carry = new THREE.Mesh(this.headMesh.geometry, this.mat); this.carry.frustumCulled = false; this.carry.position.set(-.27, -.12, -.03); this.carry.rotation.set(.3, -1.2, .2); this.carry.scale.setScalar(.92); this.carry.visible = false; this.hips.add(this.carry); this.masked = true; this.bare = headGeo('bare');
     this.arm = []; this.fore = []; this.leg = []; this.shin = []; this.fin = [];
     for (const s of [-1, 1]) {
-      const a = J(this.chest, s * .235, .37, 0, [{ g: cap(.068, .2), m: M(0, -.13, 0), s: 0 }, { g: sph(.088), m: M(0, .0, 0), s: 0 }]); a.rotation.order = 'ZXY';
+      const a = J(this.chest, s * .235, .37, 0, [{ g: cap(.068, .2), m: M(0, -.13, 0), s: 0 }, { g: box(.012, .26, .034), m: M(s * .068, -.13, 0), s: 3 }, { g: sph(.088), m: M(0, .0, 0), s: 0 }]); a.rotation.order = 'ZXY';
       const f = J(a, 0, -.29, 0, [{ g: cap(.055, .18), m: M(0, -.12, 0), s: 2 }, { g: cyl(.082, .082, .09, 14), m: M(s * .05, -.13, 0, 0, 0, Math.PI / 2), s: 5 }, { g: cyl(.06, .06, .1, 14), m: M(s * .055, -.13, 0, 0, 0, Math.PI / 2), s: 3 }, { g: sph(.06, 10, 8), m: M(0, -.29, 0, 0, 0, 0, .9, 1.25, 1), s: 2 }]);
       const fg = new THREE.BufferGeometry(), S = s; fg.setAttribute('position', new THREE.Float32BufferAttribute([0, .38, -.06, S * .72, .4, -.04, 0, -.32, -.1, S * .72, .4, -.04, S * .52, .02, -.1, 0, -.32, -.1], 3)); fg.setAttribute('slot', new THREE.Float32BufferAttribute([0, 0, 0, 6, 6, 6], 1)); fg.computeVertexNormals();
       const fin = new THREE.Mesh(fg, this.mat); fin.frustumCulled = false; this.chest.add(fin); fin.visible = false; this.fin.push(fin);
-      const l = J(this.hips, s * .095, -.03, 0, [{ g: cap(.085, .27), m: M(0, -.2, 0), s: 1 }]);
+      const l = J(this.hips, s * .095, -.03, 0, [{ g: cap(.085, .27), m: M(0, -.2, 0), s: 1 }, { g: box(.012, .36, .036), m: M(s * .084, -.2, 0), s: 3 }]);
       const h = J(l, 0, -.43, 0, [{ g: cap(.062, .24), m: M(0, -.17, 0), s: 1 }, { g: cyl(.078, .07, .2, 10), m: M(0, -.3, 0), s: 2 }, { g: box(.12, .1, .27), m: M(0, -.43, .05), s: 2 }, { g: box(.125, .03, .28), m: M(0, -.475, .05), s: 3 }]);
       this.arm.push(a); this.fore.push(f); this.leg.push(l); this.shin.push(h);
     }
     this.cur = new Float32Array(16); this.phase = 0; this.strikeT = 0; this.suit(SUITS[0]);
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false })); scene.add(this.blob);
   }
-  suit(s) { const u = this.mat.uniforms.pal.value; s.c.forEach((c, i) => u[i].set(c)); this.headMesh.geometry = headGeo(s.head); this.current = s; }
+  suit(s) { const u = this.mat.uniforms.pal.value; s.c.forEach((c, i) => u[i].set(c)); this.helmet = headGeo(s.head); this.current = s; this.mask(this.masked); }
+  mask(on) { this.masked = on; this.headMesh.geometry = on ? this.helmet : this.bare; this.carry.geometry = this.helmet; this.carry.visible = !on; }
   strike() { this.strikeT = .32; this.sn = (this.sn || 0) + 1; }
   // pose vector: spine, head, armLx, armLz, armRx, armRz, foreL, foreR, legL, legR, shinL, shinR, pitch, roll, lift, fin
   update(dt, p, city, time, look) {

@@ -93,17 +93,24 @@ export function litMaterial(colors, glow = [], extra = {}) {
       p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
     #endif
     p=modelMatrix*p;vP=p.xyz;vN=mat3(modelMatrix)*n;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  `uniform vec3 pal[8];uniform float glow[8];uniform float uGrime,uFlash,uIn;varying vec3 vN,vP,vL;varying float vS;
+  `uniform vec3 pal[8];uniform float glow[8];uniform float uGrime,uFlash,uIn,uFabric;varying vec3 vN,vP,vL;varying float vS;
     void main(){int k=int(vS+.5);vec3 a=pal[0];float g=glow[0];
       for(int i=1;i<8;i++)if(i==k){a=pal[i];g=glow[i];}
       float gr=smoothstep(.62-uGrime*.5,.9-uGrime*.45,vn(vL.xy*9.)*.6+vn(vL.yz*17.+3.)*.4)*uGrime;
       a=mix(a,vec3(.09,.07,.045),gr*.85);
       vec3 n=normalize(vN),v=normalize(cameraPosition-vP);if(!gl_FrontFacing)n=-n;
+      // polyester: diagonal twill, soft creases, and the slightly slick sheen of synthetic cloth
+      float cloth=uFabric*((k==0||k==1||k==3||k==6)?1.:0.);
+      if(cloth>.5){vec3 q=vL*vec3(1.,.8,1.);float c1=vn(q.xy*13.+q.z*9.),c2=vn(q.zy*17.+4.);n=normalize(n+vec3(c1-.5,(c2-.5)*.5,c1-c2)*.34);
+        float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.07*sin(tw)*(1.-smoothstep(.6,1.8,ta));
+        }
       float sh=sunLit(vP,vec3(0.,1.,0.));
       vec3 col=shade(a,n,vP+vec3(0,18.,0),sh);col+=a*uIn*vec3(1.,.82,.6)*.55;
       float r=pow(1.-max(dot(n,v),0.),3.);col+=r*skyBase(reflect(-v,n))*.32*(1.-gr);
       col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.22*sh*(1.-gr);
+      if(cloth>.5){float nv=max(dot(n,v),0.);vec3 hv=normalize(v+uSun);float sp=pow(max(dot(n,hv),0.),18.);
+        col+=(a*.55+.12)*sp*uSunCol*.42*sh*(1.-gr);col+=(a*.5+.06)*pow(1.-nv,2.2)*(uAmb+.12*uIn)*.95*(1.-gr);}
       col=mix(col,a*g,min(g,1.));col=mix(col,vec3(2.4,1.7,1.),uFlash);
       col=fogged(col,vP);float alpha=1.;${END}}`,
-  { uniforms: { pal: { value: pal }, glow: { value: gl }, uGrime: { value: 0 }, uFlash: { value: 0 }, uIn: { value: 0 } }, ...extra });
+  { uniforms: { pal: { value: pal }, glow: { value: gl }, uGrime: { value: 0 }, uFlash: { value: 0 }, uIn: { value: 0 }, uFabric: { value: 0 } }, ...extra });
 }

@@ -11,7 +11,8 @@ export class UI {
   hint(k) { this.wantHint = k; }
   prompt(t, k = 0) { this.pr = t; this.pk = k; this.prT = .12; }
   update(dt, g) {
-    if ((this.t -= dt) <= 0) { const n = this.q.shift(); if (n) { this.cur = n; this.t = 1.7 + n[1].length * .052; $('who').textContent = n[0]; $('txt').textContent = n[1]; $('say').classList.add('on'); g.sound.play('radio'); this.dirty = true; } else if (this.cur) { this.cur = null; $('say').classList.remove('on'); this.dirty = true; } }
+    if (g.mask && (this.t -= dt) <= 0) {   // the radio is in the helmet: calls wait until it is back on
+      const n = this.q.shift(); if (n) { this.cur = n; this.t = 1.7 + n[1].length * .052; $('who').textContent = n[0]; $('txt').textContent = n[1]; $('say').classList.add('on'); g.sound.play('radio'); this.dirty = true; } else if (this.cur) { this.cur = null; $('say').classList.remove('on'); this.dirty = true; } }
     if (this.titleT > 0 && (this.titleT -= dt) <= 0) { $('banner').classList.remove('on'); this.vrTitle = ''; this.dirty = true; }
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) { $('toast').classList.remove('on'); this.vrToast = ''; this.dirty = true; }
     this.prT -= dt; const on = this.prT > 0; if (on !== this.prOn || on && this.pr !== this.prL) { this.prOn = on; this.prL = this.pr; $('prompt').classList.toggle('on', on); $('ptxt').textContent = this.pr; this.dirty = true; } if (on) $('pbar').style.width = (this.pk || 0) * 100 + '%';

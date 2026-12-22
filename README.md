@@ -25,7 +25,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
 - Eight story missions with a final boss, three timed line runs, street calls, and thirty harbour lights to relight
 - A home over a laundry: suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machines fix both
-- Six suits, five kinds of weather and light, sound and music generated in code
+- A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
+- Six polyester suits with a twill weave and sheen, five kinds of weather and light, sound and music generated in code
 
 ## Controls
 
@@ -41,6 +42,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |
 | Use | R | D-pad up | X |
+| Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |
 
 Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning and a comfort vignette in Settings.
