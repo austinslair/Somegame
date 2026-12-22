@@ -97,7 +97,28 @@ export class Daylight {
 }
 
 // ---- small merged models: each part carries a palette slot, so a whole joint is one draw call
-export function merge(parts) {
+// corners that are the same in every way are stored once, so the GPU works each one out once instead of once per triangle
+export function weld(g) {
+  if (g.index) return g; const A = Object.values(g.attributes), n = A[0].count, W = A.map(a => a.itemSize), Q = A.map(a => (a === g.attributes.position ? 1e4 : 200)), size = 2 ** Math.ceil(Math.log2(n * 2 + 2)), T = new Int32Array(size).fill(-1), first = new Uint32Array(n), I = new Uint32Array(n), q = A.map((a, k) => { const o = new Int32Array(n * W[k]); for (let i = 0; i < o.length; i++) o[i] = Math.round(a.array[i] * Q[k]); return o; }); let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 17; for (let k = 0; k < q.length; k++) for (let j = 0; j < W[k]; j++) h = Math.imul(h ^ q[k][i * W[k] + j], 0x01000193) ^ (h >>> 13); let s = (h >>> 0) & (size - 1);
+    for (;; s = (s + 1) & (size - 1)) { const v = T[s]; if (v < 0) { T[s] = m; first[m] = i; I[i] = m++; break; } const f = first[v]; let same = true; for (let k = 0; same && k < q.length; k++) for (let j = 0; j < W[k]; j++) if (q[k][i * W[k] + j] !== q[k][f * W[k] + j]) { same = false; break; } if (same) { I[i] = v; break; } }
+  }
+  const o = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize, B = new a.array.constructor(m * w); for (let i = 0; i < m; i++) for (let j = 0; j < w; j++) B[i * w + j] = a.array[first[i] * w + j]; o.setAttribute(name, new THREE.BufferAttribute(B, w, a.normalized)); }
+  o.setIndex(new THREE.BufferAttribute(m < 65535 ? new Uint16Array(I) : I, 1)); o.userData = g.userData; o.boundingSphere = g.boundingSphere; return o;
+}
+// the same shape seen from far off: everything inside one little cell becomes one corner, hard edges stay hard
+export function coarse(g, cell) {
+  const s = g.index ? g.toNonIndexed() : g, P = s.attributes.position.array, S = s.attributes.slot.array, n = S.length, C = new Map(), id = new Int32Array(n), c = Array.isArray(cell) ? cell : [cell, cell, cell], O = [[], [], []];
+  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], k = Math.round(x / c[0]) + ',' + Math.round(y / c[1]) + ',' + Math.round(z / c[2]); let q = C.get(k); if (!q) C.set(k, q = { x: 0, y: 0, z: 0, n: 0, i: C.size }); q.x += x; q.y += y; q.z += z; q.n++; id[i] = q.i; }
+  const V = [...C.values()], seen = new Set(), N = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), T = []; for (const q of V) { q.x /= q.n; q.y /= q.n; q.z /= q.n; }
+  for (let i = 0; i < n; i += 3) { const [u, v, w] = [id[i], id[i + 1], id[i + 2]]; if (u === v || v === w || u === w) continue; const key = [u, v, w].sort((p, q) => p - q).join(); if (seen.has(key)) continue; seen.add(key); const A = V[u], B = V[v], D = V[w]; a.set(B.x - A.x, B.y - A.y, B.z - A.z); b.set(D.x - A.x, D.y - A.y, D.z - A.z); t.crossVectors(a, b); const L = t.length(); if (L < 1e-9) continue;
+    const m = [Math.abs(t.x), Math.abs(t.y), Math.abs(t.z)], ax = m.indexOf(Math.max(...m)), f = ax * 2 + +([t.x, t.y, t.z][ax] > 0); T.push([u, v, w, S[i], f]); for (const e of [u, v, w]) { const k = e * 6 + f; let q = N.get(k); if (!q) N.set(k, q = [0, 0, 0]); q[0] += t.x; q[1] += t.y; q[2] += t.z; } }
+  for (const [u, v, w, k, f] of T) for (const e of [u, v, w]) { const q = N.get(e * 6 + f), l = Math.hypot(...q) || 1; O[0].push(V[e].x, V[e].y, V[e].z); O[1].push(q[0] / l, q[1] / l, q[2] / l); O[2].push(k); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(O[0], 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(O[1], 3)); o.setAttribute('slot', new THREE.Float32BufferAttribute(O[2], 1)); return weld(o);
+}
+export const merge = parts => weld(mergeRaw(parts));
+export function mergeRaw(parts) {
   const P = [], N = [], K = [];
   for (const { g, m, s = 0 } of parts) {
     const q = g.index ? g.toNonIndexed() : g.clone(); if (m) q.applyMatrix4(m);

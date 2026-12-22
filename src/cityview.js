@@ -1,6 +1,6 @@
 // Draws the city. Each 540 m chunk is one instanced draw for buildings and one for street-level detail.
 import * as THREE from 'three';
-import { mat, merge, M, END, U, litMaterial } from './shading.js';
+import { mat, merge, mergeRaw, weld, coarse, M, END, U, litMaterial } from './shading.js';
 import { bike, DECOR } from './props.js';
 import { carGeo } from './cars.js';
 import { postGeo, hydrantGeo, mailGeo, streetMat, decalGeo, treeShade, signalGeo, signals, hvacGeo, skyGeo, ventGeo, dishGeo, headGeo, tankGeo, tankFar, CYCLE } from './street.js';
@@ -8,7 +8,7 @@ import { buildBridge } from './bridge.js';
 import { personGeo, figure } from './people.js';
 import { buildingMat, groundMat } from './facade.js';
 import { loft, skull } from './shapes.js';
-import { CHUNK, BRIDGE, landPolygons, isLand, rng } from './city.js';
+import { CHUNK, NEXT, BRIDGE, landPolygons, isLand, rng } from './city.js';
 
 const waterMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vP.y=uSea;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
 varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2 p=vP.xz;float t=uTime;
@@ -41,9 +41,9 @@ bool ok(vec2 a,vec2 b){float x=cellId(a),y=cellId(b);return (x==1.&&y>.5&&y!=2.&
 // Trees: a tapering trunk with limbs, and clusters of leaf cards lit as if the crown were one soft volume
 function foliage() {
   const parts = [{ g: loft([[0, 0, 0, .3, .3], [0, .3, 0, .19, .19], [.04, 1.6, .02, .15, .15], [0, 3, 0, .12, .12], [.05, 4.6, 0, .07, .07]], { seg: 8 }), s: 0 }]; for (let k = 0; k < 6; k++) { const a = k * 1.05 + .4, r = 1.1 + (k % 3) * .35; parts.push({ g: loft([[0, 2.5 + k * .32, 0, .06, .06], [Math.cos(a) * r * .5, 3.4 + k * .3, Math.sin(a) * r * .5, .04, .04], [Math.cos(a) * r, 4.3 + k * .3, Math.sin(a) * r, .015, .015]], { seg: 5 }), s: 0 }); }
-  const g = merge(parts), P = [...g.attributes.position.array], N = [...g.attributes.normal.array], K = [...g.attributes.slot.array], U = new Array(P.length / 3 * 2).fill(0), r = rng(31), v = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const g = mergeRaw(parts), P = [...g.attributes.position.array], N = [...g.attributes.normal.array], K = [...g.attributes.slot.array], U = new Array(P.length / 3 * 2).fill(0), r = rng(31), v = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let k = 0; k < 46; k++) { const y = 1 - k / 45 * 1.72, w = Math.sqrt(Math.max(0, 1 - y * y)), a = k * 2.4, d = .62 + r() * .4, c = [Math.cos(a) * w * 2.05 * d, 5.1 + y * 1.9 * d, Math.sin(a) * w * 2.05 * d], s = .95 + r() * .5; q.setFromEuler(e.set(r() * 6.3, r() * 6.3, r() * 6.3)); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { v.set(x * s, 0, z * s).applyQuaternion(q); P.push(c[0] + v.x, c[1] + v.y, c[2] + v.z); n.set(c[0] + v.x * .5, (c[1] - 4.6) + v.y * .5, c[2] + v.z * .5).normalize(); N.push(n.x, n.y, n.z); K.push(1); U.push(x * .5 + .5, z * .5 + .5); } }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('slot', new THREE.Float32BufferAttribute(K, 1)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return o;
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('slot', new THREE.Float32BufferAttribute(K, 1)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return weld(o);
 }
 function treeMaterial() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), r = rng(5); for (let k = 0; k < 190; k++) { const a = r() * 6.3, d = Math.sqrt(r()) * 104, l = 15 + r() * 14, t = r(); x.save(); x.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); x.rotate(a + r() * 2.4 - 1.2); x.fillStyle = `rgb(${62 + t * 62},${82 + t * 62},${34 + t * 24})`; x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(-l * .2, -l * .5, l, 0); x.quadraticCurveTo(-l * .2, l * .5, -l, 0); x.fill(); x.strokeStyle = 'rgba(30,40,15,.45)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(-l, 0); x.lineTo(l, 0); x.stroke(); x.restore(); }
@@ -83,7 +83,7 @@ export class CityView {
     const parked = (arr, c) => { if (!arr.length) return null; const n = arr.length / 4, im = new THREE.InstancedMesh(bikeG, bikeM[bn++ % 4], n), q = new THREE.Matrix4(); for (let i = 0; i < n; i++) { q.makeRotationY(arr[i * 4 + 3]); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); } im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 1, c.z), CHUNK * .75); this.group.add(im); return im; };
     const postG = postGeo(), postM = streetMat([0x23292a, 0xffd2a0, 0x3a4041]), hydG = hydrantGeo(), hydM = streetMat([0x1c1f1f, 0x000000, 0x8a8f8f]), mailG = mailGeo(), mailM = streetMat([0x1b2f52, 0x000000, 0xb9bdbd]);
 // posts, hydrants and mailboxes: a small pool of each, handed to whichever are nearest
-    const roofM = litMaterial([0x9a9d98, 0xb4b8b6, 0x33393b, 0x46606c]), doorM = streetMat([0x3c4a48, 0xffd2a0, 0x5a5d58, 0x20282b, 0xffd2a0]); doorM.fragmentShader = doorM.fragmentShader.replace('if(k==1)', 'if(k==4)'); doorM.uniforms.pal.value[1].set(0x6d7270); const pool = (key, g, m, n) => { const im = new THREE.InstancedMesh(g, m, n), all = []; for (const c of city.chunks.values()) for (let i = 0; i < c[key].length; i += 4) all.push(c[key].slice(i, i + 4)); im.frustumCulled = false; im.count = 0; this.group.add(im); return { im, all, n }; }; this.pools = [pool('posts', postG, postM, 90), pool('hydrants', hydG, hydM, 16), pool('mail', mailG, mailM, 12), pool('signals', signalGeo(), this.sigM = signals(), 34), pool('hvac', hvacGeo(), roofM, 60), pool('sky', skyGeo(), roofM, 40), pool('vent', ventGeo(), roofM, 70), pool('dish', dishGeo(), roofM, 30), pool('head', headGeo(), doorM, 30), pool('tanks', tankG, tankM, 8)];
+    const roofM = litMaterial([0x9a9d98, 0xb4b8b6, 0x33393b, 0x46606c]), doorM = streetMat([0x3c4a48, 0xffd2a0, 0x5a5d58, 0x20282b, 0xffd2a0]); doorM.fragmentShader = doorM.fragmentShader.replace('if(k==1)', 'if(k==4)'); doorM.uniforms.pal.value[1].set(0x6d7270); const pool = (key, g, m, n, cell, R) => { const im = new THREE.InstancedMesh(g, m, n), all = []; let fm = null; if (cell) { fm = new THREE.InstancedMesh(cell.isBufferGeometry ? cell : coarse(g, cell), m, n); fm.frustumCulled = false; fm.count = 0; this.group.add(fm); } for (const c of city.chunks.values()) for (let i = 0; i < c[key].length; i += 4) all.push(c[key].slice(i, i + 4)); im.frustumCulled = false; im.count = 0; this.group.add(im); return { im, fm, R, all, n }; }; this.pools = [pool('posts', postG, postM, 90, [.09, .16, .09], 32), pool('hydrants', hydG, hydM, 16), pool('mail', mailG, mailM, 12), pool('signals', signalGeo(), this.sigM = signals(), 34, .14, 40), pool('hvac', hvacGeo(), roofM, 60, .3, 22), pool('sky', skyGeo(), roofM, 40), pool('vent', ventGeo(), roofM, 70, .16, 18), pool('dish', dishGeo(), roofM, 30, .2, 22), pool('head', headGeo(), doorM, 30, .22, 24), pool('tanks', tankG, tankM, 8, tankFar(), 45)];
     for (const c of city.chunks.values()) this.chunks.push({
       x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, tanks: inst(c.tanks, tankFar(), tankM, c, 60), bikes: parked(c.bikes, c), halo: halos(c.lamps, c),
     });
@@ -96,12 +96,12 @@ export class CityView {
     const gm = groundMat();
     for (const poly of landPolygons) {
       const g = new THREE.ShapeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)))); g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, gm); m.frustumCulled = false; this.group.add(m);
+      const m = new THREE.Mesh(g, gm); m.renderOrder = 3; m.frustumCulled = false; this.group.add(m);
       const v = [], ix = []; poly.concat([poly[0]]).forEach(([x, z], i) => { v.push(x, 0, z, x, -12, z); if (i) { const a = i * 2; ix.push(a - 2, a - 1, a, a, a - 1, a + 1); } });
       const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); s.setIndex(ix); s.computeVertexNormals(); s.setAttribute('slot', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3), 1));
       const k = new THREE.Mesh(s, litMaterial([0x77705f], [], { side: THREE.DoubleSide })); k.frustumCulled = false; this.group.add(k);
     }
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), waterMat()); sea.position.x = 1500; sea.frustumCulled = false; this.group.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), waterMat()); sea.renderOrder = 4; sea.position.x = 1500; sea.frustumCulled = false; this.group.add(sea);
     const sky = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), skyMat()); sky.frustumCulled = false; sky.renderOrder = 5; this.group.add(sky);
     this.#traffic(); this.#walkers();
     this.quality(quality);
@@ -115,15 +115,15 @@ export class CityView {
     const t = U.uTime.value, R = [55, 110, 190][this.q ?? 2]; for (const l of this.lods) { const N = l.m.userData.full, F = l.f.geometry, n = [0, 0]; for (let i = 0; i < l.max; i++) { const o = l.set[i], k = l.where(o, p, t) < R ? 0 : 1, G = k ? F : N, j = n[k]++; G.attributes.iA.setXYZW(j, o[0], o[1], o[2], o[3]); G.attributes.iB.setXY(j, o[4], o[5]); } N.instanceCount = l.m.userData.lite.instanceCount = n[0]; F.instanceCount = n[1]; for (const G of [N, F]) for (const a of ['iA', 'iB']) G.attributes[a].needsUpdate = true; }
   }
   #inst(geo, n, fill) {
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setAttribute('slot', geo.attributes.slot);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setAttribute('slot', geo.attributes.slot); g.index = geo.index;
     const A = new Float32Array(n * 4), B = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const r = fill(i); A.set(r.slice(0, 4), i * 4); B.set(r.slice(4, 6), i * 2); }
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 2)); g.instanceCount = n; return g;
   }
   // Traffic and crowds are positioned entirely on the GPU and wrap around the player, so they cost the CPU nothing.
   #park(p) { // hand the nearest parked cars, posts and so on to their pools
-    const M4 = this.pm ||= new THREE.Matrix4(); this.pools.forEach((q, k) => { const D = k > 3 ? (this.q ? 230 : 125) : k === 3 ? (this.q ? 260 : 140) : k ? 55 : this.q ? 260 : 120, l = []; if (p.y < 260 || k > 3) for (const o of q.all) { const d = Math.max(Math.abs(o[0] - p.x), Math.abs(o[2] - p.z)); if (d < D) l.push([k > 3 ? d + Math.abs(o[1] - p.y) * .5 : d, o]); } l.sort((a, b) => a[0] - b[0]); q.im.count = Math.min(l.length, q.n); q.near = l.slice(0, 6).map(e => e[1]); for (let i = 0; i < q.im.count; i++) { const o = l[i][1]; if (k === 9) M4.makeScale(o[3], o[3], o[3]); else M4.makeRotationY(o[3]); M4.setPosition(o[0], o[1], o[2]); q.im.setMatrixAt(i, M4); } q.im.instanceMatrix.needsUpdate = true; });
+    const M4 = this.pm ||= new THREE.Matrix4(); this.pools.forEach((q, k) => { const D = k > 3 ? (this.q ? 230 : 125) : k === 3 ? (this.q ? 260 : 140) : k ? 55 : this.q ? 260 : 120, l = []; if (p.y < 260 || k > 3) for (const o of q.all) { const d = Math.max(Math.abs(o[0] - p.x), Math.abs(o[2] - p.z)); if (d < D) l.push([k > 3 ? d + Math.abs(o[1] - p.y) * .5 : d, o]); } l.sort((a, b) => a[0] - b[0]); const n = Math.min(l.length, q.n), R = q.R * (this.q ? 2.6 : 1); let a = 0, b = 0; q.near = l.slice(0, 6).map(e => e[1]); for (let i = 0; i < n; i++) { const o = l[i][1]; if (k === 9) M4.makeScale(o[3], o[3], o[3]); else M4.makeRotationY(o[3]); M4.setPosition(o[0], o[1], o[2]); if (q.fm && l[i][0] > R) q.fm.setMatrixAt(b++, M4); else q.im.setMatrixAt(a++, M4); } q.im.count = a; q.im.instanceMatrix.needsUpdate = true; if (q.fm) { q.fm.count = b; q.fm.instanceMatrix.needsUpdate = true; } });
     const R = this.q ? 170 : 105, L = [[], [], []]; for (const c of this.city.parked) { const d = Math.max(Math.abs(c[0] - p.x), Math.abs(c[1] - p.z)); if (d < R) L[c[3]].push([d, c]); }
-    this.still.forEach((s, k) => { const l = L[k].sort((a, b) => a[0] - b[0]).slice(0, Math.floor(s.n * (this.q ? 1 : .6))), A = s.m.userData.full.attributes.iA; l.forEach(([, c], i) => A.setXYZW(i, c[0], c[1], c[2], c[4])); A.needsUpdate = true; for (const g of [s.m.userData.full, s.m.userData.lite, s.dm.geometry]) g.instanceCount = l.length; s.m.geometry = this.q ? s.m.userData.full : s.m.userData.lite; s.m.visible = s.dm.visible = l.length > 0 && p.y < 260; });
+    this.still.forEach((s, k) => { const l = L[k].sort((a, b) => a[0] - b[0]).slice(0, Math.floor(s.n * (this.q ? 1 : .6))), A = s.m.userData.full.attributes.iA, F = s.f.geometry.attributes.iA, R = this.q ? 60 : 24; let near = 0; l.forEach(([d, c], i) => { A.setXYZW(i, c[0], c[1], c[2], c[4]); if (d < R) near++; else F.setXYZW(i - near, c[0], c[1], c[2], c[4]); }); A.needsUpdate = F.needsUpdate = true; for (const g of [s.m.userData.full, s.m.userData.lite]) g.instanceCount = near; s.dm.geometry.instanceCount = l.length; s.f.geometry.instanceCount = l.length - near; s.f.visible = l.length > near && p.y < 260; s.m.geometry = this.q ? s.m.userData.full : s.m.userData.lite; s.m.visible = s.dm.visible = l.length > 0 && p.y < 260; });
   }
   #traffic() {
     // Each car goes exactly one stop line further every light cycle, avenues first, then streets, so nobody ever meets in the middle.
@@ -156,10 +156,10 @@ export class CityView {
     const pv = `attribute float slot;attribute vec4 iA;attribute vec2 iB;varying vec3 vN,vP,vC;varying float vG;void main(){vec3 q=position,nn=normal;float d=iA.z;vP=vec3(iA.x+d*q.z,q.y,iA.y-d*q.x);vN=vec3(d*nn.z,nn.y,-d*nn.x);
         float t=iA.w;vec3 paint=t<.2?vec3(.5,.51,.5):t<.4?vec3(.022,.025,.028):t<.56?vec3(.13,.135,.14):t<.7?vec3(.03,.07,.14):t<.82?vec3(.2,.025,.02):t<.92?vec3(.035,.08,.06):vec3(.3,.25,.18);
         vC=slot<.5?paint:slot<1.5?vec3(.018,.024,.028):slot<2.5?vec3(.016):slot<3.5?vec3(.5,.5,.48):slot<4.5?vec3(.25,.015,.01):vec3(.45,.46,.47);vG=slot<.5?.3:slot<1.5?-1.:slot<2.5?0.:.4;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`;
-    this.still = ['sedan', 'suv', 'van'].map(name => { const n = [40, 30, 14][['sedan', 'suv', 'van'].indexOf(name)], z = () => [0, 0, 1, 0, 0, 0], full = this.#inst(carGeo(name), n, z), lite = this.#inst(carGeo(name, true), n, z), dg = this.#inst(decalGeo(name === 'van' ? 2.8 : 2.35, name === 'van' ? 1.05 : .97, 0), n, z); for (const g of [lite, dg]) g.setAttribute('iA', full.attributes.iA); const m = new THREE.Mesh(full, mat(pv, fs)), dm = new THREE.Mesh(dg, decal(pv.replace('void main(){', 'varying vec3 vQ;void main(){vQ=vec3(position.xz,slot);'), {})); dm.renderOrder = 2; for (const o of [m, dm]) { o.frustumCulled = false; this.group.add(o); } m.userData = { full, lite }; return { m, dm, n }; });
+    this.still = ['sedan', 'suv', 'van'].map(name => { const n = [40, 30, 14][['sedan', 'suv', 'van'].indexOf(name)], z = () => [0, 0, 1, 0, 0, 0], full = this.#inst(carGeo(name), n, z), lite = this.#inst(carGeo(name, true), n, z), dg = this.#inst(decalGeo(name === 'van' ? 2.8 : 2.35, name === 'van' ? 1.05 : .97, 0), n, z); for (const g of [lite, dg]) g.setAttribute('iA', full.attributes.iA); const m = new THREE.Mesh(full, mat(pv, fs)), dm = new THREE.Mesh(dg, decal(pv.replace('void main(){', 'varying vec3 vQ;void main(){vQ=vec3(position.xz,slot);'), {})); dm.renderOrder = 2; const f = new THREE.Mesh(this.#inst(carGeo(name, 2), n, z), m.material); for (const o of [m, dm, f]) { o.frustumCulled = false; this.group.add(o); } m.userData = { full, lite }; return { m, dm, f, n }; });
   }
   #walkers() {
-    this.person = figure(); const n = 520, R = Math.random, fill = [], full = this.#inst(personGeo(), n, i => fill[i] ||= [i < 210 ? 0 : 1, i < 210 ? i % 3 : i % 5, (R() < .5 ? -1 : 1) * (i < 210 ? 15 : 9), R(), 1.05 + R() * .55, i % 4]), lite = this.#inst(personGeo(true), n, i => fill[i]), crowdFar = this.#inst(personGeo(2), n, i => fill[i]);
+    this.person = figure(); const n = 520, R = Math.random, fill = [], full = this.#inst(personGeo(), n, i => fill[i] ||= [i < 210 ? 0 : 1, i < 210 ? i % 3 : i % 5, (R() < .5 ? -1 : 1) * (i < 210 ? 15 : 9), R(), 1.05 + R() * .55, i % 4]), lite = this.#inst(personGeo(true), n, i => fill[i]), crowdFar = this.#inst(coarse(personGeo(2), [.075, .11, .075]), n, i => fill[i]);
     this.walkers = new THREE.Mesh(full, mat(CARS + `
       void turn(inout vec3 p,inout vec3 n,float y,float a,float w){a*=w;float c=cos(a),s=sin(a),d=p.y-y;float z=p.z;p.z=z*c-d*s;p.y=y+d*c+z*s;float nz=n.z;n.z=nz*c-n.y*s;n.y=n.y*c+nz*s;}
       void main(){bool av=iA.x<.5;float per=av?180.:90.,num=av?3.:5.;vec2 cam=av?uCam.xz:uCam.zx;float id=line(cam.x,per,iA.y,num);float road=id*per,out1=sign(iA.z);
@@ -198,8 +198,16 @@ export class CityView {
     this.matB.uniforms.uSee.value = q ? 130 : 46;
     this.parkT = 0; this.cars.children.forEach((m, i) => { m.geometry = q ? m.userData.full : m.userData.lite; const c = Math.floor(this.carN[i] * [.5, .8, 1][q]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 320, 520][q]; this.lodT = 0;
   }
+  // Draw what is in front first: the wall you see then hides everything behind it before the GPU has painted it. One block a frame, only when you have moved.
+  #order(p) {
+    if ((this.ordT = (this.ordT || 0) - 1) > 0) return; this.ordT = 3; let best = null, bs = .12;
+    for (const l of [this.chunks, this.fine]) for (const c of l) { const m = l === this.chunks ? c.main : c.near && c.m[0]; if (!m || !m.visible) continue; const d = Math.max(60, Math.hypot(c.x - p.x, c.z - p.z) - 250); if (d > 700) continue; const o = c.ord, mv = o ? Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) / d : 9; if (mv > bs) { bs = mv; best = c; c.mesh = m; } }
+    if (!best) return; const b = best.mesh.geometry.attributes.iPos.data, A = b.array, n = A.length / 11, D = new Float32Array(n), I = new Uint32Array(n); for (let i = 0; i < n; i++) { const o = i * 11, g = (k, v) => Math.max(0, Math.abs(A[o + k] - v) - A[o + 3 + k] / 2); D[i] = g(0, p.x) ** 2 + g(1, p.y) ** 2 + g(2, p.z) ** 2; I[i] = i; }
+    I.sort((x, y) => D[x] - D[y]); const T = A.slice(); for (let i = 0; i < n; i++) { const f = I[i] * 11, t = i * 11; for (let k = 0; k < 11; k++) A[t + k] = T[f + k]; } b.needsUpdate = true; best.ord = { x: p.x, y: p.y, z: p.z };
+  }
   update(p, dt) {
-    U.uCam.value.copy(p); const home = !this.q && p.x > 2402.3 && p.x < 2417.7 && p.z > -139.7 && p.z < -126.3 && p.y > -1 && p.y < 8, far = home ? 420 : this.farD, nearD = home ? 45 : this.nearD;   // from inside the house, only what its windows can show
+    this.#order(p);
+    U.uCam.value.copy(p); const lx = p.x > 2419.6 ? p.x - NEXT : p.x, home = !this.q && lx > 2402.3 && lx < 2417.7 && p.z > -139.7 && p.z < -126.3 && p.y > -1 && p.y < 8, far = home ? 420 : this.farD, nearD = home ? 45 : this.nearD;   // from inside the house, only what its windows can show
     for (const c of this.chunks) {
       const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - CHUNK / 2;
       if (c.main) c.main.visible = d < far; if (c.halo) c.halo.visible = d < 380 && U.uLit.value > .12; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < nearD; 

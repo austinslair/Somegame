@@ -22,7 +22,7 @@ test('a palm on the leaf pushes it, from both faces, and never ends up behind it
   const n = {}, a0 = d.a; d.v = 0; p.place(2411, .1, -128.2); for (let k = 0; k < 60; k++) { const w = a0 + .35 - k * .012; d.touch(n, d.x + 1.2 * Math.cos(w), 1.3, d.z - 1.2 * Math.sin(w), dt); d.update(dt, p); } assert.ok(d.a < a0 - .15, `pulled back ${a0} ${d.a}`); d.goal = 0; steps(d, p, 3); assert.ok(d.shut);
 });
 test('the sashes: up and down with your hand, stay where they are left, and open far enough to climb in', () => {
-  assert.equal(city.windows.filter(w => w.sash).length, 3);
+  assert.equal(city.windows.filter(w => w.sash).length, 6);
   for (const [i, q] of city.windows.entries()) { if (!q.sash) continue; const w = new Sash(city, i), p = new Player(city); p.place(2409.4, 4.3, -130); const x = (q.x0 + q.x1) / 2; assert.equal(w.grab(1, x, q.y1, q.z), null); let y = w.bar; assert.ok(w.grab(1, x, y, q.z - .06));
     steps(w, p, .6, idle, t => w.hold(1, x, y + Math.min(.35, t), q.z - .06)); w.release(1); const a = w.a; assert.ok(Math.abs(a * w.lift - .35) < .05, `up ${a * w.lift}`); steps(w, p, 2); assert.ok(Math.abs(w.a - a) < .05, 'stays put'); assert.ok(!q.open);
     y = w.bar; assert.ok(w.grab(1, x, y, q.z)); steps(w, p, 1, idle, t => w.hold(1, x, y + t, q.z)); w.release(1); steps(w, p, .5); assert.equal(w.a, 1); assert.ok(q.open);

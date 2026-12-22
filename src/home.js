@@ -1,7 +1,7 @@
 // The inside of the light blue house: every room's furniture, trim, doors and stairs as real shapes, one mesh a room.
 // Collisions live in city.js (#house); this file only draws. Kinds of surface: 0 paint, 1 wood, 2 cloth, 3 metal, 4 glaze, 5 glow, 6 leather, 7 tile, 8 picture, 9 lit screen, 10 dark glass
 import * as THREE from 'three';
-import { mat, END } from './shading.js';
+import { mat, weld, END } from './shading.js';
 import { rng } from './city.js';
 import { loft } from './shapes.js';
 import { soft, pillow, sofa, bookcase, plant, WOOD } from './props.js';
@@ -26,7 +26,7 @@ class Build {
   ball(x, y, z, r, col, kind = 0, sy = 1, sz = 1) { this.add(new THREE.SphereGeometry(r, 16, 11), col, kind, x, y, z, 0, 0, 0, 1, sy, sz); }
   ring(x, y, z, R, r, col, kind = 3, rx = 0, ry = 0) { this.add(new THREE.TorusGeometry(R, r, 7, 26), col, kind, x, y, z, rx, ry); }
   slots(g, pal, kinds, ...m) { // a model from props.js, repainted in here
-    const S = g.attributes.slot.array, by = {}; for (let i = 0; i < S.length; i += 3) (by[Math.round(S[i])] ||= []).push(i); for (const [s, l] of Object.entries(by)) { const q = new THREE.BufferGeometry(), P = [], N = []; for (const i of l) for (let j = 0; j < 9; j++) { P.push(g.attributes.position.array[i * 3 + j]); N.push(g.attributes.normal.array[i * 3 + j]); } q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); this.add(q, pal[s] ?? 0x888888, kinds[s] ?? 0, ...m); } }
+    if (g.index) g = g.toNonIndexed(); const S = g.attributes.slot.array, by = {}; for (let i = 0; i < S.length; i += 3) (by[Math.round(S[i])] ||= []).push(i); for (const [s, l] of Object.entries(by)) { const q = new THREE.BufferGeometry(), P = [], N = []; for (const i of l) for (let j = 0; j < 9; j++) { P.push(g.attributes.position.array[i * 3 + j]); N.push(g.attributes.normal.array[i * 3 + j]); } q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); this.add(q, pal[s] ?? 0x888888, kinds[s] ?? 0, ...m); } }
   art(i, x, y, z, w, h, lit = false, ...r) { const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv, X = i % 4, Y = Math.floor(i / 4), e = .004; for (let k = 0; k < 4; k++) a.setXY(k, (X + e + a.getX(k) * (1 - 2 * e)) / 4, 1 - (Y + 1 - e - a.getY(k) * (1 - 2 * e)) / 4); this.add(g, 0xffffff, lit ? 9 : 8, x, y, z, ...r); }
   under(x, z, w, d, y = 0, k = .5) { const v = V(x, y + .024, z).applyMatrix4(this.top), e = new THREE.Euler().setFromRotationMatrix(this.top, 'YXZ'); this.shade.push([v.x, v.y, v.z, w, d, e.y, k]); }   // the soft dark where something meets the floor
   frame(i, x, y, z, w, h, col = dark, m = .045) { this.at(x, y, z, 0, () => { for (const s of [-1, 1]) { this.box(s * (w / 2 + .012), -h / 2 - .024, .012, .026, h + .048, .026, col, 1); this.box(0, s > 0 ? h / 2 : -h / 2 - .024, .012, w, .024, .026, col, 1); } this.box(0, -h / 2, .003, w, h, .004, 0xf2ecdd); this.art(i, 0, 0, .0135, w - m * 2, h - m * 2); }); }
@@ -62,7 +62,7 @@ class Build {
   casing(w, h, dep) { for (const z of [-1, 1]) { for (const s of [-1, 1]) this.box(s * (w / 2 + .045), 0, z * (dep / 2 + .009), .09, h + .09, .018, white); this.box(0, h, z * (dep / 2 + .009), w, .09, .018, white); this.box(0, h + .09, z * (dep / 2 + .014), w + .24, .025, .04, white); } for (const s of [-1, 1]) this.box(s * (w / 2 - .008), 0, 0, .016, h, dep, white); this.box(0, h - .016, 0, w, .016, dep, white); }
   leaf(w, h, col = white) { // hinged at x 0, running to +x
     this.pad(w / 2, .008, 0, w - .01, h - .012, .036, col, 0, .003); for (const z of [-1, 1]) { for (const [y, hh] of [[.14, .62], [.88, h - 1.04]]) for (const s of [-1, 1]) { const x = w / 2 + s * w * .215; this.pad(x, y, z * .02, w * .34, hh, .008, 0xd9d3c3, 0, .003); this.pad(x, y + .035, z * .025, w * .34 - .07, hh - .07, .01, col, 0, .004); } this.cyl(w - .06, .99, z * .022, .024, .001, brass, 3); this.rod([w - .06, 1, z * .018], [w - .06, 1, z * .06], .008, brass); this.ball(w - .06, 1, z * .072, .026, brass, 3, 1, .8); } }
-  mesh(m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('knd', new THREE.Float32BufferAttribute(this.k, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.computeBoundingSphere(); return new THREE.Mesh(g, m); }
+  mesh(m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('knd', new THREE.Float32BufferAttribute(this.k, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); const w = weld(g); w.computeBoundingSphere(); return new THREE.Mesh(w, m); }
 }
 
 // ---- pictures, rugs and the television, painted once on one sheet of sixteen
@@ -90,9 +90,9 @@ function sheet() {
   T(15, () => { sky('#dfe5e0', '#aebcb9'); x.globalAlpha = .5; P('#f4f6f2', [60, 0], [190, 0], [20, S], [-120, S]); P('#f4f6f2', [270, 0], [310, 0], [140, S], [96, S]); x.globalAlpha = 1; });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const material = () => mat('attribute vec3 col;attribute float knd;varying vec3 vN,vP,vC;varying float vK;varying vec2 vU;void main(){vP=position;vN=normal;vC=col;vK=knd;vU=uv;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(position-cameraPosition),1.);}', `
-  uniform sampler2D art;varying vec3 vN,vP,vC;varying float vK;varying vec2 vU;
-  void main(){float kf=floor(vK+.05);int k=int(kf+.5);int ax=int((vK-kf)*10.+.5);vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;vec3 a=vC;float px=max(fwidth(vP.x)+fwidth(vP.z),fwidth(vP.y)),fine=1.-smoothstep(.003,.02,px),gl=.04,rough=1.;
+const material = () => mat('attribute vec3 col;attribute float knd;varying vec3 vN,vP,vC;varying float vK;varying vec2 vU;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;vC=col;vK=knd;vU=uv;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}', `
+  uniform sampler2D art;uniform float uAlt;varying vec3 vN,vP,vC;varying float vK;varying vec2 vU;
+  void main(){float kf=floor(vK+.05);int k=int(kf+.5);int ax=int((vK-kf)*10.+.5);vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;vec3 a=vC;if(uAlt>.5){float l=dot(a,vec3(.3,.55,.15));if(k==2||k==6)a=mix(vec3(l),mix(a.gbr,a.grb,.45),.72)*1.15;else if(k==1)a=pow(a,vec3(.74))*vec3(1.04,1.,.9);else if(k==0||k==4)a=mix(a,mix(vec3(l),a.grb,.75),.8);}float px=max(fwidth(vP.x)+fwidth(vP.z),fwidth(vP.y)),fine=1.-smoothstep(.003,.02,px),gl=.04,rough=1.;
     if(k==1){vec3 L=vP;vec2 q=ax==0?vec2(L.x*1.7,(L.y*1.3+L.z)*30.):ax==1?vec2(L.y*1.7,(L.x+L.z*1.3)*30.):vec2(L.z*1.7,(L.y*1.3+L.x)*30.);float g=vn(q),g2=vn(vec2(q.x*3.,q.y*5.));float rg=.5+.5*sin(q.y*.55+vn(q*vec2(.7,.12))*7.);a*=.74+.2*g+.2*rg*.8+.14*g2*fine;gl=.09;rough=.4;}
     else if(k==2){float w=sin((vP.x+vP.z*.6)*900.)*sin((vP.y+vP.z*.4)*900.);a*=.93+.1*vn(vP.xz*7.+vP.y*5.)+.05*w*(1.-smoothstep(.0004,.002,px));gl=.0;}
     else if(k==3){gl=.55;rough=.16;a*=.8;}
@@ -106,13 +106,13 @@ const material = () => mat('attribute vec3 col;attribute float knd;varying vec3 
     float eve=.4+.4*uLit;vec3 lamp=vec3(1.,.7,.42)*(.13+key*(.3+.6*pool)+fill*.16+up*.16)*eve;vec3 sky=uAmb*(.5+.4*fill+.25*key)+uSunCol*.04;vec3 col=a*(lamp+sky)*o;
     vec3 h=normalize(kd-V);float nh=max(dot(n,h),0.),fr=gl+(1.-gl)*pow(1.-clamp(dot(-V,n),0.,1.),5.);if(k!=2){col+=vec3(1.,.8,.55)*eve*fr*pow(nh,mix(160.,10.,rough))*mix(3.,.4,rough);vec3 r=reflect(V,n);vec3 env=mix(vec3(.05,.04,.03),vec3(1.,.84,.62)*.5*eve+uAmb*.4,smoothstep(-.3,.9,r.y));col=k==3?mix(col,vC*env*1.8,.7)*o:col+=fr*env*(1.-rough)*.8*o;}
     else{col+=a*pow(1.-clamp(dot(-V,n),0.,1.),2.5)*(uAmb+lamp)*.35;}
-    if(k==5)col=vC*(.55+1.3*uLit);if(k==9)col=texture2D(art,vU).rgb*(.75+.5*uLit)+fr*.1;col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide, uniforms: { art: { value: sheet() } } });
+    if(k==5)col=vC*(.55+1.3*uLit);if(k==9)col=texture2D(art,vU).rgb*(.75+.5*uLit)+fr*.1;col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide, uniforms: { art: { value: sheet() }, uAlt: { value: 0 } } });
 function shades(list) { // one quad under everything that stands on a floor
   const v = [], u = [], k = [], ix = []; for (const [x, y, z, w, d, a, s] of list) { const c = Math.cos(a), n = Math.sin(a), o = v.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = i * (w / 2 + .16), Z = j * (d / 2 + .16); v.push(x + X * c + Z * n, y, z - X * n + Z * c); u.push(i * (w / 2 + .16), j * (d / 2 + .16)); k.push(w / 2, d / 2, s); } ix.push(o, o + 2, o + 1, o, o + 3, o + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('dim', new THREE.Float32BufferAttribute(k, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, mat('attribute vec3 dim;varying vec2 q;varying vec3 d;void main(){q=uv;d=dim;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(position-cameraPosition),1.);}', 'varying vec2 q;varying vec3 d;void main(){vec2 e=abs(q)-d.xy+.1;float r=length(max(e,0.))+min(max(e.x,e.y),0.);gl_FragColor=vec4(.02,.012,.006,d.z*(1.-smoothstep(-.12,.24,r)));}', { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.renderOrder = 1; return m;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('dim', new THREE.Float32BufferAttribute(k, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, mat('attribute vec3 dim;varying vec2 q;varying vec3 d;void main(){q=uv;d=dim;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*((modelMatrix*vec4(position,1.)).xyz-cameraPosition),1.);}', 'varying vec2 q;varying vec3 d;void main(){vec2 e=abs(q)-d.xy+.1;float r=length(max(e,0.))+min(max(e.x,e.y),0.);gl_FragColor=vec4(.02,.012,.006,d.z*(1.-smoothstep(-.12,.24,r)));}', { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.renderOrder = 1; return m;
 }
 
-export function buildHome(scene) {
+export function buildHome(scene, next) {
   const all = [], room = f => { const b = new Build(); f(b); all.push(b); };
   const skirt = (b, y, list) => { for (const [ax, p, a, c, s] of list) { const L = c - a, m = (a + c) / 2; if (ax === 'z') { b.box(m, y, p + s * .008, L, .13, .016, white); b.box(m, y + .13, p + s * .006, L, .014, .012, white); b.box(m, y + (y > 3 ? 3.34 : 3.8), p + s * .018, L, .045, .036, white); b.box(m, y + (y > 3 ? 3.31 : 3.77), p + s * .009, L, .03, .018, white); } else { b.box(p + s * .008, y, m, .016, .13, L, white); b.box(p + s * .006, y + .13, m, .012, .014, L, white); b.box(p + s * .018, y + (y > 3 ? 3.34 : 3.8), m, .036, .045, L, white); b.box(p + s * .009, y + (y > 3 ? 3.31 : 3.77), m, .018, .03, L, white); } } };
   const wx = 2402.3, hl0 = 2408.09, hl1 = 2408.21, hr0 = 2411.59, hr1 = 2411.71, ex = 2417.7, zb = -139.7, zf = -126.3, zk = -128.5, zm0 = -135.6, zm1 = -135.5;
@@ -229,7 +229,9 @@ export function buildHome(scene) {
   });
   const m = material(), g = new THREE.Group(), L = []; let tris = 0; for (const b of all) { const q = b.mesh(m); tris += b.p.length / 9; g.add(q); L.push(...b.shade); } g.add(shades(L)); g.userData.tris = tris; scene.add(g);
   // only the rooms you could possibly see are drawn: living, laundry, hall, kitchen, Nico's, bath, Dalia's
-  g.userData.see = p => { const near = Math.hypot(p.x - 2410, p.z + 133) < 75; g.visible = near; if (!near) return; const r = g.children, inside = p.x > wx && p.x < ex && p.z > zb && p.z < zf && p.y > -1 && p.y < 8;
-    const up = !inside || p.y > .7, down = !inside || p.y < 3.6, hall = p.x > hl0 && p.x < hr1; r[0].visible = down || hall; r[3].visible = down; r[4].visible = r[6].visible = up; const front = p.z > zf; r[1].visible = down && !front; r[5].visible = up && !front; r[2].visible = true; };
-  return g;
+  const see = (g, dx) => { g.userData.see = q => { const p = { x: q.x - dx, y: q.y, z: q.z }; const near = Math.hypot(p.x - 2410, p.z + 133) < 34; g.visible = near; if (!near) return; const r = g.children, inside = p.x > wx && p.x < ex && p.z > zb && p.z < zf && p.y > -1 && p.y < 8;
+    const up = !inside || p.y > .7, down = !inside || p.y < 3.6, hall = p.x > hl0 && p.x < hr1; r[0].visible = down || hall; r[3].visible = down; r[4].visible = r[6].visible = up; const front = p.z > zf; r[1].visible = down && !front; r[5].visible = up && !front; r[2].visible = true; if (!inside && p.z < zf && p.z > zb) { const east = p.x > ex; r[1].visible = r[2].visible = r[5].visible = false; r[0].visible = r[4].visible = !east; r[3].visible = r[6].visible = east; } }; return g; };
+  // next door has the same furniture in other cloth and paler wood; the shapes are shared, so it costs no memory
+  const m2 = m.clone(), t = new THREE.Group(); Object.assign(m2.uniforms, m.uniforms, { uAlt: { value: 1 } }); for (const q of g.children) { const c = new THREE.Mesh(q.geometry, q.material === m ? m2 : q.material); c.renderOrder = q.renderOrder; t.add(c); } t.position.x = next; scene.add(t); t.updateMatrixWorld(true);
+  return [see(g, 0), see(t, next)];
 }

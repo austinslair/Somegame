@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { City, S, SPIRE, BRIDGE, LOFT, HOUSE, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
+import { City, S, NEXT, SPIRE, BRIDGE, LOFT, HOUSE, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
 const city = new City(), idle = () => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false });
 const run = (p, s, f) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, f(t)); };
 
@@ -44,6 +44,11 @@ test('nothing grows or lies in the road, and lawns stop at the pavement', () => 
   let bad = []; for (const c of city.chunks.values()) { for (let k = 0; k < c.trees.length; k += 4) if (c.trees[k + 1] < .1 && Math.abs(c.trees[k + 2] - BRIDGE.z) > 30 && city.paved(c.trees[k], c.trees[k + 2])) bad.push(['tree', c.trees[k], c.trees[k + 2]]);
     for (const A of [c.main, c.near]) for (let k = 0; k < A.length; k += 11) if (A[k + 9] === S.GRASS) for (const sx of [-.5, .5]) for (const sz of [-.5, .5]) if (city.paved(A[k] + A[k + 3] * sx, A[k + 2] + A[k + 5] * sz, 3.9)) bad.push(['lawn', A[k], A[k + 2]]); }
   assert.deepEqual(bad.slice(0, 5), []);
+});
+test('the house next door: its own door, stairs and windows, and no other building in the way', () => {
+  const p = new Player(city), X = NEXT, go = (x, z, s = 6) => run(p, s, () => { const dx = x + X - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < .3 ? idle() : { ...idle(), mx: dx / d * .5, mz: dz / d * .5 }; });
+  assert.equal(city.doors.length, 2); city.setDoor(false); p.place(HOUSE.door.x + X, 0, HOUSE.door.z); go(2409.3, -128, 2); assert.ok(p.pos.z > -126.2, 'shut'); city.setDoor(true, 1); assert.ok(!city.doors[0].open); p.place(HOUSE.door.x + X, 0, HOUSE.door.z); go(2409.3, -128); go(2409.3, -127.6, 1); go(2411, -127.7, 1.5); go(2411, -137); assert.ok(Math.abs(p.pos.y - HOUSE.up) < .1, JSON.stringify(p.pos)); go(2409.3, -137.5, 2); go(2409.3, -133.8, 2); go(2406.5, -133.8, 2); assert.ok(p.pos.x < 2407.5 + X && p.pos.y > 4); city.setDoor(false, 1);
+  const lots = city.buildings.filter(b => b.z > -160 && b.z < -110 && b.x > 2355 && b.x < 2505 && b.z > -147).sort((a, b) => a.x - b.x); for (let k = 1; k < lots.length; k++) assert.ok(lots[k].x - lots[k].w / 2 > lots[k - 1].x + lots[k - 1].w / 2, `${lots[k - 1].x} ${lots[k].x}`);
 });
 test('every lift lands on open floor', () => {
   for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }

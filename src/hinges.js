@@ -3,8 +3,8 @@
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Door {
-  constructor(city, on = () => {}) {
-    const d = city.door; this.city = city; this.on = on; this.x = d.x0 + .05; this.z = d.z; this.w = d.x1 - d.x0 - .1; this.y0 = d.y0 + .33; this.y1 = d.y1 - .02;
+  constructor(city, on = () => {}, i = 0) {
+    const d = city.doors[i]; this.d = d; this.i = i; this.city = city; this.on = on; this.x = d.x0 + .05; this.z = d.z; this.w = d.x1 - d.x0 - .1; this.y0 = d.y0 + .33; this.y1 = d.y1 - .02;
     this.max = 1.62; this.a = 0; this.v = 0; this.shut = true; this.goal = null; this.held = null; this.want = 0; this.lever = 0; this.hy = this.y0 + .98; this.hs = this.w - .17;
   }
   get open() { return this.goal !== null ? this.goal > 0 : this.a > .5; }
@@ -56,7 +56,7 @@ export class Door {
       if (Math.abs(this.a - was) > .001 && (this.creak = (this.creak || 0) - Math.abs(this.a - was)) < 0) { this.creak = .5; if (Math.abs(this.v) < 2.2) this.on('creak', .5); }
     }
     this.lever += ((this.held !== null && this.k.kind === 'lever' || this.goal > 0 && this.a < .3 ? 1 : 0) - this.lever) * Math.min(1, dt * 16);
-    if (this.city.door.open === this.shut) this.city.setDoor(!this.shut);
+    if (this.d.open === this.shut) this.city.setDoor(!this.shut, this.i);
   }
 }
 
