@@ -28,11 +28,11 @@ const jobs = (text, verb, make, limit = 0, during) => ({
 
 const roof = (x, z, lo, hi, m) => g => g.city.roofNear(x, z, lo, hi, m);
 const loftDoor = [LOFT.door.x, 0, LOFT.door.z], S = SPIRE;
-const TEO = 'Teo Marsh', PRI = 'Priya Okonkwo', INE = 'Ines', ALM = 'Almanac';
+const TEO = 'Teo Marsh', PRI = 'Priya Okonkwo', INE = 'Nico', ALM = 'Almanac';
 
 export const MISSIONS = [
   { id: 1, name: 'First Cast', brief: 'Learn the lines and bring the rig home.', start: [540, 0, 620], begin: g => g.city.roofNear(505, 600, 60, 170), time: 'gold', steps: [
-    say([TEO, "Ines, you're wearing two tugboat winches on a roof. Tell me again why that's a good idea."], [INE, 'Because the harbour cranes have been moving by themselves for a week, Teo, and nobody can catch them from the ground.']),
+    say([TEO, "Nico, you're wearing two tugboat winches on a roof. Tell me again why that's a good idea."], [INE, 'Because the harbour cranes have been moving by themselves for a week, Teo, and nobody can catch them from the ground.']),
     go('Jump off and swing up the avenue', [540, 50, 500], 26, 'swing'),
     rings('Swing through the marker rings', () => [[540, 48, 420], [540, 40, 330], [540, 52, 240], [540, 42, 145], [540, 50, 50], [540, 40, -50], [540, 44, -150], [542, 36, -250]]),
     say([PRI, 'Harbour radio to whoever is flying. The Queens Crossing is clear. Mind the tower lights.']),
@@ -46,7 +46,7 @@ export const MISSIONS = [
   { id: 3, name: 'Tide Gauges', brief: 'Fit five gauges on the rooftops before the tide turns.', start: [200, 0, 620], time: 'day', steps: [
     say([PRI, "I need my own water readings, ones the Almanac can't edit. Five gauges, five rooftops, two and a half minutes."]),
     jobs('Fit the tide gauges', 'fit the gauge', g => [[-150, 640, 60, 120], [330, 760, 60, 140], [560, 480, 50, 120], [-330, 250, 60, 130], [90, 60, 60, 130]].map(a => g.city.roofNear(...a)), 170),
-    say([PRI, 'Readings are in. Ines, the river is half a metre higher than the official tables say.']) ] },
+    say([PRI, 'Readings are in. Nico, the river is half a metre higher than the official tables say.']) ] },
   { id: 4, name: 'Cold Steel', brief: 'Stop the machines stripping a downtown roof.', start: [180, 0, 2700], time: 'gold', steps: [
     say([PRI, 'Haulers are cutting beams out of a tower downtown. Get above them.']), go('Climb to the stripped roof', roof(120, 2830, 60, 200), 7),
     fight('Clear the roof', g => g.city.roofNear(120, 2830, 60, 200), [[3, 0], [2, 1], [3, 1]]), say([INE, 'They have rivets sorted by size in here. What are they building?'], [ALM, 'A WALL.']) ] },
@@ -55,9 +55,9 @@ export const MISSIONS = [
     { text: 'Stop the truck: strike it or yank it', start(g) { this.k = new Truck(g.foes, -174, -180); g.foes.list.push(this.k); g.heat = 1; }, done(g) { g.mark([[this.k.pos.x, 3, this.k.pos.z]]); this.status = `${this.k.hp} hits left`; if (!this.k.alive) { g.heat = 0; return true; } if (this.k.pos.z > 3300) return 'fail'; } },
     say([INE, 'Got it. It was heading for the river, Teo. They all are.']) ] },
   { id: 6, name: 'The Long Span', brief: 'The bridge is losing its hangers. Hold it together.', start: [1040, 34, -352], time: 'storm', steps: [
-    say([TEO, "They're unbolting the Crossing with people on it! Clamp the hangers, girl!"]),
+    say([TEO, "They're unbolting the Crossing with people on it! Clamp the hangers, kid!"]),
     jobs('Clamp the loose hangers', 'clamp the cable', () => [1120, 1230, 1310, 1420, 1520, 1650].map((x, i) => [x, BRIDGE.y, BRIDGE.z + (i % 2 ? 11.6 : -11.6)]), 200, (g, e, s) => { g.heat = 1; const q = s.list.find(z => z.k < 1); if (q) g.foes.add('skimmer', q.p[0], q.p[1] + 16, q.p[2]); }),
-    fight('Drive off the last of them', [1385, BRIDGE.y, BRIDGE.z], [[3, 1]]), say([PRI, 'It holds. Ines, I think you should go and talk to that computer.']) ] },
+    fight('Drive off the last of them', [1385, BRIDGE.y, BRIDGE.z], [[3, 1]]), say([PRI, 'It holds. Nico, I think you should go and talk to that computer.']) ] },
   { id: 7, name: 'Low Water', brief: 'Walk in the front door of the Almanac Spire.', start: [270, 0, 445], time: 'night', steps: [
     go('Enter the Spire lobby', [270, 0, 380], 9), fight('Break through the lobby', [270, 0, 384], [[0, 2], [2, 1]]), use('Take the lift to the relay hall', 'spireUp'),
     jobs('Pull the four relays', 'pull the relay', () => [[-13, -17], [13, -17], [-13, 17], [13, 17]].map(([a, b]) => [S.x + a - Math.sign(a) * 2.2, S.relay, S.z + b]), 0, (g, e) => { if (e === 'one') { g.heat = 1; g.foes.add('hauler', S.x, S.relay, S.z + 18); } }),
@@ -65,7 +65,7 @@ export const MISSIONS = [
   { id: 8, name: 'High Water', brief: 'The surge is here. Take the Gantry off the roof and turn its cranes around.', start: [270, 0, 445], time: 'storm', steps: [
     say([PRI, 'If we get its cranes, we can drop the storm gates by hand. It has bolted the biggest one to the roof.']),
     { text: 'Reach the Spire roof (lift, or climb)', start(g) { g.sea = -.8; g.mark([[S.x, S.roof, S.z + 24]]); }, done(g) { return g.player.pos.y > S.roof - 1 && g.near([S.x, S.roof, S.z], 46); } },
-    say([TEO, "Jump the sweep arms. Zip to the weights when they swing past. And Ines? Don't look down."]),
+    say([TEO, "Jump the sweep arms. Zip to the weights when they swing past. And Nico? Don't look down."]),
     { text: 'Break the Gantry', start(g) { this.b = new Gantry(g.foes); g.boss = this.b; g.heat = 1; }, stop(g) { this.b?.dispose(); g.boss = null; g.heat = 0; }, done(g, dt) { this.status = this.b.left ? `${this.b.left} counterweights` : 'Hit the core'; g.mark(this.b.left ? this.b.weights.filter(w => w.alive).map(w => [w.pos.x, w.pos.y, w.pos.z]) : [[S.x, S.roof + 5, S.z]]); if (this.b.update(dt, g.player.pos)) return true; } },
     { start(g) { g.sea = -4; g.day.set('dawn'); g.foes.clear(); }, done: () => true },
     say([PRI, 'Gates are down. Every crane in the harbour is holding them. The water stopped at the kerb.'], [ALM, 'REVISED TABLE. SURGE HELD. THANK YOU FOR READING.'], [TEO, "Come home. It's machine four's turn to do some work."]) ] },

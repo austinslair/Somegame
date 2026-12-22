@@ -8,6 +8,7 @@ export const CHUNK = 540;
 export const CI0 = -8, CJ0 = -46, CIN = 34, CJN = 93;   // block index window
 export const BRIDGE = { z: -360, half: 14, y: 34, x0: 560, x1: 1010, x2: 1760, x3: 2210, t1: 1180, t2: 1590, top: 132 };
 export const LOFT = { x0: 2002, z0: -168, x1: 2034, z1: -140, door: { x: 2018, z: -136 } };
+export const WINDOW = { x: 2014.5, x0: 2013.2, x1: 2015.8, y1: 7.9 };   // the loft window that opens
 export const SPIRE = { x: 270, z: 360, half: 32, roof: 404, relay: 206 };
 export const PARK = { x0: -360, x1: 360, z0: -2250, z1: -450 };
 
@@ -374,9 +375,9 @@ export class City {
     const teal = 0x2c6a66, brick = 0x9c5a41, x0 = L.x0, x1 = L.x1, z0 = L.z0, z1 = L.z1, t = .5, H = 5;
     // ground floor
     B(x0, 0, z0, x0 + t, 10, z1, brick, I); B(x1 - t, 0, z0, x1, 10, z1, brick, I); B(x0, 0, z0, x1, 10, z0 + t, brick, I);
-    B(x0, 3.6, z1 - t, x1, 6, z1, teal, 0); B(x0, 0, z1 - t, 2015, .7, z1, teal, 0); B(2021, 0, z1 - t, x1, .7, z1, teal, 0);
+    B(x0, 3.6, z1 - t, x1, 5, z1, teal, 0); B(x0, 5, z1 - t, WINDOW.x0, 6, z1, teal, 0); B(WINDOW.x1, 5, z1 - t, x1, 6, z1, teal, 0); B(x0, 0, z1 - t, 2015, .7, z1, teal, 0); B(2021, 0, z1 - t, x1, .7, z1, teal, 0);
     for (const x of [x0, 2014.4, 2021, x1 - .6]) B(x, 0, z1 - t, x + .6, 3.6, z1, teal, 0);
-    B(x0, 6, z1 - t, x1, 7, z1, brick, 0); B(x0, 9.2, z1 - t, x1, 10, z1, brick, 0);
+    B(x0, 6, z1 - t, WINDOW.x0, 7, z1, brick, 0); B(WINDOW.x1, 6, z1 - t, x1, 7, z1, brick, 0); B(WINDOW.x0, WINDOW.y1, z1 - t, WINDOW.x1, 9.2, z1, brick, 0); B(x0, 9.2, z1 - t, x1, 10, z1, brick, 0);
     for (const x of [x0, 2010, 2018, 2026, x1 - 1]) B(x, 7, z1 - t, x + 1, 9.2, z1, brick, 0);
     B(x0 - .4, 10, z0 - .4, x1 + .4, 10.6, z1 + .4, 0x54605f, 0);
     this.box(x0 + t, 0, z0 + t, x1 - t, .06, z1 - t, 0xb9c4b8, I, { near: true, solid: false });
@@ -388,10 +389,13 @@ export class City {
     P(x0 + 9, 0, z0 + 8, 6, .5, 1, 0xd98b2b, I, true); P(x0 + 6, 0, z0 + 13, 5, .95, 1.6, 0xd9c7a4, I, true); P(x0 + 5, .95, z0 + 13, 1.4, .4, .9, 0x2f6b5e, I);
     // suit rail
     P(2024, 2.1, z0 + 1.3, 7, .08, .08, 0xb9a26a, I); [0xf2ead8, 0xe07b2a, 0x1e3b46, 0xb98a3a, 0x3f7a58, 0x6b4a86].forEach((c, k) => P(2021.4 + k * 1.05, .7, z0 + 1.3, .6, 1.4, .3, c, I));
+    for (const [a, b] of [[x0 + 1, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, x1 - 1]]) this.solid(a, 7, z1 - .3, b, 9.2, z1 - .2);
+    this.sash = this.col.length; this.solid(WINDOW.x0, 5, z1 - .35, WINDOW.x1, WINDOW.y1, z1 - .15);
+    this.points.push({ kind: 'window', label: 'Open the window', x: WINDOW.x, y: 5, z: z1 }, { kind: 'bed', label: 'Rest until later', x: x0 + 4.6, y: 5, z: z0 + 3 });
+    this.#room(x0, z0, x1, z1);
     // loft: bunk, chart table, nets, radio
     P(x0 + 3, H, z0 + 3, 2.2, .6, 4, 0x6f4f33, I, true); P(x0 + 3, H + .6, z0 + 3, 2, .25, 3.8, 0x37597a, I);
     P(2016, H, z0 + 5, 4, .9, 2, 0x7a5a3a, I, true); P(2016, H + .9, z0 + 5, 3.2, .04, 1.5, 0xe9dcb8, I); P(2018.6, H + .9, z0 + 5, .8, .5, .5, 0x33413f, I); P(2018.6, H + 1.15, z0 + 5.27, .5, .2, .04, 0xffb03a, S.GLOW);
-    for (let k = 0; k < 7; k++) P(x0 + 1.2, H + 1 + (k % 3) * .7, z1 - 4 - k * 1.3, .4, .5, .9, [0xd98b2b, 0xc4502f, 0xe9dcb8][k % 3], I);
     for (const [y, n] of [[4.5, 3], [9.6, 3]]) for (let k = 0; k < n; k++) P(x0 + 5 + k * 9, y, (z0 + z1) / 2, .5, .15, 14, 0xffdca6, S.GLOW);
     // sign and roof tank
     B(2011, 10.6, z1 - 1, 2025, 13.4, z1 - .6, 0x173c3c, 0, { near: true }); P(2018, 11.2, z1 - .5, 11, .35, .1, 0xffb03a, S.GLOW); P(2018, 12, z1 - .5, 8, .8, .1, 0xf2ead8, S.GLOW);
@@ -399,6 +403,51 @@ export class City {
     this.points.push({ kind: 'wash', label: 'Wash your suit', x: x0 + 7.9, y: 0, z: z0 + 3.4 }, { kind: 'suits', label: 'Change suit', x: 2024, y: 0, z: z0 + 2.9 });
     this.heights.push(x0, z0, x1, z1, 10); this.stats.enterable++;
     this.buildings.push({ x: 2018, z: -154, w: 32, d: 28, h: 10.6, open: true });
+  }
+
+  // Nico's place, upstairs. y = 5 is the floor.
+  #room(x0, z0, x1, z1) {
+    const I = S.INSIDE, G = S.GLOW, y = 5, P = (x, h, z, a, b, c, col, st = I, solid = false) => this.prop(x, y + h, z, a, b, c, col, st, solid);
+    const wood = 0x7a5a3a, dark = 0x3c2d20, cream = 0xe9dcb8, teal = 0x2f6b5e, rust = 0xb5532f, gold = 0xd9a03c, navy = 0x37597a, iron = 0x33413f, r = rng(4242), hues = [teal, rust, gold, navy, cream, 0x7b3650, 0x5f7f4a];
+    // balcony outside the window, with a rail that leaves the front open to climb over
+    this.box(2010.6, 4.75, z1, 2018.4, 5, z1 + 2, 0x4c5557, 0);
+    for (const x of [2010.7, 2018.3]) { this.box(x - .05, 5, z1, x + .05, 6, z1 + 2, iron, 0); }
+    for (const [a, b] of [[2010.7, 2012.6], [2016.4, 2018.3]]) { this.box(a, 5.95, z1 + 1.9, b, 6.02, z1 + 2, iron, 0); for (let x = a; x < b; x += .32) this.box(x, 5, z1 + 1.93, x + .04, 5.95, z1 + 1.97, iron, 0, { near: true, solid: false }); }
+    for (const x of [2011.3, 2017.6]) { P(x, 0, z1 + .6, .5, .4, .5, 0xa8583a, 0, true); for (let k = 0; k < 7; k++) P(x + (r() - .5) * .5, .4 + r() * .4, z1 + .6 + (r() - .5) * .5, .16, .3, .16, k % 3 ? 0x4e7a46 : 0x7d9a3f, 0); }
+    // floorboards and painted walls
+    for (let q = 0; q < 34; q++) { const a = x0 + .5 + q * .82, b = Math.min(a + .8, x1 - 4), w = [0x8b6a48, 0x7f5f3f, 0x97754f, 0x86643f][Math.floor(r() * 4)]; if (a < b) this.box(a, 5, z0 + .5, b, 5.012, z1 - .5, w, I, { near: true, solid: false }); }
+    const paint = 0xb9c2ac; this.box(x0 + .5, 5, z0 + .5, x0 + .55, 9.98, z1 - .5, paint, I, { near: true, solid: false }); this.box(x1 - .55, 5, z0 + .5, x1 - .5, 9.98, z1 - .5, paint, I, { near: true, solid: false }); this.box(x0 + .5, 5, z0 + .5, x1 - .5, 9.98, z0 + .55, paint, I, { near: true, solid: false });
+    this.box(x0 + .5, 9.94, z0 + .5, x1 - .5, 9.99, z1 - .5, 0xd8cdb4, I, { near: true, solid: false });
+    // timber: skirting, ceiling beams, window frames
+    for (let k = 0; k < 6; k++) this.box(x0 + .5, 9.6, z0 + 2 + k * 4.8, x1 - .5, 9.95, z0 + 2.35 + k * 4.8, 0x6f4f33, I, { near: true, solid: false });
+    for (const [a, b] of [[x0 + 1, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, x1 - 1]]) { for (const q of [a, (a + b) / 2, b]) P(q, 2, z1 - .25, .09, 2.2, .14, cream); for (const q of [2, 3.1, 4.12]) P((a + b) / 2, q, z1 - .25, b - a, .08, .14, cream); }
+    for (const x of [WINDOW.x0 - .06, WINDOW.x1 + .06]) P(x, 0, z1 - .25, .14, WINDOW.y1 - 5, .6, cream); P(WINDOW.x, WINDOW.y1 - 5, z1 - .25, WINDOW.x1 - WINDOW.x0 + .3, .14, .6, cream);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) P(WINDOW.x + s * (1.55 + k * .14), .1, z1 - .72 - (k % 2) * .06, .15, 3.1, .07, k % 2 ? rust : 0xc4683f); P(WINDOW.x, 3.2, z1 - .74, 4.6, .06, .06, iron);
+    // bed corner
+    P(x0 + 3, 0, z0 + .85, 2.4, 1.5, .14, dark); P(x0 + 3, .82, z0 + 1.5, 1.5, .18, .6, cream); P(x0 + 3, .84, z0 + 3.9, 2.08, .12, 2, rust); P(x0 + 3, .9, z0 + 3, 2.1, .1, .3, cream);
+    P(x0 + 4.9, 0, z0 + 1.2, .7, .65, .6, wood, I, true); P(x0 + 4.9, .65, z0 + 1.2, .1, .3, .1, iron); P(x0 + 4.9, .95, z0 + 1.2, .36, .28, .36, 0xffd9a0, G); P(x0 + 5.1, .65, z0 + 1.35, .2, .05, .28, navy); P(x0 + 3, 0, z0 + 6.4, 1.9, .55, .6, teal, I, true); P(x0 + 3, .55, z0 + 6.4, 1.95, .06, .65, iron);
+    // wall of pinned harbour charts, photographs and a tide clock
+    for (let k = 0; k < 9; k++) { const z = z0 + 2 + k * 1.05, h = 2 + (k % 3) * .75; P(x0 + .58, h, z, .04, .62, .86, dark); P(x0 + .61, h + .05, z, .04, .52, .76, [cream, 0x9fc0bb, 0xd8b98e, 0x8fa9b5][k % 4]); P(x0 + .64, h + .2, z + .05, .03, .1, .4, hues[k % 7]); }
+    P(x0 + .6, 3.6, z0 + 13, .08, 1.1, 1.1, gold); P(x0 + .65, 3.7, z0 + 13, .06, .9, .9, cream); P(x0 + .7, 4.12, z0 + 13.12, .04, .05, .34, dark); P(x0 + .7, 4.12, z0 + 13, .04, .32, .05, rust);
+    // workbench under the west windows: a stripped winch, tools, laptop, lamp
+    P(2006.6, 0, z1 - 1.5, 6.4, .9, 1.1, wood, I, true); P(2006.6, .9, z1 - 1.5, 6.6, .07, 1.25, dark); P(2004.6, .97, z1 - 1.5, .7, .55, .55, 0x8f9797); P(2004.6, 1.08, z1 - 1.5, .95, .33, .33, gold); P(2005.6, .97, z1 - 1.4, .3, .1, .3, iron); P(2006, .97, z1 - 1.75, .42, .06, .1, rust);
+    P(2007.4, .97, z1 - 1.5, .62, .04, .44, iron); P(2007.4, 1.01, z1 - 1.27, .62, .42, .04, iron); P(2007.4, 1.05, z1 - 1.3, .56, .34, .03, 0x8fded0, G); P(2008.6, .97, z1 - 1.3, .08, .7, .08, iron); P(2008.4, 1.62, z1 - 1.45, .42, .14, .24, rust); P(2008.4, 1.59, z1 - 1.45, .3, .04, .18, 0xffe2b0, G); P(2009.3, .97, z1 - 1.6, .14, .2, .14, teal);
+    for (let k = 0; k < 6; k++) P(2004 + k * .9, .35, z1 - 1, .7, .34, .3, hues[k]); P(2006.5, 0, z1 - 3, .5, .6, .5, dark, I, true); P(2006.5, .6, z1 - 3, .6, .1, .6, rust);
+    // rug, sofa, low table, record player
+    P(2015, .01, z1 - 9, 7, .03, 5, rust); P(2015, .03, z1 - 9, 6.3, .02, 4.3, cream); P(2015, .04, z1 - 9, 5.3, .02, 3.3, teal); P(2015, .05, z1 - 9, 1.6, .02, 1.6, gold);
+    P(2015, 0, z1 - 12.4, 3.8, .45, 1.3, navy, I, true); P(2015, .45, z1 - 12.9, 3.8, .7, .35, navy, I, true); for (const s of [-1, 1]) { P(2015 + s * 1.95, 0, z1 - 12.4, .32, .75, 1.3, navy, I, true); P(2015 + s * .85, .45, z1 - 12.3, 1.55, .16, 1, 0x4a7093); } P(2013.9, .62, z1 - 12.55, .5, .45, .2, gold); P(2016.2, .62, z1 - 12.55, .5, .45, .2, rust);
+    P(2015, .3, z1 - 9.2, 1.9, .1, 1, wood, I, true); for (const a of [-.8, .8]) for (const b of [-.4, .4]) P(2015 + a, 0, z1 - 9.2 + b, .09, .3, .09, dark); P(2014.6, .4, z1 - 9.1, .4, .06, .3, navy); P(2014.6, .46, z1 - 9.1, .34, .05, .26, rust); P(2015.5, .4, z1 - 9.3, .12, .14, .12, cream);
+    P(2011.6, 0, z1 - 12.4, 1, .75, .6, wood, I, true); P(2011.6, .75, z1 - 12.4, .7, .12, .5, dark); P(2011.6, .87, z1 - 12.4, .4, .02, .4, 0x15191a);
+    // book wall that screens the kitchen
+    this.box(2020, 5, z0 + .5, 2020.3, 9.6, z0 + 9, 0xcfc3a8, I); for (let q = 0; q < 5; q++) { P(2019.75, .3 + q * .72, z0 + 5.6, .5, .06, 5, dark); for (let k = 0; k < 19; k++) if (r() < .86) P(2019.78, .36 + q * .72, z0 + 3.3 + k * .25, .32, .38 + r() * .22, .16 + r() * .06, hues[Math.floor(r() * 7)]); } this.solid(2019.5, 5, z0 + 3, 2020, 8.8, z0 + 8.2);
+    // galley kitchen, table for two
+    P(2025.2, 0, z0 + 1.1, 7, .92, 1.1, teal, I, true); P(2025.2, .92, z0 + 1.1, 7.1, .07, 1.2, cream); P(2023.4, .99, z0 + 1.1, .9, .03, .6, 0x8f9797); P(2023.4, 1, z0 + .7, .06, .4, .06, 0x8f9797); P(2026, .99, z0 + 1.1, 1, .04, .8, dark); P(2026.2, 1.03, z0 + 1, .34, .3, .34, rust); P(2026.2, 1.33, z0 + 1, .1, .1, .1, dark); P(2025.75, 1.03, z0 + 1.25, .3, .02, .3, 0xff7a3a, G); P(2028.4, 0, z0 + 1.15, 0.01, .01, .01, cream);
+    P(2029.4, 0, z0 + 1.2, 1.1, 2.1, 1.1, cream, I, true); P(2028.95, .9, z0 + 1.78, .06, .7, .06, iron); for (let k = 0; k < 3; k++) P(2029.4 + (k - 1) * .25, 1.3 + k * .15, z0 + 1.77, .18, .22, .02, hues[k]);
+    for (const q of [1.75, 2.35]) { P(2024.6, q, z0 + .75, 4, .06, .45, wood); for (let k = 0; k < 9; k++) P(2022.9 + k * .42, q + .06, z0 + .75, .15, .16 + r() * .18, .15, hues[Math.floor(r() * 7)]); } P(2025.2, 0, z0 + 5.6, 1.8, .06, 1.8, dark); P(2025.2, .06, z0 + 5.6, .16, .72, .16, iron); P(2025.2, .78, z0 + 5.6, 1.6, .07, 1.6, wood, I, true); for (const s of [-1, 1]) { P(2025.2 + s * 1.35, 0, z0 + 5.6, .5, .5, .5, rust, I, true); P(2025.2 + s * 1.6, .5, z0 + 5.6, .08, .6, .5, rust); P(2025.2 + s * .4, .85, z0 + 5.6, .36, .03, .36, cream); } P(2025.2, .85, z0 + 5.6, .16, .26, .16, teal); P(2025.2, 3, z0 + 5.6, .6, .22, .6, teal); P(2025.2, 2.97, z0 + 5.6, .44, .04, .44, 0xffe2b0, G);
+    // stair rail, coat hooks, floor plants, string lights
+    for (let k = 0; k < 13; k++) P(2029.9, 0, z1 - 3.3 - k * .95, .06, 1, .06, iron); this.box(2029.85, 6, z1 - 15, 2029.95, 6.08, z1 - .8, wood, I); this.solid(2029.85, 5, z1 - 14.6, 2029.95, 6, z1 - .8);
+    for (let k = 0; k < 4; k++) P(2021.5 + k * .7, 1.1, z1 - .62, .45, .9, .14, hues[k + 1]); for (const [x, z] of [[2019, z1 - 1.3], [2028.6, z1 - 1.3], [2012, z1 - 1.2]]) { P(x, 0, z, .55, .5, .55, cream, I, true); for (let k = 0; k < 11; k++) P(x + (r() - .5) * .8, .5 + r() * .9, z + (r() - .5) * .8, .2, .36, .2, k % 3 ? 0x4e7a46 : 0x7d9a3f); }
+    for (let k = 0; k < 26; k++) P(x0 + 1.4 + k * 1.05, 4.1 - Math.abs(Math.sin(k * .52)) * .35, z1 - .9, .09, .12, .09, k % 4 ? 0xffd9a0 : 0xffa65a, G);
   }
 
   // the Almanac Spire: four fins round a stepped glass core, lobby, relay hall, roof deck
@@ -499,6 +548,8 @@ export class City {
     if (ax < 0) return null;
     return { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: ax === 0 ? sg : 0, ny: ax === 1 ? sg : 0, nz: ax === 2 ? sg : 0, top: bo < 0 ? 0 : b[bo + 4] };
   }
+  // the window's collider drops out of the way while it is open
+  setWindow(open) { const b = this.cb, o = this.sash; b[o + 1] = open ? -60 : 5; b[o + 4] = open ? -59 : WINDOW.y1; }
   topAt(x, z) { let y = isLand(x, z) ? 0 : -4; this.query(x - .01, -20, z - .01, x + .01, 900, z + .01, o => { if (this.cb[o + 4] > y) y = this.cb[o + 4]; }); return y; }
   floorBelow(x, y, z) { const h = this.ray(x, y, z, 0, -1, 0, 900); return h ? h.y : -4; }
 

@@ -2,7 +2,7 @@
 
 An original open-world line-swinging game that runs in a browser, on a phone, on a desktop, or in a VR headset.
 
-You are **Ines "Gannet"**, a harbour engineer wearing two tugboat winches. The city's cranes have started moving by themselves and stealing steel. Cast lines between skyscrapers, chase down the machines, and find out what the tide computer in the Almanac Spire is so afraid of.
+You are **Nico Vance, call sign "Gannet"**, a harbour engineer wearing two tugboat winches. The city's cranes have started moving by themselves and stealing steel. Cast lines between skyscrapers, chase down the machines, and find out what the tide computer in the Almanac Spire is so afraid of.
 
 ## Play
 
@@ -24,6 +24,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
 - Eight story missions with a final boss, three timed line runs, street calls, and thirty harbour lights to relight
+- A furnished loft upstairs with a window you can open and climb through, and a bed that changes the time of day
 - A home over a laundry: suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machines fix both
 - A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
 - Six polyester suits with a twill weave and sheen, five kinds of weather and light, sound and music generated in code

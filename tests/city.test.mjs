@@ -30,6 +30,10 @@ test('swinging down an avenue makes ground and never enters a wall', () => {
   let inside = 0; city.query(p.pos.x - .2, p.pos.y + .5, p.pos.z - .2, p.pos.x + .2, p.pos.y + 1, p.pos.z + .2, () => inside++);
   assert.equal(inside, 0); assert.ok(swings > 4, `${swings} swings`); assert.ok(p.pos.z < 1500 - 350, `only reached ${p.pos.z}`); assert.ok(maxS > 24 && maxS < 80);
 });
+test('the loft window opens, and only then can you climb in', () => {
+  const p = new Player(city), walk = () => { p.place(2014.5, 5.05, -138.6); run(p, .5, () => ({ ...idle(), mz: -1 })); };
+  walk(); assert.ok(p.pos.z > -140.2, `closed: ${p.pos.z}`); city.setWindow(true); walk(); assert.ok(p.pos.z < -142 && Math.abs(p.pos.y - 5) < .2, `open: ${p.pos.z},${p.pos.y}`); city.setWindow(false);
+});
 test('every lift lands on open floor', () => {
   for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }
 });

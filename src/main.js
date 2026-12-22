@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { City, LOFT, SPIRE } from './city.js';
+import { City, LOFT, SPIRE, WINDOW } from './city.js';
 import { CityView } from './cityview.js';
 import { Daylight, U, litMaterial, merge, M } from './shading.js';
 import { Player } from './player.js';
@@ -42,7 +42,11 @@ class Game {
     const bg = merge([{ g: new THREE.CylinderGeometry(.16, .5, .7, 10), m: M(0, -.35, 0), s: 0 }, { g: new THREE.CylinderGeometry(.17, .17, .18, 10), m: M(0, -.1, 0), s: 1 }, { g: new THREE.SphereGeometry(.2, 12, 8), m: M(0, .28, 0), s: 2 }, { g: new THREE.TorusGeometry(.24, .02, 5, 14), m: M(0, .28, 0, Math.PI / 2), s: 1 }]);
     this.buoyM = this.buoys.map(b => { const o = new THREE.Mesh(bg, b.got ? this.bOn || (this.bOn = litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4])) : this.bOff || (this.bOff = litMaterial([0xd8622c, 0xf2ead8, 0x7fe0d0], [0, 0, 1.2]))); o.position.set(...b.p); S.add(o); return o; }); this.bOn ||= litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4]);
     // sign
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 220; const x = c.getContext('2d'); x.fillStyle = '#173c3c'; x.fillRect(0, 0, 1024, 220); x.fillStyle = '#f2ead8'; x.font = '700 118px "Saira Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.fillText("Marsh's Wash & Net", 512, 128); x.fillStyle = '#ffb03a'; x.fillRect(60, 168, 904, 14); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({ map: t })); sg.position.set(2018, 12, LOFT.z1 - .35); S.add(sg);
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 220; const x = c.getContext('2d'); x.fillStyle = '#173c3c'; x.fillRect(0, 0, 1024, 220); x.fillStyle = '#f2ead8'; x.font = '700 118px "Saira Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.fillText("Marsh's Wash & Net", 512, 128, 940); x.fillStyle = '#ffb03a'; x.fillRect(60, 168, 904, 14); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({ map: t })); sg.position.set(2018, 12, LOFT.z1 - .35); S.add(sg);
+    // the loft window: two casements that swing inward, and fixed glass either side
+    const glass = new THREE.MeshBasicMaterial({ color: 0x9fc8c8, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide }), wm = litMaterial([0xe9dcb8, 0xb9a26a]); wm.uniforms.uIn.value = .6; const w = (WINDOW.x1 - WINDOW.x0) / 2, wh = WINDOW.y1 - 5, bx = (a, b, c) => new THREE.BoxGeometry(a, b, c); this.windowOpen = false; this.windowA = 0;
+    this.sash = [1, -1].map(d => { const h = new THREE.Group(); h.position.set(d > 0 ? WINDOW.x0 : WINDOW.x1, 5, LOFT.z1 - .25); const bars = [[w / 2, .07, w, .14], [w / 2, wh - .07, w, .14], [w / 2, wh * .36, w, .06], [w / 2, wh * .68, w, .06]].map(([x, y, a, b]) => ({ g: bx(a, b, .08), m: M(x * d, y, 0), s: 0 })); bars.push(...[.05, w / 2, w - .05].map((x, i) => ({ g: bx(i === 1 ? .05 : .1, wh, .08), m: M(x * d, wh / 2, 0), s: 0 })), { g: bx(.05, .24, .16), m: M((w - .06) * d, 1.15, 0), s: 1 }); h.add(new THREE.Mesh(merge(bars), wm)); const g = new THREE.Mesh(new THREE.PlaneGeometry(w, wh), glass); g.position.set(w / 2 * d, wh / 2, 0); h.add(g); S.add(h); return h; });
+    for (const [a, b] of [[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2.2), glass); g.position.set((a + b) / 2, 8.1, LOFT.z1 - .25); S.add(g); }
     const tm = litMaterial([0x2f4a5c, 0x3b352c, 0xb07a56, 0xd9d5c8]); tm.uniforms.uIn.value = 1; this.teo = new THREE.Mesh(this.view.person, tm); this.teo.position.set(2009, .06, LOFT.z0 + 15.6); this.teo.scale.set(1.12, .98, 1.12); this.teo.rotation.y = .5; S.add(this.teo);
   }
   mark(l) { this.marks = l; this.beams.forEach((b, i) => { const m = l[i]; b.visible = !!m; if (m) b.position.set(m[0], m[1] - 1, m[2]); }); this.ui.dirty = true; }
@@ -69,6 +73,8 @@ class Game {
   use(q) {
     if (q.kind === 'lift') { this.sound.play('lift'); this.fadeTo(() => { this.player.place(q.to[0], q.to[1] + .05, q.to[2]); this.used[q.id || 'lift'] = (this.used[q.id || 'lift'] || 0) + 1; }); }
     else if (q.kind === 'wash') { this.sound.play('wash'); this.fadeTo(() => { this.grime = 0; this.used.wash = (this.used.wash || 0) + 1; this.ui.toast('Clean suit. Pulse charges at full speed.'); this.persist(); }, 1100); }
+    else if (q.kind === 'window') { this.windowOpen = !this.windowOpen; this.city.setWindow(this.windowOpen); q.label = this.windowOpen ? 'Close the window' : 'Open the window'; this.sound.play('window'); }
+    else if (q.kind === 'bed') { if (this.story.active) return this.ui.toast('No time to sleep during a mission.'); const o = ['dawn', 'day', 'gold', 'night'], n = o[(o.indexOf(this.day.name) + 1) % 4]; this.fadeTo(() => { this.day.set(n); this.player.hp = this.player.maxHp; this.ui.toast({ dawn: 'Early morning', day: 'Midday', gold: 'Late afternoon', night: 'Night' }[n]); }, 700); }
     else if (q.kind === 'suits') { if (this.vr.on) { const o = SUITS.filter(s => this.owns(s)), i = o.findIndex(s => s.id === this.save.suit); this.wear(o[(i + 1) % o.length].id); this.used.suits = (this.used.suits || 0) + 1; } else this.menu('suits'); }
     else if (q.kind === 'mission') this.story.begin(q.m); else if (q.kind === 'run') this.story.run(q.r);
   }
@@ -112,6 +118,7 @@ class Game {
     if (best) { this.ui.prompt(best.label); if (i.use) this.use(best); }
     this.story.update(dt); this.foes.update(dt, { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z }, this.time);
     for (const b of this.buoys) { const o = this.buoyM[b.i]; o.rotation.y = this.time; o.position.y = b.p[1] + Math.sin(this.time * 1.6 + b.i) * .12; if (!b.got && this.near(b.p, 2.4)) { b.got = true; this.save.buoys.push(b.i); o.material = this.bOn; this.sound.play('buoy'); this.ui.toast(this.save.buoys.length === 15 ? 'Fifteen lights: Storm Glass suit unlocked' : `Harbour light ${this.save.buoys.length} of 30`); this.persist(); } }
+    this.windowA += ((this.windowOpen ? 1.75 : 0) - this.windowA) * Math.min(1, dt * 7); this.sash[0].rotation.y = this.windowA; this.sash[1].rotation.y = -this.windowA;
     if (this.waveM) { this.wave += dt * 2.4; this.waveM.visible = this.wave < 1; this.waveM.scale.setScalar(1 + this.wave * 24); this.waveM.material.opacity = 1 - this.wave; }
     this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.root.visible = this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
   }
