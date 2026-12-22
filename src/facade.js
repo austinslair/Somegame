@@ -189,4 +189,4 @@ varying vec3 vP,vN,vC;varying float vK;void main(){vec3 n=normalize(vN),V=normal
   if(vK<.5){float rw=vP.y/.115,f=fract(rw),A=fwidth(rw),k=1.-smoothstep(.35,1.1,A);vec2 id=vec2(floor(u/.3+.5*mod(floor(rw),2.)),floor(rw));float g=fract(u/.3+.5*mod(floor(rw),2.));a*=mix(1.,.66+.6*h21(id),k);a*=1.-.5*k*(1.-smoothstep(0.,.18,f));a*=1.-.4*k*step(g,.06);a*=.8+.4*vn(vec2(u*.5,vP.y*.8));n=normalize(n+vec3(0.,(f-.5)*.25*k,0.));}
   else if(vK<1.5){float q=vP.y/.17,f=fract(q),k=1.-smoothstep(.35,1.1,fwidth(q));a*=.92+.14*vn(vec2(u*.8,vP.y*.5));a*=1.-.62*k*smoothstep(.8,.95,f);n=normalize(n+vec3(0.,-.34*k*(1.-f),0.));}
   else a*=.92+.12*vn(vP.xz*3.+vP.y*3.);
-  float sh=sunLit(vP,n);vec3 col=fogged(shadeO(a,n,vP,sh,.92),vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide });
+  float sh=sunLit(vP,n);vec3 col=vK>2.5?vC*(.62+1.7*uLit):shadeO(a,n,vP,sh,.92);col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide });
