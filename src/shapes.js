@@ -1,0 +1,54 @@
+// Smooth organic shapes: lofted limbs, sculpted heads, and gloves whose fingers bend in the vertex shader.
+import * as THREE from 'three';
+import { merge, M, mat, litMaterial } from './shading.js';
+// A skin pulled over rings. Each ring: [x, y, z, half width, half depth, squareness 0..1]. `axis` y: rings are level; z: rings face along z.
+export function loft(rings, { seg = 16, axis = 'y', cap = true } = {}) {
+  const v = [], ix = [], n = rings.length; for (const [x, y, z, a, b, q = 0] of rings) for (let k = 0; k < seg; k++) { const t = k / seg * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = 1 - q * .45, u = Math.sign(c) * Math.abs(c) ** e * a, w = Math.sign(s) * Math.abs(s) ** e * b; axis === 'y' ? v.push(x + u, y, z + w) : v.push(x + u, y + w, z); }
+  const down = axis === 'y' ? rings[n - 1][1] < rings[0][1] : rings[n - 1][2] > rings[0][2], quad = (a, b, c, d) => down ? ix.push(a, b, c, b, d, c) : ix.push(a, c, b, b, c, d);
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg; quad(a, b, a + seg, b + seg); }
+  if (cap) for (const i of [0, n - 1]) { const c = v.length / 3; v.push(rings[i][0], rings[i][1], rings[i][2]); for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg; (i === 0) === down ? ix.push(c, b, a) : ix.push(c, a, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+const gauss = (x, y, z, X, Y, Z, r) => Math.exp(-((x - X) ** 2 + (y - Y) ** 2 + (z - Z) ** 2) / (r * r));
+// a head from a sphere: skull, brow, sockets, cheekbones, nose, lips and jaw pushed in and out. Origin at the base of the neck, facing +z.
+export function skull(w = 40, h = 32) {
+  const g = new THREE.SphereGeometry(1, w, h), p = g.attributes.position; for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = Math.max(0, z), jaw = Math.max(0, -y); x *= .076 * (1 - .2 * jaw ** 2); const Z = z; z *= z > 0 ? .094 - .014 * jaw : .1; y *= y > 0 ? .115 : .12; if (Z < 0) y += .02 * jaw * -Z; z += .012 * jaw * f;
+    const s = x < 0 ? -1 : 1, b = (X, Y, r, a) => a * gauss(x * s, y, 0, X, Y, 0, r) * f ** 1.5; z += b(.03, .028, .02, .006) + b(0, .02, .018, .003) - b(.031, .004, .015, .013) + b(.043, -.022, .02, .006) + b(0, -.002, .012, .012) + b(0, -.02, .0105, .021) + b(0, -.03, .009, .012) - b(.017, -.034, .009, .004) + b(0, -.05, .014, .006) + b(0, -.061, .012, .005) - b(0, -.0555, .004, .003) - b(0, -.071, .009, .003) + b(0, -.093, .02, .009); if (Z < .25) x += s * .004 * gauss(x * s, y, z, .075, -.005, -.01, .02);
+    p.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g;
+}
+// face material slots: 0 skin, 1 eye white, 2 iris and brows, 3 hair, 4 lips, 5 collar and neck seal, 6 radio
+export function faceGeo(lite = false) {
+  const c = .165, p = [{ g: skull(lite ? 14 : 44, lite ? 10 : 34), m: M(0, c, .012), s: 0 }, { g: loft([[0, .1, 0, .05, .055], [0, .05, -.006, .052, .056], [0, -.03, -.014, .062, .064]], { seg: lite ? 8 : 18, cap: false }), s: 0 }]; if (lite) return p;
+  for (const s of [-1, 1]) { p.push({ g: new THREE.SphereGeometry(.0118, 18, 14), m: M(s * .031, c + .002, .0795), s: 1 }, { g: new THREE.SphereGeometry(.0121, 18, 6, 0, 6.3, 0, .46), m: M(s * .031, c + .002, .0795, Math.PI / 2), s: 2 });
+    for (const [lo, hi, t] of [[0, 1.25, -.02], [2.0, 3.14, -.02]]) p.push({ g: new THREE.SphereGeometry(.0132, 18, 8, 0, 6.3, lo, hi - lo), m: M(s * .031, c + .002, .0795, t, 0, -s * .06), s: 0 });   // lids
+    p.push({ g: loft([[-.018, -.002, 0, .0006, .001], [-.012, .0008, .003, .0022, .0026], [0, .002, .0032, .0028, .003], [.012, .0004, -.002, .0022, .0026], [.02, -.003, -.008, .0006, .001]].map(([x, y, z, a, b]) => [-y, x * s, z, a, b]), { seg: 8 }), m: M(s * .032, c + .0225, .0975, 0, 0, Math.PI / 2), s: 3 });
+    p.push({ g: new THREE.TorusGeometry(.0128, .0024, 6, 14, 3.1), m: M(s * .031, c + .001, .0835, -.1, s * .18, 0, 1.08, .74, 1), s: 0 }, { g: loft([[0, .032, 0, .003, .008], [0, .02, .001, .007, .016], [0, 0, 0, .008, .016], [0, -.02, .002, .006, .01], [0, -.03, .003, .003, .005]], { seg: 10 }), m: M(s * .077, c - .004, -.002, 0, s * .28), s: 0 }); }
+  p.push({ g: loft([[-.024, 0, 0, .001, .001], [-.012, 0, .005, .005, .0042], [0, 0, .0065, .0052, .0044], [.012, 0, .005, .005, .0042], [.024, 0, 0, .001, .001]].map(([x, , z, a, b]) => [0, x, z, a, b]), { seg: 8 }), m: M(0, c - .0555, .097, 0, 0, Math.PI / 2), s: 4 });
+  // short hair: a shell over the skull broken up into locks
+  const h = new THREE.SphereGeometry(1, 52, 26, 0, Math.PI * 2, 0, 1.72), q = h.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), lock = .5 + .5 * Math.sin(a * 23 + y * 9 + Math.sin(a * 7) * 2), top = Math.max(0, y), edge = z > .35 ? Math.max(0, .55 - y) : Math.abs(x) > .75 && z > -.25 ? Math.max(0, .12 - y) : Math.max(0, -.3 - y), t = 1.03 + .03 * top + .03 * lock * (.5 + top) + .012 * Math.sin(a * 61 + y * 30) - edge * .55; q.setXYZ(i, x * .078 * t, y * .117 * t + .004, z * (z > 0 ? .094 : .102) * t - .002); } h.computeVertexNormals(); p.push({ g: h, m: M(0, c, .012), s: 3 }, { g: new THREE.CylinderGeometry(.007, .008, .012, 10), m: M(.086, c - .008, .004, 0, 0, Math.PI / 2), s: 6 }); return p;
+}
+export const faceMaterial = () => litMaterial([0xa87150, 0xd9d4cb, 0x2a1b12, 0x17110d, 0x8c5344, 0x1b1d20, 0x8f9797], [], { side: THREE.DoubleSide });
+
+// ---- gloves. Palm, five jointed fingers and a cuff in one mesh. Fingers point along -z, palm faces down, `s` is +1 for a right hand.
+const FING = [ // base x,y,z, yaw, roll, lengths, thickness
+  [[-.0315, .001, -.043], .07, 0, [.043, .026, .021], .0093], [[-.0105, .004, -.047], .015, 0, [.047, .03, .022], .0096], [[.0105, .002, -.045], -.04, 0, [.044, .028, .021], .0092], [[.0305, -.002, -.039], -.12, 0, [.035, .021, .019], .0082], [[-.034, -.011, .012], .85, .95, [.04, .031, .026], .0108]];
+export function gloveGeometry(s = 1) {
+  const P = [], N = [], K = [], F = [], push = (g, slot, f = -1, m) => { let q = g.index ? g.toNonIndexed() : g.clone(); if (m) q.applyMatrix4(m); const a = q.attributes.position, n = q.attributes.normal; const flip = s < 0; for (let i = 0; i < a.count; i += 3) for (const j of flip ? [0, 2, 1] : [0, 1, 2]) { const k = i + j; P.push(a.getX(k) * (flip ? -1 : 1), a.getY(k), a.getZ(k)); N.push(n.getX(k) * (flip ? -1 : 1), n.getY(k), n.getZ(k)); K.push(slot); F.push(f); } };
+  push(loft([[.002, .002, .075, .029, .022, .15], [0, .001, .05, .03, .021, .2], [-.001, 0, .03, .036, .02, .3], [0, 0, .008, .043, .0185, .45], [0, 0, -.016, .0445, .0165, .5], [0, .001, -.038, .0425, .0142, .5], [0, .002, -.052, .038, .0095, .5]], { seg: 24, axis: 'z' }), 0);
+  push(loft([[-.025, -.008, .038, .008, .008], [-.031, -.01, .02, .0155, .0145], [-.033, -.01, .002, .0145, .0135], [-.03, -.007, -.016, .008, .008]], { seg: 14, axis: 'z' }), 0);   // heel of the thumb
+  push(loft([[0, .0135, .028, .026, .005, .6], [0, .0145, .008, .034, .0065, .6], [0, .0135, -.014, .035, .006, .6], [0, .0125, -.032, .03, .004, .6]], { seg: 18, axis: 'z' }), 1);   // padded back of the hand
+  push(loft([[0, -.0165, .03, .02, .003, .4], [0, -.018, .005, .03, .0035, .4], [.002, -.016, -.03, .032, .003, .4]], { seg: 14, axis: 'z' }), 2);   // grip patch
+  push(loft([[.002, .002, .135, .037, .032], [.002, .002, .118, .0375, .0325], [.002, .002, .08, .033, .027], [.002, .002, .066, .0315, .0245], [.002, .002, .06, .031, .024]], { seg: 24, axis: 'z', cap: false }), 1); push(loft([[.002, .003, .094, .0375, .032], [.002, .003, .08, .0355, .0295]], { seg: 24, axis: 'z', cap: false }), 2); push(new THREE.BoxGeometry(.022, .006, .016), 3, -1, M(.004, .032, .087));
+  // slim winch along the outside of the wrist
+  push(new THREE.CylinderGeometry(.0165, .0165, .034, 22), 3, -1, M(.012, .043, .108, 0, 0, Math.PI / 2)); push(new THREE.CylinderGeometry(.0135, .0135, .037, 22), 4, -1, M(.012, .043, .108, 0, 0, Math.PI / 2)); push(loft([[.012, .034, .13, .02, .008, .7], [.012, .035, .106, .022, .009, .7], [.012, .033, .08, .012, .006, .7]], { seg: 12, axis: 'z' }), 1); push(new THREE.CylinderGeometry(.0045, .006, .02, 10), 3, -1, M(.012, .043, .085, Math.PI / 2));
+  FING.forEach(([, , , L, t], f) => {
+    const T = L[0] + L[1] + L[2], rings = [[0, 0, .008, t * .95, t * .95]], at = (z, k) => rings.push([0, 0, -z, t * k, t * k * .97]); for (let i = 1; i <= 26; i++) { const z = T * i / 27, j1 = Math.exp(-(((z - L[0]) / .007) ** 2)), j2 = Math.exp(-(((z - L[0] - L[1]) / .006) ** 2)); at(z, (1.03 - .2 * z / T) * (1 + .07 * j1 + .06 * j2)); } at(T * .985, .68); at(T + .002, .3); push(loft(rings, { seg: 14, axis: 'z' }), 0, f);
+    for (const [a, b] of [[L[0] * .3, L[0] * .82], [L[0] + L[1] * .22, L[0] + L[1] * .8]]) push(loft([[0, t * .82, -a, t * .5, t * .25, .6], [0, t * .9, -(a + b) / 2, t * .62, t * .34, .6], [0, t * .8, -b, t * .48, t * .22, .6]], { seg: 10, axis: 'z' }), 1, f); push(loft([[0, -t * .55, -(T - L[2] * .75), t * .62, t * .5], [0, -t * .5, -(T - L[2] * .3), t * .64, t * .5], [0, -t * .3, -(T - .001), t * .4, t * .4]], { seg: 10, axis: 'z' }), 2, f);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('fing', new THREE.Float32BufferAttribute(F, 1)); return g;
+}
+export function gloveMaterial(s, base) {
+  const m = litMaterial([0x24282b, 0x3a4145, 0x121416, 0x8d9698, 0x8a6a34]), u = m.uniforms; u.uCurl = { value: [.2, .22, .25, .28, .2] }; u.fB = { value: FING.map(f => new THREE.Vector3(f[0][0] * s, f[0][1], f[0][2])) }; u.fL = { value: FING.map(f => new THREE.Vector3(...f[3])) }; u.fM = { value: FING.map(f => new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, f[1] * s, -f[2] * s, 'YXZ')))) }; if (base) u.uGrime = base.uniforms.uGrime;
+  m.vertexShader = m.vertexShader.replace('attribute float slot;', 'attribute float slot,fing;uniform float uCurl[5];uniform vec3 fB[5];uniform vec3 fL[5];uniform mat3 fM[5];void bend(inout vec3 p,inout vec3 n,float at,float z,float a){float w=smoothstep(at-.006,at+.006,-z);a*=w;float c=cos(a),s=sin(a);p.z+=at;p.yz=vec2(c*p.y+s*p.z,-s*p.y+c*p.z);p.z-=at;n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z);}').replace('vec4 p=vec4(position,1.);vec3 n=normal;', `vec3 q=position,n=normal;if(fing>-.5){int f=int(fing+.5);float k=uCurl[f],z=position.z;vec3 L=fL[f];bool th=f==4;bend(q,n,L.x+L.y,z,k*(th?.9:1.15));bend(q,n,L.x,z,k*(th?.75:1.65));bend(q,n,0.,z,k*(th?.45:1.4));q=fM[f]*q+fB[f];n=fM[f]*n;}vec4 p=vec4(q,1.);`); return m;
+}

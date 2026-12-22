@@ -30,8 +30,8 @@ vec3 shade(vec3 alb,vec3 n,vec3 p,float sh){
   vec3 amb=mix(uBounce,uAmb,n.y*.5+.5)*ao;
   float d=max(dot(n,uSun),0.);
   vec3 lamp=vec3(1.,.6,.29)*uLit*(.62*exp(-max(p.y,0.)*.15)+.07*exp(-max(p.y,0.)*.03));
-  return alb*(amb+uSunCol*d*sh+lamp);}
-vec3 tone(vec3 c){c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
+  alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,.86);return alb*(amb+uSunCol*d*sh+lamp);}
+vec3 tone(vec3 c){float l=dot(c,vec3(.25,.62,.13));c=max(mix(vec3(l),c,.82),0.)*1.12;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
 vec4 cellAt(vec2 p){return texture2D(uCells,(floor(p/vec2(180.,90.))-vec2(-8.,-46.)+.5)/vec2(34.,93.));}
 float cellId(vec2 p){return floor(cellAt(p).r*255.+.5);}
 `;
@@ -117,15 +117,15 @@ export function litMaterial(colors, glow = [], extra = {}) {
       vec3 n=normalize(vN),v=normalize(cameraPosition-vP);if(!gl_FrontFacing)n=-n;
       // polyester: diagonal twill, soft creases, and the slightly slick sheen of synthetic cloth
       float cloth=uFabric*((k==0||k==1||k==3||k==6)?1.:0.);
-      if(cloth>.5){vec3 q=vL*vec3(1.,.8,1.);float c1=vn(q.xy*13.+q.z*9.),c2=vn(q.zy*17.+4.);n=normalize(n+vec3(c1-.5,(c2-.5)*.5,c1-c2)*.34);
-        float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.07*sin(tw)*(1.-smoothstep(.6,1.8,ta));
+      if(cloth>.5){vec3 q=vL*vec3(1.,.8,1.);float c1=vn(q.xy*13.+q.z*9.),c2=vn(q.zy*17.+4.);n=normalize(n+vec3(c1-.5,(c2-.5)*.5,c1-c2)*.42);
+        float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.035*sin(tw)*(1.-smoothstep(.6,1.8,ta));
         }
       float sh=sunLit(vP,vec3(0.,1.,0.));
       vec3 col=shade(a,n,vP+vec3(0,18.,0),sh);col+=a*uIn*vec3(1.,.82,.6)*.55;
-      float r=pow(1.-max(dot(n,v),0.),3.);col+=r*skyBase(reflect(-v,n))*.32*(1.-gr);
-      col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.22*sh*(1.-gr);
+      float r=pow(1.-max(dot(n,v),0.),5.);col+=r*skyBase(reflect(-v,n))*.16*(1.-gr);
+      col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.1*sh*(1.-gr);if(uFabric>.5&&cloth<.5){vec3 rr=reflect(-v,n);float hard=k==4?1.:k==5?.55:.12;col+=hard*(.05+.95*pow(1.-max(dot(n,v),0.),5.))*mix(vec3(.06)+uBounce*.4,skyBase(vec3(rr.x,abs(rr.y),rr.z)),smoothstep(-.1,.3,rr.y))*1.5;col+=hard*pow(max(dot(rr,uSun),0.),90.)*uSunCol*2.*sh;}
       if(cloth>.5){float nv=max(dot(n,v),0.);vec3 hv=normalize(v+uSun);float sp=pow(max(dot(n,hv),0.),18.);
-        col+=(a*.55+.12)*sp*uSunCol*.42*sh*(1.-gr);col+=(a*.5+.06)*pow(1.-nv,2.2)*(uAmb+.12*uIn)*.95*(1.-gr);}
+        col+=(a*.55+.1)*sp*uSunCol*.24*sh*(1.-gr);col+=(a*.5+.03)*pow(1.-nv,3.5)*(uAmb+.12*uIn)*.4*(1.-gr);}
       col=mix(col,a*g,min(g,1.));col=mix(col,vec3(2.4,1.7,1.),uFlash);
       col=fogged(col,vP);float alpha=1.;${END}}`,
   { uniforms: { pal: { value: pal }, glow: { value: gl }, uGrime: { value: 0 }, uFlash: { value: 0 }, uIn: { value: 0 }, uFabric: { value: 0 } }, ...extra });

@@ -12,7 +12,7 @@ export class Player {
   }
   get speed() { return len3(this.vel.x, this.vel.y, this.vel.z); }
   get swinging() { return this.lines.some(l => l.on && !l.body); }
-  place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = null; }
+  place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = null; }
   drop() { for (const l of this.lines) l.on = l.vr = false; }
 
   // A swing needs something overhead. Sample a fan of rays ahead and score what they hit.
@@ -42,6 +42,7 @@ export class Player {
     const e = last(); l.ax = e.x; l.ay = e.y; l.az = e.z;
   }
   attach(i, h) {
+    if (this.stick) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
     const p = this.pos, l = this.lines[i], d = len3(h.x - p.x, h.y - p.y - 1.4, h.z - p.z);
     Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, len: d, min: Math.max(6, d * .86), t: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
     l.loose = this.grounded;   // cast from the ground: the line hangs slack until you jump or run
@@ -54,14 +55,50 @@ export class Player {
     if (boost && !this.swinging) { if (this.vel.y > -3) this.vel.y += 4.2; const s = Math.hypot(this.vel.x, this.vel.z); if (s > 2) { const k = Math.min(1.09, 64 / s); this.vel.x *= k; this.vel.z *= k; } this.emit('release', i); }
   }
   startZip(h, obj = null) {
+    if (this.stick) this.leave(0, 0, 0);
     this.drop(); this.cling = null; const p = this.pos; let { x, y, z } = h;
     if (!obj && h.ny === 0) { if (h.top - h.y < 4.5) { y = h.top + .1; x -= h.nx * 1; z -= h.nz * 1; } else { x += h.nx * (R + .06); z += h.nz * (R + .06); y -= 1; } }
     this.zip = { x, y, z, obj, n: h, t: 0, top: !obj && (h.ny > 0 || h.top - h.y < 4.5) }; if (this.grounded) this.pos.y += .1; this.grounded = false; this.emit('zip');
   }
 
+  // ---- standing on walls. `stick` is the surface normal; pos is where the feet touch.
+  wallNear(i, reach = 1.35) {
+    const p = this.pos; let best = null, bs = 1e9; for (const y of [1, .3]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), h = this.city.ray(p.x, p.y + y, p.z, x, 0, z, reach); if (!h || h.ny) continue; const s = h.t - .45 * (x * (i.look3?.x ?? 0) + z * (i.look3?.z ?? 0)) + (y < 1 ? .3 : 0); if (s < bs) { bs = s; best = h; } } return best;
+  }
+  stickTo(h) { this.drop(); this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
+  leave(vx, vy, vz) { const n = this.stick, p = this.pos; if (!n) return; p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  #onWall(dt, i) {
+    let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
+    let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
+    const mag = Math.min(1, Math.hypot(i.sx, i.sy)), top = 12.5, k = 1 - Math.exp(-dt * (mag > .1 ? 8 : 13)); w.x += ((fx * i.sy + rx * i.sx) * top - w.x) * k; w.y += ((fy * i.sy + ry * i.sx) * top - w.y) * k; w.z += ((fz * i.sy + rz * i.sx) * top - w.z) * k;
+    if (i.jump) { i.jump = false; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
+    if (i.dive || this.dodge > .28) return this.leave(n.x * 3 + w.x, w.y, n.z * 3 + w.z);
+    if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[q]; if (!l.on || !h || l.body) continue; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = D; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
+    let left = len3(w.x, w.y, w.z) * dt; const steps = Math.max(1, Math.ceil(left / .14)); left /= steps;
+    for (let q = 0; q < steps; q++) {
+      n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
+        const dx = w.x / s, dy = w.y / s, dz = w.z / s, a = c.ray(p.x + n.x * .5, p.y + n.y * .5, p.z + n.z * .5, dx, dy, dz, left + .38);
+        if (a) { // an inside corner, or the pavement: carry on up the next surface
+          Object.assign(p, { x: a.x, y: a.y, z: a.z }); if (a.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x += n.x * (R + .05); p.z += n.z * (R + .05); Object.assign(this.vel, { x: n.x * s * .6, y: 0, z: n.z * s * .6 }); this.emit('unstick'); return; }
+          Object.assign(w, { x: n.x * s, y: n.y * s, z: n.z * s }); this.stick = { x: a.nx, y: a.ny, z: a.nz }; this.turnN++; continue;
+        }
+        p.x += dx * left; p.y += dy * left; p.z += dz * left;
+        const g = c.ray(p.x + n.x * .4, p.y + n.y * .4, p.z + n.z * .4, -n.x, -n.y, -n.z, .75); if (g) { Object.assign(p, { x: g.x, y: g.y, z: g.z }); continue; }
+        // past an edge. Running takes you off it; walking takes you round it.
+        if (i.runOff && s > 10.4) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5); }
+        const e = c.ray(p.x - n.x * .22 + dx * .12, p.y - n.y * .22 + dy * .12, p.z - n.z * .22 + dz * .12, -dx, -dy, -dz, 1.1);
+        if (e) { Object.assign(p, { x: e.x, y: e.y, z: e.z }); if (e.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x -= n.x * (R + .1); p.z -= n.z * (R + .1); Object.assign(this.vel, { x: -n.x * s * .7, y: 0, z: -n.z * s * .7 }); this.emit('unstick'); return; } Object.assign(w, { x: -n.x * s, y: -n.y * s, z: -n.z * s }); this.stick = { x: e.nx, y: e.ny, z: e.nz }; this.turnN++; }
+        else { p.x -= dx * left; p.y -= dy * left; p.z -= dz * left; w.x = w.y = w.z = 0; }
+      }
+    }
+    Object.assign(this.vel, w); const s = len3(w.x, w.y, w.z); n = this.stick; this.state = s > .8 ? 'run' : 'idle'; if (s > .6) { const f = this.wf, k = 1 - Math.exp(-dt * 10); f.x += (w.x / s - f.x) * k; f.y += (w.y / s - f.y) * k; f.z += (w.z / s - f.z) * k; } const f = this.wf, e = f.x * n.x + f.y * n.y + f.z * n.z; f.x -= n.x * e; f.y -= n.y * e; f.z -= n.z * e; const m = len3(f.x, f.y, f.z); if (m > .05) { f.x /= m; f.y /= m; f.z /= m; } this.yaw = Math.abs(n.y) > .5 ? this.yaw : Math.atan2(-n.x, -n.z);
+  }
+
   update(dt, i) {
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
+    if (i.jump && !this.stick && !this.zip && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
+    if (this.stick && !i.climb) return this.#onWall(dt, i); if (this.stick) this.leave(0, 0, 0);
     const v = this.vel, p = this.pos, mag = Math.hypot(i.mx, i.mz), W = mag > .1;
     if (i.hands) return this.#vr(dt, i, W);
     if (this.zip) return this.#zip(dt);
@@ -120,7 +157,7 @@ export class Player {
   }
   #vr(dt, i, W) {
     const v = this.vel, A = i.assist; this.hands = i.hands; this.arm = i.arm; this.zip = this.cling = null;
-    if (i.climb) { const m = this.climbing ? 1 : .5; v.x += (i.climb.x - v.x) * m; v.y += (i.climb.y - v.y) * m; v.z += (i.climb.z - v.z) * m; this.climbing = true; this.state = 'climb'; this.grounded = false; this.air = 1; return this.move(dt); }
+    if (i.climb) { const m = this.climbing ? 1 : .3; v.x += (i.climb.x - v.x) * m; v.y += (i.climb.y - v.y) * m; v.z += (i.climb.z - v.z) * m; this.climbing = true; this.state = 'climb'; this.grounded = false; this.air = 1; return this.move(dt); }
     this.climbing = false; const sw = this.swinging;
     if (this.dodge > .28) { /* keep dash velocity */ }
     else if (this.grounded) {
@@ -139,8 +176,8 @@ export class Player {
     for (let q = 0; q < 2; q++) {
       const l = this.lines[q], h = i.hands[q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
       if (i.haul?.[q]) { l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7; v.y += dy / d * i.haul[q] * 9; v.z += dz / d * i.haul[q] * 7; }
-      if (i.reel[q]) { const cur = (v.x * dx + v.y * dy + v.z * dz) / d, want = Math.min(34, 7 + d * 1.1), a = Math.max(0, want - cur) * Math.min(1, dt * 3.4); v.x += dx / d * a; v.y += dy / d * a + (d > 4 ? 9 * dt : 0); v.z += dz / d * a; if (this.grounded && dy > 1) { this.grounded = false; this.pos.y += .02; v.y = Math.max(v.y, 4); } l.len = Math.min(l.len, d);
-        if (l.wall && !l.pts.length && d < 4.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(33 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; } }
+      // a hard pull near the top of a wall carries you over the edge
+      if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(33 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
       // would this line drag you through the street? wind in a little, early and smoothly
       if (A > 0 && !this.grounded && v.y < 0) { l.ft = (l.ft || 0) - dt; if (l.ft < 0) { l.ft = .12; l.floor = this.city.floorBelow(this.pos.x + v.x * .4, this.pos.y + 1, this.pos.z + v.z * .4); } const low = l.ay - l.len - h.y - l.floor; if (low < 4) l.len = Math.max(4, l.len - Math.min(20 * A + 3, (4 - low) * 3) * dt); }
     }
@@ -148,7 +185,7 @@ export class Player {
   }
   // Slingshot: both lines out while standing. Step back or draw your hands back to load it, let go of both to launch.
   #draw(dt, i) {
-    const [a, b] = this.lines, p = this.pos, both = a.on && b.on && !a.body && !b.body && i.hands[0] && i.hands[1]; if (!this.grounded || i.reel[0] || i.reel[1]) { this.sl = null; return; } if (!both) { if (this.sl && (this.sl.wait = (this.sl.wait ?? .3) - dt) < 0) this.sl = null; return; }
+    const [a, b] = this.lines, p = this.pos, both = a.on && b.on && !a.body && !b.body && i.hands[0] && i.hands[1]; if (!this.grounded) { this.sl = null; return; } if (!both) { if (this.sl && (this.sl.wait = (this.sl.wait ?? .3) - dt) < 0) this.sl = null; return; }
     const u = l => { const x = l.x - p.x, y = l.y - p.y - 1.4, z = l.z - p.z, n = len3(x, y, z) || 1; return [x / n, y / n, z / n]; }, A = u(a), B = u(b), x = A[0] + B[0], y = A[1] + B[1], z = A[2] + B[2], n = len3(x, y, z); if (n < .5) { this.sl = null; return; } const d = { x: x / n, y: y / n, z: z / n }, h = i.hands;
     const s = this.sl ||= { x: p.x, z: p.z, h: h.map(q => ({ x: q.x, y: q.y, z: q.z })), c: 0 }; s.wait = .3; s.d = d; const L = Math.hypot(d.x, d.z) || 1, back = ((s.x - p.x) * d.x + (s.z - p.z) * d.z) / L, arm = [0, 1].reduce((t, k) => t + (s.h[k].x - h[k].x) * d.x + (s.h[k].y - h[k].y) * d.y + (s.h[k].z - h[k].z) * d.z, 0) / 2;
     s.c = Math.max(0, Math.min(1, Math.max(0, back) / 5 + Math.max(0, arm - .05) / .5 * .65)); if (back > 0) { const f = Math.exp(-dt * 6 * s.c); this.vel.x *= f; this.vel.z *= f; } a.tension = b.tension = s.c * 90;
@@ -158,7 +195,7 @@ export class Player {
     const f = this.hands[q], p = this.pos, v = this.vel; if (!f) return; const dx = p.x + f.x - l.ax, dy = p.y + f.y - l.ay, dz = p.z + f.z - l.az, d = len3(dx, dy, dz) || 1, nx = dx / d, ny = dy / d, nz = dz / d, ho = f.vx * nx + f.vy * ny + f.vz * nz; l.pull = ho;
     let r = v.x * nx + v.y * ny + v.z * nz; const add = a => { v.x += nx * a; v.y += ny * a; v.z += nz * a; r += a; };
     if (this.onG && ho < .6 && l.t > .22) l.armed = true;   // on the ground, the flick of the cast is not a pull
-    if (!this.sl && (this.onG ? l.armed && ho > 1.7 : ho > .7 && l.t > .04)) { const want = -Math.min(16, ho * this.arm); if (r > want) { add((want - r) * Math.min(1, h * 26)); if (this.onG && v.y > 1.2) { this.onG = false; p.y += .02; } } }   // arm strength
+    if (!this.sl && (this.onG ? l.armed && ho > 1.7 : ho > .7 && l.t > .04)) { const want = -Math.min(6 + this.arm * 5, ho * this.arm); if (r > want) { add((want - r) * Math.min(1, h * 30)); if (this.onG && v.y > 1.2) { this.onG = false; p.y += .02; } } }   // arm strength
     if (this.onG) { l.len = d; if (!this.sl) l.tension = 0; return; }
     if (d < l.len) { l.len = Math.max(d, l.len - 9 * h); l.tension = 0; return; }   // the winch quietly takes up slack
     const e = d - l.len, K = 42, C = 5, cap = 72 * h, r0 = r, pullBack = Math.min(cap, K * e * h); add(-pullBack); if (r0 > 0) { const loss = Math.min(r0, C * r0 * h, cap - pullBack), t0 = Math.sqrt(Math.max(0, this.speed ** 2 - r * r)); add(-loss); if (t0 > 3) { const g = Math.min(1.05, Math.sqrt(1 + .75 * (r0 * r0 - (r0 - loss) ** 2) / (t0 * t0))), tx = v.x - nx * r, ty = v.y - ny * r, tz = v.z - nz * r; v.x = nx * r + tx * g; v.y = ny * r + ty * g; v.z = nz * r + tz * g; } }
@@ -191,7 +228,7 @@ export class Player {
     if (d < near) {
       this.zip = null; if (z.obj) { v.x *= .1; v.z *= .1; v.y = 6; this.emit('zipHit', z.obj); return; }
       if (z.top) { p.x = z.x; p.z = z.z; p.y = Math.max(p.y, z.y); v.x = dx / (d || 1) * 7; v.z = dz / (d || 1) * 7; v.y = 5; this.emit('land', 6); }
-      else if (z.n.ny === 0) { p.x = z.x; p.y = z.y; p.z = z.z; v.x = v.y = v.z = 0; this.cling = { x: z.n.nx, z: z.n.nz }; this.wall = this.cling; this.wallT = .1; this.yaw = Math.atan2(-z.n.nx, -z.n.nz); this.emit('land', 4); }
+      else if (z.n.ny === 0) { p.x = z.x; p.y = z.y; p.z = z.z; v.x = v.y = v.z = 0; this.stickTo(z.n); }
       else v.y = Math.min(v.y, 0); return;
     }
     v.x = dx / d * sp; v.y = dy / d * sp; v.z = dz / d * sp; const bx = p.x, by = p.y, bz = p.z; this.move(dt);

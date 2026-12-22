@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { City } from '../src/city.js'; import { Player } from '../src/player.js';
 const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0, vx = 0, vy = 0, vz = 0) => ({ x, y, z, vx, vy, vz });
-const inp = o => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false, hands: [H(-.25), H(.25)], reel: [0, 0], climb: null, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
+const inp = o => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false, hands: [H(-.25), H(.25)], climb: null, look: { x: 0, z: -1 }, look3: { x: 0, y: 0, z: -1 }, sx: 0, sy: 0, assist: 0, arm: 2.2, ...o });
 const sky = () => { const p = new Player(city); p.place(1400, 320, 1500); p.grounded = false; return p; };
 
 test('a swing keeps its energy: drop in, come up nearly as high', () => {
@@ -39,3 +39,13 @@ test('a player swinging hand over hand flies down the avenues', () => {
   const r = [fly(180, 1500, 70, 25), fly(540, 900, 60, 20), fly(-180, 3300, 70, 20), fly(0, -700, 45, 20), fly(2880, 900, 30, 20)]; console.log(JSON.stringify(r));
   assert.ok(r[0].metres > 420 && r[1].metres > 380 && r.every(q => q.ground < 2), JSON.stringify(r)); for (const q of r) { assert.ok(q.worst < 150, `jolt ${q.worst}`); assert.ok(q.max < 62); }
 });
+
+test('stick to a wall, walk round it in any direction, run off it', () => {
+  const b = city.buildings.find(b => b.h > 40 && b.h < 70 && !b.open && b.w > 16 && b.w < 30 && Math.abs(b.x) < 800), p = new Player(city), x = b.x + 1, z = b.z + b.d / 2; let top = b;
+  p.place(x, 20, z + .8); p.grounded = false; const I = o => inp({ look3: { x: 0, y: 0, z: -1 }, ...o }); p.update(DT, I({ jump: true })); assert.ok(p.stick && p.stick.z === 1, 'stuck'); const y0 = p.pos.y;
+  for (let t = 0; t < 1; t += DT) p.update(DT, I({ sy: 1 })); assert.ok(p.pos.y > y0 + 8, `up ${p.pos.y - y0}`); for (let t = 0; t < 1; t += DT) p.update(DT, I({})); const y1 = p.pos.y; for (let t = 0; t < 1; t += DT) p.update(DT, I({})); assert.equal(p.pos.y, y1, 'does not slip');
+  for (let t = 0; t < 1; t += DT) p.update(DT, I({ sy: -.6 })); assert.ok(p.pos.y < y1 - 5, 'down'); const s0 = p.stick; for (let t = 0; t < 8 && p.stick === s0; t += DT) p.update(DT, I({ sx: .6 })); assert.ok(p.stick && p.stick !== s0 && Math.abs(p.stick.x) + Math.abs(p.stick.z) === 1, 'round the corner');
+  p.stickTo({ x, y: 30, z, nx: 0, ny: 0, nz: 1 }); for (let t = 0; t < 9 && p.stick; t += DT) p.update(DT, I({ sx: 1, runOff: true })); assert.ok(!p.stick && p.vel.x > 9, `ran off ${p.vel.x}`); void top;
+  p.place(x, 20, z + .8); p.grounded = false; p.update(DT, I({ jump: true })); p.update(DT, I({ jump: true, look3: { x: 0, y: .3, z: 1 } })); assert.ok(!p.stick && p.vel.z > 8, 'leaps off');
+});
+test('zip strength scales how far one pull takes you', () => { const go = arm => { const p = sky(); p.vel.y = 0; p.cast(1, { x: 1400.25, y: 345, z: 1470, ny: 0, top: 999 }, H(.25)); for (let t = 0; t < .2; t += DT) p.update(DT, inp({ arm })); let y = 1.7; for (let t = 0; t < .2; t += DT) { y -= 3 * DT; p.update(DT, inp({ arm, hands: [H(-.25), H(.25, y, 0, 0, -3, 0)] })); } return p.speed; }; const a = go(2), b = go(8); assert.ok(b > a + 5, `${a} ${b}`); });

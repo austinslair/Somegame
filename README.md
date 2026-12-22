@@ -38,9 +38,10 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | | Keyboard and mouse | Gamepad | VR |
 |---|---|---|---|
 | Swing | hold Shift or right mouse | right trigger | trigger, one line per hand |
-| Pull yourself | | | pull your arm while a line is out |
-| Zip or reel in | E | left trigger | add grip while a line is out |
-| Climb | run at a wall | run at a wall | grip the wall, hand over hand |
+| Zip along a line | | | yank your arm; strength is a setting |
+| Zip to a point | E | left trigger | |
+| Stand on a wall | Space facing it | A facing it | A beside it |
+| Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold | A, hold | A, hold |
 | Dive | C | RB | right stick down |
 | Strike | left mouse or J | X | punch |
@@ -55,7 +56,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |
 
-Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning, swing assist, arm strength, a choice of cast button and a comfort vignette in Settings.
+Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning, swing assist, zip strength, wall view, a visible body, a choice of cast button and a comfort vignette in Settings.
 
 ## How it stays fast
 
@@ -69,7 +70,7 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character, suits and IK · `src/shapes.js` lofted bodies, faces and jointed gloves · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
 To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
 

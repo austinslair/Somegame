@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { City } from '../src/city.js'; import { Player } from '../src/player.js'; import { Bodies, Drape } from '../src/bodies.js';
-const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0) => ({ x, y, z, vx: 0, vy: 0, vz: 0 }), inp = o => ({ mx: 0, mz: 0, hands: [H(-.25), H(.25)], reel: [0, 0], climb: null, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
+const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0) => ({ x, y, z, vx: 0, vy: 0, vz: 0 }), inp = o => ({ mx: 0, mz: 0, hands: [H(-.25), H(.25)], climb: null, look3: { x: 0, y: 0, z: -1 }, sx: 0, sy: 0, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
 test('a line bends round a corner and straightens again', () => {
   const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), y = 30, x1 = b.x + b.w / 2, z1 = b.z + b.d / 2;
   const at = (x, z) => { p.pos.x = x; p.pos.y = y; p.pos.z = z; p.vel.x = p.vel.y = p.vel.z = 0; p.grounded = false; }; at(x1 + 6, b.z - 2); p.cast(1, { x: x1 + .05, y: 38, z: b.z - 6, ny: 0, top: b.h }, H(.25)); p.update(DT, inp()); assert.equal(p.lines[1].pts.length, 0);
