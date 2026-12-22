@@ -1,0 +1,239 @@
+// Draws the city. Each 540 m chunk is one instanced draw for buildings and one for street-level detail.
+import * as THREE from 'three';
+import { mat, merge, M, END, U, litMaterial } from './shading.js';
+import { CHUNK, BRIDGE, landPolygons, isLand } from './city.js';
+
+const buildingMat = () => mat(`
+attribute vec3 iPos,iSize,iCol;attribute vec2 iSty;varying vec3 vP,vN,vL;flat varying vec3 vC,vZ;flat varying vec2 vS;
+void main(){vZ=iSize;vL=(position+.5)*iSize;vP=iPos+position*iSize;vN=normal;vC=iCol;vS=iSty;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+varying vec3 vP,vN,vL;flat varying vec3 vC,vZ;flat varying vec2 vS;
+float bar(float x,float w,float a){a=max(a,1e-4);return clamp((w*.5-abs(x-.5))/a+.5,0.,1.);}
+void main(){
+  vec3 n=normalize(vN),V=vP-cameraPosition;float dist=length(V);V/=dist;float st=vS.x,seed=vS.y;vec3 col;float alpha=1.;
+  float sh=sunLit(vP,n);
+  if(st>8.5){col=vC*(1.1+1.5*uLit);}
+  else if(st>7.5){float o=smoothstep(0.,.35,min(vL.y,vZ.y-vL.y));vec3 c8=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.8);
+    if(vZ.y<.1&&n.y>.5){vec2 tl=abs(fract(vP.xz/1.2)-.5);c8*=(.86+.2*h21(floor(vP.xz/1.2)))*(1.-.25*step(.48,max(tl.x,tl.y))*(1.-smoothstep(10.,40.,dist)));o=1.;}
+    else if(abs(n.y)<.5&&vZ.y>4.){c8*=mix(.72,1.,step(1.15,vP.y))*(1.-.3*smoothstep(.05,.03,abs(vP.y-1.15)));}float d=max(dot(n,normalize(vec3(.35,.8,.45))),0.)*.45+max(dot(n,normalize(vec3(-.6,.2,-.5))),0.)*.18;
+    col=c8*(vec3(1.,.8,.58)*(.30+d)+uAmb*.35)*mix(.72,1.,o);}
+  else {
+    vec3 a=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.74)*1.08;
+    if(st>.5&&abs(n.y)<.5){
+      bool xf=abs(n.x)>.5;float u=xf?vL.z:vL.x,W=xf?vZ.z:vZ.x;float fy=vP.y;
+      vec2 cs=st<1.5?vec2(2.9,3.8):st<2.5?vec2(1.75,3.8):st<3.5?vec2(6.,3.8):vec2(2.5,3.8);
+      vec2 ws=st<1.5?vec2(.5,.56):st<2.5?vec2(.93,.86):st<3.5?vec2(.985,.5):vec2(.42,.55);
+      float nx=max(1.,floor(W/cs.x+.5));vec2 g=vec2(u/W*nx,fy/cs.y);vec2 id=floor(g),f=fract(g);
+      vec2 aa=fwidth(vec2(u/W*nx,fy/cs.y));float far=smoothstep(.35,1.,max(aa.x,aa.y));
+      float w=bar(f.x,ws.x,aa.x)*bar(f.y,ws.y,aa.y);w=mix(w,ws.x*ws.y,far);
+      float side=xf?(n.x>0.?1.:2.):(n.z>0.?3.:4.);
+      float r=h21(id+seed*7.3+side*31.);float fl=h21(vec2(id.y,seed+side));
+      // street level: tall shop glass on every style
+      float shop=step(fy,4.4)*step(4.,W)*(1.-far);
+      if(shop>.5){float sx=fract(u/W*max(1.,floor(W/5.+.5)));w=bar(sx,.86,fwidth(u)/5.)*smoothstep(.55,.62,fy)*(1.-smoothstep(3.3,3.4,fy));}
+      a*=.9+.2*h11(seed)-.07*vn(vec2(u*.35,fy*.12)+seed);
+      if(st<1.5||st>3.5){float lin=smoothstep(.07,.0,abs(f.y-.12))*(1.-far);a*=1.+.22*lin;a*=.93+.07*step(.5,fract(fy*2.6))*(1.-smoothstep(20.,70.,dist));}
+      vec3 rd=reflect(V,n);float wob=(h21(id+seed)-.5)*.05;rd=normalize(rd+vec3(wob,wob*.7,-wob));
+      vec3 refl=skyBase(vec3(rd.x,abs(rd.y),rd.z));refl*=mix(.32,1.,smoothstep(-.02,.22,rd.y+(vP.y-60.)*.0012));
+      float fr=.12+.88*pow(1.-abs(dot(V,n)),4.);if(st>1.5&&st<2.5)fr=max(fr,.42);
+      vec3 glass=vec3(.025,.035,.04)+(st>1.5&&st<3.5?vC*.16:vec3(0.));
+      float on=step(1.-(.05+.3*uLit),r*.7+fl*.3);if(shop>.5)on=step(.25,h11(floor(u/W*max(1.,floor(W/5.+.5)))+seed));
+      vec3 warm=mix(vec3(1.,.66,.33),vec3(.95,.92,.8),h11(r*91.));
+      vec3 room=vec3(.07,.06,.05);
+      #ifdef HQ
+      if(dist<130.){ // look into a small box room behind the glass
+        vec2 q=shop>.5?vec2(fract(u/W*max(1.,floor(W/5.+.5))),clamp(fy/3.8,0.,1.)):f;vec3 rdir=xf?vec3(V.z,V.y,abs(V.x)):vec3(V.x,V.y,abs(V.z));
+        vec3 sz=vec3(shop>.5?5.:W/nx,3.8,4.);vec3 ro=vec3(q*sz.xy,0.);vec3 iv=1./(rdir+1e-5);vec3 t3=max(-ro*iv,(sz-ro)*iv);float t=min(min(t3.x,t3.y),t3.z);vec3 hp=ro+rdir*t;
+        float k=t==t3.z?1.:t==t3.y?(rdir.y>0.?1.25:.45):.75;float furn=step(hp.y,1.1)*step(.4,h21(floor(hp.xz*1.1)+id));
+        room=mix(vec3(.5,.45,.38),vec3(.42,.5,.5),h11(r*37.))*k*(1.-.55*furn)*(1.-.12*hp.z);
+        float cur=step(q.y,1.)*step(1.-.35*h11(r*13.),q.y);if(shop<.5)room=mix(room,vec3(.7,.64,.52),cur);}
+      #endif
+      vec3 inside=room*(.18+.25*uAmb)+on*warm*(room+.25)*(.12+1.05*uLit);if(shop>.5)inside*=1.25;
+      vec3 gl=mix(glass+inside,refl,fr)+pow(max(dot(rd,uSun),0.),90.)*uSunCol*1.2*sh;
+      vec3 wall=shade(a,n,vP,sh);
+      if(st>1.5&&st<2.5)wall=shade(vC*.55,n,vP,sh)+refl*.05;
+      col=mix(wall,gl,w);
+    } else { float t=vn(vP.xz*.35);a=n.y>.5&&st>.5?mix(vec3(.26,.25,.235),a,.22)*(.75+.5*t):a*(.92+.12*t);col=shade(a,n,vP,sh);
+      if(uRain>.5&&n.y>.5)col=mix(col,skyBase(reflect(V,n)),.25*pow(1.-abs(V.y),2.)); }
+  }
+  col=fogged(col,vP);${END}}`);
+
+const groundMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+varying vec3 vP;
+float ln(float x,float c,float w,float a){return clamp((w-abs(x-c))/a+.5,0.,1.);}
+void main(){
+  vec2 p=vP.xz;vec3 n=vec3(0.,1.,0.);float d=distance(vP,cameraPosition);
+  float a1=cellId(p+vec2(16.,10.)),a2=cellId(p+vec2(-16.,10.)),a3=cellId(p+vec2(16.,-10.)),a4=cellId(p-vec2(16.,10.));
+  vec2 m=vec2(mod(p.x+90.,180.)-90.,mod(p.y+45.,90.)-45.);vec2 am=abs(m);vec2 aa=max(fwidth(p),vec2(.02));float A=max(aa.x,aa.y);
+  float roadX=clamp((15.-am.x)/A+.5,0.,1.),roadZ=clamp((9.-am.y)/A+.5,0.,1.);
+  float big=vn(p*.06),fine=vn(p*1.7)*(1.-smoothstep(40.,160.,d));vec3 c;
+  bool park=a1==2.&&a2==2.&&a3==2.&&a4==2.,plaza=a1==3.&&a2==3.&&a3==3.&&a4==3.;
+  bool any1=a1==1.||a2==1.||a3==1.||a4==1.;float wet=0.;
+  if(park){
+    float path=abs(sin(p.x*.012+p.y*.009))*70.;float path2=abs(sin(p.x*.02-p.y*.013+1.))*50.;
+    c=mix(vec3(.075,.13,.04),vec3(.15,.19,.06),big*.7+fine*.3);c=mix(vec3(.42,.36,.27),c,smoothstep(2.6,3.6,min(path,path2)));
+    float lk=length((p-vec2(-60.,-1300.))/vec2(190.,150.))+.05*sin(atan(p.y+1300.,p.x+60.)*5.);
+    c=mix(vec3(.33,.31,.27),c,smoothstep(1.,1.03,lk));wet=1.-smoothstep(.985,1.,lk);
+  } else if(plaza){vec2 g=abs(fract(p/3.)-.5);c=vec3(.42,.39,.34)*(.9+.15*big);c*=1.-.25*step(.47,max(g.x,g.y))*(1.-smoothstep(20.,120.,d));float rr=length(p-vec2(270.,360.));c=mix(c,vec3(.12,.3,.29),ln(mod(rr,14.),7.,.35,A));}
+  else {
+    float road=any1?max(roadX,roadZ):0.;
+    vec3 walk=vec3(.36,.34,.31)*(.88+.2*big+.08*fine);vec2 g=abs(fract(p/1.8)-.5);walk*=1.-.18*step(.47,max(g.x,g.y))*(1.-smoothstep(12.,60.,d));
+    if(!any1)walk=mix(walk*.9,vec3(.13,.17,.08),smoothstep(.45,.6,big));
+    float curb=any1?max(ln(am.x,15.25,.25,A)*step(9.,am.y),ln(am.y,9.25,.25,A)*step(15.,am.x)):0.;walk=mix(walk,vec3(.5,.48,.44),curb);
+    vec3 tar=vec3(.055,.057,.062)*(.8+.35*big+.35*fine);
+    float paint=0.;float inX=step(15.,am.x),inZ=step(9.,am.y);
+    paint+=ln(am.x,.25,.09,A)*inZ;                                      // avenue centre
+    paint+=ln(am.x,7.4,.08,A)*inZ*step(.55,fract(p.y/7.));              // lane dashes
+    paint+=ln(am.y,0.,.08,A)*inX*step(.5,fract(p.x/6.));
+    float cw1=step(9.6,am.y)*step(am.y,12.8)*step(am.x,14.)*step(.5,fract(p.x/1.25)),cw2=step(15.6,am.x)*step(am.x,18.8)*step(am.y,8.2)*step(.5,fract(p.y/1.25));
+    paint+=max(cw1,cw2)*(1.-smoothstep(120.,400.,d)*.5);
+    vec3 pc=am.x<.6&&am.y>9.?vec3(.62,.43,.1):vec3(.6);
+    tar=mix(tar,pc,clamp(paint,0.,1.)*.78);c=mix(walk,tar,road);wet=road*uRain*.55;
+    // lamp pools after dark
+    vec2 lp=vec2(mod(p.x-27.+21.,42.)-21.,am.y-7.);c*=1.+uLit*2.2*exp(-dot(lp,lp)*.022);
+  }
+  float sh=sunLit(vP,n);vec3 col=shade(c,n,vP,sh);
+  if(wet>.01){vec3 V=normalize(vP-cameraPosition);vec3 r=reflect(V,normalize(vec3((vn(p*.8+uTime*.4)-.5)*.06,1.,(vn(p*.8+9.-uTime*.3)-.5)*.06)));col=mix(col,mix(vec3(.02,.05,.05),skyBase(r),.15+.8*pow(1.-max(-V.y,0.),3.)),wet);}
+  col=fogged(col,vP);float alpha=1.;${END}}`);
+
+const waterMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vP.y=uSea;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2 p=vP.xz;float t=uTime;
+  float k=1.-smoothstep(200.,2600.,d);
+  vec2 g=vec2(vn(p*.05+t*.12)-.5,vn(p*.05+7.-t*.1)-.5)*.16+vec2(vn(p*.32+t*.5)-.5,vn(p*.32+4.-t*.45)-.5)*.17*k+vec2(vn(p*1.6+t)-.5,vn(p*1.6+2.-t)-.5)*.1*(1.-smoothstep(30.,200.,d));
+  vec3 n=normalize(vec3(g.x,1.,g.y));vec3 r=reflect(V,n);r.y=abs(r.y);
+  float f=.04+.96*pow(1.-max(dot(-V,n),0.),4.);vec3 deep=mix(vec3(.018,.06,.065),vec3(.03,.1,.1),vn(p*.01))*(uAmb+.25*uSunCol+.05);
+  float sh=sunLit(vec3(vP.x,2.,vP.z),vec3(0.));
+  vec3 col=mix(deep,skyBase(r)*.92,f)+pow(max(dot(r,uSun),0.),160.)*uSunCol*2.*sh;
+  col=fogged(col,vP);float alpha=1.;${END}}`);
+
+const skyMat = () => mat(`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(position*5000.+cameraPosition,1.);gl_Position=p.xyww;}`, `
+varying vec3 vD;float fbm(vec2 p){return vn(p)*.5+vn(p*2.1+3.)*.27+vn(p*4.3+7.)*.15+vn(p*9.+1.)*.08;}
+void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
+  float s=max(dot(d,uSun),0.);col+=uSunCol*smoothstep(.99955,.9998,s)*5.*(1.-uRain);
+  if(d.y>.01){vec2 q=d.xz/(d.y+.12);
+    float st=step(.9972,h21(floor(d.xz/(1.+d.y)*340.)))*uStars*smoothstep(.05,.3,d.y);col+=st*.6;
+    float c=fbm(q*1.15+uTime*.006),c2=fbm(q*1.15+uTime*.006+uSun.xz*.12);float m=smoothstep(1.-uCloud*.9,1.25-uCloud*.6,c+.24)*smoothstep(.01,.16,d.y);
+    float l=clamp(.55+(c-c2)*4.,0.,1.);vec3 cc=mix(uHor*.62+uAmb*.25,uHor*.8+uSunCol*.24,l);col=mix(col,cc,m*.85);}
+  float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+
+const CARS = /* glsl */`
+attribute float slot;attribute vec4 iA;attribute vec2 iB;varying vec3 vN,vP,vC;varying float vG;
+float line(float cam,float per,float k,float n){float c=floor(cam/per+.5);return k+n*floor((c-k)/n+.5);}
+bool ok(vec2 a,vec2 b){float x=cellId(a),y=cellId(b);return (x==1.&&y>.5&&y!=2.&&y!=5.&&y!=4.)||(y==1.&&x>.5&&x!=2.&&x!=5.&&x!=4.);}`;
+
+export class CityView {
+  constructor(scene, city, quality) {
+    this.city = city; this.group = new THREE.Group(); scene.add(this.group);
+    this.matB = buildingMat(); this.chunks = [];
+    const cube = new THREE.BoxGeometry(1, 1, 1);
+    const make = (arr, c, top) => {
+      const g = new THREE.InstancedBufferGeometry(); g.index = cube.index; g.setAttribute('position', cube.attributes.position); g.setAttribute('normal', cube.attributes.normal);
+      const b = new THREE.InstancedInterleavedBuffer(new Float32Array(arr), 11);
+      g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('iSize', new THREE.InterleavedBufferAttribute(b, 3, 3)); g.setAttribute('iCol', new THREE.InterleavedBufferAttribute(b, 3, 6)); g.setAttribute('iSty', new THREE.InterleavedBufferAttribute(b, 2, 9));
+      g.instanceCount = arr.length / 11; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, top / 2, c.z), Math.hypot(CHUNK * .5 + 60, CHUNK * .5 + 60, top / 2 + 10));
+      const m = new THREE.Mesh(g, this.matB); m.matrixAutoUpdate = false; this.group.add(m); return m;
+    };
+    const treeG = merge([{ g: new THREE.CylinderGeometry(.16, .28, 3.4, 5), m: M(0, 1.7, 0), s: 0 }, { g: new THREE.IcosahedronGeometry(2.1, 1), m: M(0, 5, 0, 0, 0, 0, 1, .95, 1), s: 1 }, { g: new THREE.IcosahedronGeometry(1.5, 0), m: M(1, 4.1, .7), s: 2 }, { g: new THREE.IcosahedronGeometry(1.4, 0), m: M(-.9, 6.2, -.5), s: 2 }]);
+    const tankG = merge([{ g: new THREE.CylinderGeometry(2, 2, 3.6, 12), m: M(0, 4.4, 0), s: 0 }, { g: new THREE.ConeGeometry(2.25, 1.3, 12), m: M(0, 6.85, 0), s: 1 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ({ g: new THREE.BoxGeometry(.2, 2.7, .2), m: M(a * 1.2, 1.3, b * 1.2), s: 2 }))]);
+    const treeM = litMaterial([0x4a3626, 0x55702f, 0x7d8a35]), tankM = litMaterial([0x7a563a, 0x4b4f4e, 0x2f3333]);
+    const inst = (arr, g, m, c, h) => {
+      if (!arr.length) return null; const n = arr.length / 4, im = new THREE.InstancedMesh(g, m, n), q = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) { const s = arr[i * 4 + 3]; q.makeRotationY(i * 2.4).scale(new THREE.Vector3(s, s, s)); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); }
+      im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, h / 2, c.z), CHUNK * .8 + h / 2); this.group.add(im); return im;
+    };
+    for (const c of city.chunks.values()) this.chunks.push({
+      x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, near: c.near.length ? make(c.near, c, c.top + 8) : null, trees: inst(c.trees, treeG, treeM, c, 14), tanks: inst(c.tanks, tankG, tankM, c, 60),
+    });
+
+    // land, sea, sky
+    const gm = groundMat();
+    for (const poly of landPolygons) {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)))); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, gm); m.frustumCulled = false; this.group.add(m);
+      const v = [], ix = []; poly.concat([poly[0]]).forEach(([x, z], i) => { v.push(x, 0, z, x, -12, z); if (i) { const a = i * 2; ix.push(a - 2, a - 1, a, a, a - 1, a + 1); } });
+      const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); s.setIndex(ix); s.computeVertexNormals(); s.setAttribute('slot', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3), 1));
+      const k = new THREE.Mesh(s, litMaterial([0x77705f], [], { side: THREE.DoubleSide })); k.frustumCulled = false; this.group.add(k);
+    }
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), waterMat()); sea.position.x = 1500; sea.frustumCulled = false; this.group.add(sea);
+    const sky = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), skyMat()); sky.frustumCulled = false; sky.renderOrder = 5; this.group.add(sky);
+    this.#bridge(); this.#traffic(); this.#walkers();
+    this.quality(quality);
+  }
+
+  #bridge() {
+    const B = BRIDGE, road = litMaterial([0x3a3d40, 0x55796f, 0xc9b27a], [], { side: THREE.DoubleSide }), v = [], s = [];
+    const quad = (a, b, c, d, k) => { v.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) s.push(k); };
+    for (const [a, b] of [[B.x0, B.x1], [B.x3, B.x2]]) {
+      const w = B.half, z = B.z, y = B.y;
+      quad([a, .02, z - w], [a, .02, z + w], [b, y, z + w], [b, y, z - w], 0); quad([a, -2, z - w], [b, y - 2.2, z - w], [b, y - 2.2, z + w], [a, -2, z + w], 1);
+      for (const q of [-1, 1]) quad([a, -2, z + q * w], [a, 1.1, z + q * w], [b, y + 1.1, z + q * w], [b, y - 2.2, z + q * w], 1);
+      for (const q of [-7, 0, 7]) quad([a, .06, z + q - .1], [a, .06, z + q + .1], [b, y + .05, z + q + .1], [b, y + .05, z + q - .1], 2);
+    }
+    for (const q of [-7, 0, 7]) quad([B.x1, B.y + .04, B.z + q - .1], [B.x1, B.y + .04, B.z + q + .1], [B.x2, B.y + .04, B.z + q + .1], [B.x2, B.y + .04, B.z + q - .1], 2);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(s, 1)); g.computeVertexNormals(); this.group.add(new THREE.Mesh(g, road));
+    const cm = litMaterial([0x6f8f83]);
+    for (const q of [-15, 15]) { const p = []; for (let x = B.x1; x <= B.x2; x += 10) p.push(new THREE.Vector3(x, this.city.cableY(x), B.z + q)); const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 120, .55, 6); t.setAttribute('slot', new THREE.Float32BufferAttribute(new Float32Array(t.attributes.position.count), 1)); this.group.add(new THREE.Mesh(t, cm)); }
+  }
+
+  #inst(geo, n, fill) {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setAttribute('slot', geo.attributes.slot);
+    const A = new Float32Array(n * 4), B = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const r = fill(i); A.set(r.slice(0, 4), i * 4); B.set(r.slice(4, 6), i * 2); }
+    g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 2)); g.instanceCount = n; return g;
+  }
+  // Traffic and crowds are positioned entirely on the GPU and wrap around the player, so they cost the CPU nothing.
+  #traffic() {
+    const b = (x, y, z, sx, sy, sz, s) => ({ g: new THREE.BoxGeometry(sx, sy, sz), m: M(x, y, z), s });
+    const car = merge([b(0, .62, 0, 1.8, .62, 4.3, 0), b(0, 1.16, -.2, 1.55, .56, 2.3, 1), b(0, 1.45, -.2, 1.45, .06, 2, 0), ...[[-.8, 1.35], [.8, 1.35], [-.8, -1.35], [.8, -1.35]].map(([x, z]) => ({ g: new THREE.CylinderGeometry(.34, .34, .25, 8), m: M(x, .34, z, 0, 0, Math.PI / 2), s: 2 })), b(-.6, .7, 2.16, .4, .16, .05, 3), b(.6, .7, 2.16, .4, .16, .05, 3), b(-.6, .75, -2.16, .4, .14, .05, 4), b(.6, .75, -2.16, .4, .14, .05, 4)]);
+    const n = 620, R = Math.random, g = this.#inst(car, n, i => { const ave = i < 330; return [ave ? 0 : 1, ave ? i % 5 : i % 13, (ave ? [-11, -4.6, 4.6, 11][Math.floor(R() * 4)] : [-3.6, 3.6][Math.floor(R() * 2)]), R(), 7 + R() * 6, R()]; });
+    this.cars = new THREE.Mesh(g, mat(CARS + `
+      void main(){float R=620.;bool av=iA.x<.5;float per=av?180.:90.,n=av?5.:13.;vec2 cam=av?uCam.xz:uCam.zx;
+        float id=line(cam.x,per,iA.y,n);float c=id*per+iA.z;float dir=iA.z>0.?-1.:1.;if(!av)dir=-dir;
+        float h=h11(iA.w*91.7+id*3.13);float s=mod(h*2.*R+dir*iB.x*uTime-cam.y+R,2.*R)-R+cam.y;
+        vec2 p=av?vec2(c,s):vec2(s,c);bool g=av?ok(vec2(c-26.,s),vec2(c+26.,s)):ok(vec2(s,c-14.),vec2(s,c+14.));
+        vec3 q=position;q.xz*=1.+.12*h;if(h>.93)q.y*=1.55;vec3 nn=normal;vec2 f=av?vec2(0.,dir):vec2(dir,0.);
+        vP=vec3(p.x+f.y*q.x+f.x*q.z,q.y,p.y-f.x*q.x+f.y*q.z);vN=vec3(f.y*nn.x+f.x*nn.z,nn.y,-f.x*nn.x+f.y*nn.z);
+        float t=h11(h*17.);vC=slot<.5?(t<.3?vec3(.7,.42,.05):t<.5?vec3(.5):t<.7?vec3(.05,.06,.07):t<.85?vec3(.08,.2,.24):vec3(.35,.07,.04)):slot<1.5?vec3(.03,.045,.05):slot<2.5?vec3(.02):slot<3.5?vec3(1.,.85,.6):vec3(1.,.08,.03);
+        vG=slot>2.5?1.:slot>.5&&slot<1.5?-1.:0.;if(!g)vP.y-=1e4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+      varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);vec3 r=reflect(V,n);vec3 col=shade(vC,n,vP,sunLit(vP,vec3(0.,1.,0.)));
+        col+=skyBase(vec3(r.x,abs(r.y),r.z))*(vG<-.5?.5:.12)*(.25+pow(1.-abs(dot(V,n)),3.));if(vG>.5)col=vC*(.5+2.4*uLit);col=fogged(col,vP);float alpha=1.;${END}}`));
+    this.cars.frustumCulled = false; this.group.add(this.cars);
+  }
+  #walkers() {
+    const b = (x, y, z, sx, sy, sz, s) => ({ g: new THREE.BoxGeometry(sx, sy, sz), m: M(x, y, z), s });
+    const cap = (x, y, r, l, s) => ({ g: new THREE.CapsuleGeometry(r, l, 2, 6), m: M(x, y, 0), s });
+    this.person = merge([cap(-.1, .45, .085, .7, 1), cap(.1, .45, .085, .7, 1), { g: new THREE.CapsuleGeometry(.2, .42, 2, 7), m: M(0, 1.15, 0, 0, 0, 0, 1, 1, .72), s: 0 }, cap(-.27, 1.12, .06, .5, 0), cap(.27, 1.12, .06, .5, 0), { g: new THREE.IcosahedronGeometry(.135, 1), m: M(0, 1.62, 0, 0, 0, 0, 1, 1.15, 1), s: 2 }, { g: new THREE.IcosahedronGeometry(.142, 1), m: M(0, 1.68, -.02, 0, 0, 0, 1, .9, 1), s: 3 }, b(-.1, .05, .05, .12, .1, .26, 3), b(.1, .05, .05, .12, .1, .26, 3)]);
+    const n = 520, R = Math.random, g = this.#inst(this.person, n, i => { const ave = i < 170; return [ave ? 0 : 1, ave ? i % 3 : i % 5, (R() < .5 ? -1 : 1) * ((ave ? 15 : 9) + 1.2 + R() * 2.2), R(), 1 + R() * .7, R()]; });
+    this.walkers = new THREE.Mesh(g, mat(CARS + `
+      void main(){float R=150.;bool av=iA.x<.5;float per=av?180.:90.,n=av?3.:5.;vec2 cam=av?uCam.xz:uCam.zx;float id=line(cam.x,per,iA.y,n);float c=id*per+iA.z;float dir=iB.y>.5?1.:-1.;
+        float h=h11(iA.w*71.7+id*5.1);float s=mod(h*2.*R+dir*iB.x*uTime-cam.y+R,2.*R)-R+cam.y;vec2 p=av?vec2(c,s):vec2(s,c);float id1=cellId(p);
+        vec3 q=position;float ph=uTime*iB.x*5.5+h*40.;float leg=sign(q.x+1e-4);if(slot>.5&&slot<1.5||slot>2.5&&q.y<.3)q.z+=leg*sin(ph)*.34*(1.-q.y/.95);if(abs(q.x)>.2&&slot<.5)q.z-=leg*sin(ph)*.24*(1.4-q.y);q.y+=abs(cos(ph))*.03;q*=.93+.14*h;
+        vec2 f=av?vec2(0.,dir):vec2(dir,0.);vP=vec3(p.x+f.y*q.x+f.x*q.z,q.y,p.y-f.x*q.x+f.y*q.z);vec3 nn=normal;vN=vec3(f.y*nn.x+f.x*nn.z,nn.y,-f.x*nn.x+f.y*nn.z);
+        float t=h11(h*31.),u=h11(h*57.);vC=slot<.5?(t<.2?vec3(.45,.1,.05):t<.4?vec3(.05,.16,.17):t<.6?vec3(.5,.42,.3):t<.8?vec3(.08,.1,.16):vec3(.55,.3,.05)):slot<1.5?(u<.5?vec3(.06,.08,.13):vec3(.16,.13,.1)):slot<2.5?mix(vec3(.55,.33,.2),vec3(.12,.06,.035),u):mix(vec3(.02),vec3(.2,.1,.04),t);
+        vG=0.;if(id1!=1.&&id1!=3.)vP.y-=1e4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+      varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN);vec3 col=shade(vC,n,vP+vec3(0.,14.,0.),sunLit(vP,vec3(0.,1.,0.)));col=fogged(col,vP);float alpha=1.;${END}}`));
+    this.walkers.frustumCulled = false; this.group.add(this.walkers);
+    // shopkeepers: the few nearest rooms only
+    this.keepM = litMaterial([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14]); this.keepM.uniforms.uIn.value = 1;
+    this.keep = new THREE.InstancedMesh(this.person, this.keepM, 24); this.keep.frustumCulled = false; this.group.add(this.keep); this.keepT = 0;
+  }
+
+  quality(q) {   // 0 headset/phone, 1 balanced, 2 high
+    this.q = q; this.nearD = [330, 480, 760][q]; this.farD = [3200, 5200, 9000][q];
+    const hq = q > 0; if (!!this.matB.defines.HQ !== hq) { if (hq) this.matB.defines.HQ = 1; else delete this.matB.defines.HQ; this.matB.needsUpdate = true; }
+    this.cars.geometry.instanceCount = [300, 480, 620][q]; this.walkers.geometry.instanceCount = [220, 380, 520][q];
+  }
+  update(p, dt) {
+    U.uCam.value.copy(p);
+    for (const c of this.chunks) {
+      const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - CHUNK / 2, near = d < this.nearD && p.y < 520;
+      if (c.main) c.main.visible = d < this.farD; if (c.near) c.near.visible = near; if (c.tanks) c.tanks.visible = d < this.nearD * 2; if (c.trees) c.trees.visible = d < this.nearD * 1.7;
+    }
+    const low = p.y < 260; this.cars.visible = p.y < 420; this.walkers.visible = low && p.y < 160;
+    if ((this.keepT -= dt) < 0) {
+      this.keepT = .7; const a = []; for (const q of this.city.people) { const d = (q[0] - p.x) ** 2 + (q[2] - p.z) ** 2; if (d < 19000) a.push([d, q]); }
+      a.sort((x, y) => x[0] - y[0]); this.keep.count = Math.min(24, a.length); const m = new THREE.Matrix4();
+      for (let i = 0; i < this.keep.count; i++) { const q = a[i][1]; m.makeRotationY(q[3]); m.setPosition(q[0], q[1] + .06, q[2]); this.keep.setMatrixAt(i, m); }
+      this.keep.instanceMatrix.needsUpdate = true;
+    }
+  }
+}
+export { isLand };

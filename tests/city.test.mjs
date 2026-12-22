@@ -1,0 +1,35 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { City, SPIRE, BRIDGE, LOFT, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
+const city = new City(), idle = () => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false });
+const run = (p, s, f) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, f(t)); };
+
+test('the city is huge, repeatable and full of rooms', () => {
+  assert.ok(city.buildings.length > 10000); assert.ok(city.stats.enterable > 500);
+  assert.equal(new City().stats.boxes, city.stats.boxes);
+  assert.ok(isLand(0, 0) && isLand(3000, 0) && !isLand(1400, 0));
+});
+test('landmarks stand where missions expect them', () => {
+  assert.equal(Math.round(city.topAt(SPIRE.x + 15, SPIRE.z + 15)), SPIRE.roof);
+  assert.ok(Math.abs(city.topAt(1300, BRIDGE.z) - BRIDGE.y) < .01);
+});
+test('a runner can cross the whole bridge to Queens', () => {
+  const p = new Player(city); p.place(BRIDGE.x0 - 10, 0, BRIDGE.z + 4); run(p, 125, () => ({ ...idle(), mx: 1 }));
+  assert.ok(p.pos.x > BRIDGE.x3, `stopped at ${p.pos.x},${p.pos.y}`); assert.ok(p.pos.y < 1);
+});
+test('the front door of the loft is open', () => {
+  const p = new Player(city); p.place(LOFT.door.x, 0, LOFT.door.z); run(p, 1.2, () => ({ ...idle(), mz: -1 }));
+  assert.ok(p.pos.z < LOFT.z1 - 3, `z ${p.pos.z}`); assert.ok(p.pos.y < 1);
+});
+test('swinging down an avenue makes ground and never enters a wall', () => {
+  const p = new Player(city); p.place(180, 70, 1500); let held = 0, maxS = 0, swings = 0;
+  run(p, 25, () => {
+    if (!p.swinging && held <= 0 && p.pos.y < 75) { const a = p.findAnchor(0, -1); if (a) { p.attach(p.side, a); p.side ^= 1; swings++; held = 0; } }
+    if (p.swinging) { held += 1 / 60; if (held > .5 && p.vel.y > 7 || held > 4) { p.release(0); p.release(1); held = 0; } }
+    maxS = Math.max(maxS, p.speed); return { ...idle(), mz: -1 };
+  });
+  let inside = 0; city.query(p.pos.x - .2, p.pos.y + .5, p.pos.z - .2, p.pos.x + .2, p.pos.y + 1, p.pos.z + .2, () => inside++);
+  assert.equal(inside, 0); assert.ok(swings > 4, `${swings} swings`); assert.ok(p.pos.z < 1500 - 350, `only reached ${p.pos.z}`); assert.ok(maxS > 24 && maxS < 80);
+});
+test('every lift lands on open floor', () => {
+  for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }
+});

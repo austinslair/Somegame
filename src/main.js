@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { City, LOFT, SPIRE } from './city.js';
+import { CityView } from './cityview.js';
+import { Daylight, U, litMaterial, merge, M } from './shading.js';
+import { Player } from './player.js';
+import { Hero, SUITS } from './hero.js';
+import { Machines } from './enemies.js';
+import { Story, MISSIONS, RUNS } from './missions.js';
+import { Input } from './input.js';
+import { Sound } from './audio.js';
+import { UI } from './ui.js';
+import { VR } from './vr.js';
+
+const $ = id => document.getElementById(id), KEY = 'longline.v1', V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, put(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } } };
+const phone = matchMedia('(pointer:coarse)').matches;
+
+class Game {
+  constructor() {
+    const s = store.get(); this.set = { quality: phone ? 0 : 1, sens: 1, volume: .8, music: .5, comfort: true, smooth: false, invert: false, vrScale: 1, ...s.set };
+    this.save = { mission: 1, suit: 'gannet', buoys: [], runs: {}, ...s.save }; this.grime = s.save?.grime ?? .55;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !phone, powerPreference: 'high-performance' }); r.xr.enabled = true; r.info.autoReset = true;
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(68, 1, .12, 9000); this.scene.add(this.camera);
+    this.city = new City(); this.day = new Daylight(this.city); this.view = new CityView(this.scene, this.city, this.set.quality);
+    this.player = new Player(this.city); this.hero = new Hero(this.scene); this.foes = new Machines(this.scene, this.city); this.sound = new Sound(); this.ui = new UI(); this.ui.bake(this.city); this.inp = new Input($('view'), { onUnlock: () => { if (this.playing && !this.vr.on) this.menu('pause'); } });
+    this.story = new Story(this); this.marks = []; this.used = {}; this.yaw = 0; this.pitch = .12; this.time = 0; this.heat = 0; this.sea = -4; this.playing = false; this.paused = true; this.fade = 0; this.camD = 5; this.pr = Math.min(devicePixelRatio, phone ? 1.3 : 1.75); this.slow = 0; this.shake = 0; this.callT = 50;
+    this.#props(); this.vr = new VR(this); this.#events(); this.#menus(); this.wear(this.save.suit); this.resize(); addEventListener('resize', () => this.resize()); this.#next();
+    this.player.place(...this.city.roofNear(505, 600, 60, 170)); this.clock = performance.now(); r.setAnimationLoop(() => this.frame());
+  }
+  resize() { if (this.renderer.xr.isPresenting) return; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  persist() { store.put({ set: this.set, save: { ...this.save, grime: this.grime } }); }
+
+  // ---- world dressing that belongs to play: ropes, beacons, rings, harbour lights, the shop sign, Teo
+  #props() {
+    const S = this.scene, rope = litMaterial([0xe9a93c], [.35]); this.rope = [0, 1, 2].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 1).translate(0, .5, 0); g.setAttribute('slot', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1)); const m = new THREE.Mesh(g, rope); m.visible = false; m.frustumCulled = false; S.add(m); return m; });
+    const hookG = merge([{ g: new THREE.ConeGeometry(.09, .28, 6), m: M(0, .1, 0), s: 0 }, ...[0, 1, 2].map(i => ({ g: new THREE.TorusGeometry(.13, .025, 5, 8, 2.4), m: M(0, 0, 0, 0, i * 2.09, 0), s: 0 }))]), hm = litMaterial([0x9aa3a3]); this.hook = [0, 1].map(() => { const m = new THREE.Mesh(hookG, hm); m.visible = false; S.add(m); return m; }); this.shot = null;
+    const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: U.uTime }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;void main(){float a=pow(1.-u.y,1.7)*(.42+.12*sin(u.y*60.-t*5.));gl_FragColor=vec4(1.,.66,.2,1.)*a;}' });
+    this.beams = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 150, 20, 1, true).translate(0, 75, 0), bm); m.visible = false; m.frustumCulled = false; S.add(m); return m; });
+    const tg = new THREE.TorusGeometry(9, .3, 8, 48); this.ringM = [0xffc24a, 0x7fe0d0, 0x3f8f8a].map(c => { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .92 })); m.visible = false; S.add(m); return m; });
+    // thirty unlit harbour lights on rooftops across the whole map
+    const list = this.city.buildings.filter(b => b.h > 22 && b.h < 260), n = 30; this.buoys = Array.from({ length: n }, (_, i) => { const b = list[Math.floor((i + .37) / n * list.length + (i * 7919) % 97) % list.length], p = this.city.clearSpot(b.x, b.z); return { p: [p[0], p[1] + 1.6, p[2]], got: this.save.buoys.includes(i), i }; });
+    const bg = merge([{ g: new THREE.CylinderGeometry(.16, .5, .7, 10), m: M(0, -.35, 0), s: 0 }, { g: new THREE.CylinderGeometry(.17, .17, .18, 10), m: M(0, -.1, 0), s: 1 }, { g: new THREE.SphereGeometry(.2, 12, 8), m: M(0, .28, 0), s: 2 }, { g: new THREE.TorusGeometry(.24, .02, 5, 14), m: M(0, .28, 0, Math.PI / 2), s: 1 }]);
+    this.buoyM = this.buoys.map(b => { const o = new THREE.Mesh(bg, b.got ? this.bOn || (this.bOn = litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4])) : this.bOff || (this.bOff = litMaterial([0xd8622c, 0xf2ead8, 0x7fe0d0], [0, 0, 1.2]))); o.position.set(...b.p); S.add(o); return o; }); this.bOn ||= litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4]);
+    // sign
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 220; const x = c.getContext('2d'); x.fillStyle = '#173c3c'; x.fillRect(0, 0, 1024, 220); x.fillStyle = '#f2ead8'; x.font = '700 118px "Saira Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.fillText("Marsh's Wash & Net", 512, 128); x.fillStyle = '#ffb03a'; x.fillRect(60, 168, 904, 14); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({ map: t })); sg.position.set(2018, 12, LOFT.z1 - .35); S.add(sg);
+    const tm = litMaterial([0x2f4a5c, 0x3b352c, 0xb07a56, 0xd9d5c8]); tm.uniforms.uIn.value = 1; this.teo = new THREE.Mesh(this.view.person, tm); this.teo.position.set(2009, .06, LOFT.z0 + 15.6); this.teo.scale.set(1.12, .98, 1.12); this.teo.rotation.y = .5; S.add(this.teo);
+  }
+  mark(l) { this.marks = l; this.beams.forEach((b, i) => { const m = l[i]; b.visible = !!m; if (m) b.position.set(m[0], m[1] - 1, m[2]); }); this.ui.dirty = true; }
+  rings(l, i) { this.ringM.forEach((m, k) => { const a = l[i + k], n = l[i + k + 1]; m.visible = !!a; if (a) { m.position.set(...a); const f = n || l[i + k - 1]; if (f) m.lookAt(n ? f[0] : 2 * a[0] - f[0], a[1], n ? f[2] : 2 * a[2] - f[2]); } }); }
+  near(p, r) { const q = this.player.pos; return Math.hypot(p[0] - q.x, (p[1] - q.y - .9) * .8, p[2] - q.z) < r + .9; }
+  charge(n) { const p = this.player, f = p.charge >= 100; p.charge = Math.min(100, p.charge + n * (1 - .5 * this.grime)); if (!f && p.charge >= 100) this.ui.toast(this.vr.on ? 'Pulse ready: B button' : this.inp.touch ? 'Pulse ready' : 'Pulse ready: press Q'); }
+
+  #events() {
+    const p = this.player; this.foes.sfx = k => this.sound.play(k); this.foes.note = t => this.ui.toast(t); this.foes.onKill = () => this.charge(14);
+    this.foes.hurt = (n, from, kick = 7) => { if (p.hurt(n)) { const dx = p.pos.x - from.x, dz = p.pos.z - from.z, d = Math.hypot(dx, dz) || 1; p.vel.x += dx / d * kick; p.vel.z += dz / d * kick; p.vel.y = Math.max(p.vel.y, 5); p.grounded = false; } };
+    p.emit = (e, x) => {
+      const s = this.sound; if (e === 'line') { s.play('line'); setTimeout(() => s.play('bite'), 90); } else if (e === 'land') { if (x > 5) s.play('land', x); if (x > 26) { this.shake = .5; this.foes.sparks(V(p.pos.x, p.pos.y + .1, p.pos.z), 14); } } else if (e === 'hurt') { s.play('hurt'); this.shake = .4; this.grime = Math.min(1, this.grime + .025); $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 160); } else if (e === 'splash') { s.play('splash'); this.grime = Math.min(1, this.grime + .3); this.ui.toast('River water. That suit needs a wash.'); } else if (e === 'down') { this.ui.title('Knocked down', 'Back to the last safe spot'); if (this.story.active) this.story.retry(); else { this.foes.clear(); this.call = null; p.place(p.safe.x, p.safe.y + .1, p.safe.z); } } else if (e === 'zipHit') { if (x?.alive) { x.hit(2, V()); this.hero.strike(); this.charge(8); } } else s.play(e);
+    };
+  }
+  anchorFx(i, h) { this.foes.sparks(V(h.x, h.y, h.z), 4); }
+  yank(e, hand = 1) { if (this.yankT > 0) return; this.yankT = .55; this.shot = { e, t: .22, hand }; this.sound.play('line'); const d = V(this.player.pos.x, this.player.pos.y + 1.2, this.player.pos.z).sub(e.pos).normalize(); e.hit(1); if (e.alive && e.mass !== 1e6) { e.vel.copy(d.multiplyScalar(e.kind === 'skimmer' ? 24 : 12)); e.stun = 1.5; } this.charge(5); }
+  strike() {
+    if (this.lunge || this.hitCool > 0) return; const p = this.player, o = V(p.pos.x, p.pos.y + 1.2, p.pos.z), e = this.foes.target(o, this.look(V()), 16, 1.15) || this.foes.target(o, this.look(V()), 5, 3.2); this.hero.strike(); this.hitCool = .24; if (e) { p.drop(); p.cling = null; this.lunge = { e, t: 0 }; } else this.sound.play('jump');
+  }
+  pulse() { const p = this.player; if (p.charge < 100) return; p.charge = 0; this.sound.play('pulse'); this.shake = .6; const o = V(p.pos.x, p.pos.y + 1, p.pos.z); for (const e of [...this.foes.list]) if (e.alive && e.pos.distanceTo(o) < 24) { e.hit(4, e.pos.clone().sub(o).normalize().multiplyScalar(2)); e.stun = 2.4; } this.foes.bolts.length = 0; this.wave = 0; if (!this.waveM) { this.waveM = new THREE.Mesh(new THREE.TorusGeometry(1, .05, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fe0d0, transparent: true })); this.scene.add(this.waveM); } this.waveM.position.copy(o); }
+  look(v) { if (this.vr?.on) return this.camera.getWorldDirection(v); const c = Math.cos(this.pitch); return v.set(Math.sin(this.yaw) * c, -Math.sin(this.pitch), Math.cos(this.yaw) * c); }
+
+  use(q) {
+    if (q.kind === 'lift') { this.sound.play('lift'); this.fadeTo(() => { this.player.place(q.to[0], q.to[1] + .05, q.to[2]); this.used[q.id || 'lift'] = (this.used[q.id || 'lift'] || 0) + 1; }); }
+    else if (q.kind === 'wash') { this.sound.play('wash'); this.fadeTo(() => { this.grime = 0; this.used.wash = (this.used.wash || 0) + 1; this.ui.toast('Clean suit. Pulse charges at full speed.'); this.persist(); }, 1100); }
+    else if (q.kind === 'suits') { if (this.vr.on) { const o = SUITS.filter(s => this.owns(s)), i = o.findIndex(s => s.id === this.save.suit); this.wear(o[(i + 1) % o.length].id); this.used.suits = (this.used.suits || 0) + 1; } else this.menu('suits'); }
+    else if (q.kind === 'mission') this.story.begin(q.m); else if (q.kind === 'run') this.story.run(q.r);
+  }
+  fadeTo(f, ms = 260) { if (this.busy) return; this.busy = true; $('fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => { $('fade').classList.remove('on'); this.busy = false; }, 90); }, ms); }
+  owns(s) { return s.need === 'buoys' ? this.save.buoys.length >= 15 : this.save.mission > s.need || s.need === 0; }
+  wear(id) { const s = SUITS.find(s => s.id === id) || SUITS[0]; this.save.suit = s.id; this.hero.suit(s); this.persist(); if (this.playing) this.ui.toast(`Wearing: ${s.name}`); }
+  completed(id) { if (id >= this.save.mission) this.save.mission = id + 1; const n = SUITS.find(s => s.need === id); if (n) this.ui.toast(`New suit on the rail at home: ${n.name}`); this.persist(); this.#next(); if (id === 8) this.ui.title('Longline', 'Thank you for playing. The city is yours.'); }
+  #next() { this.nextMission = MISSIONS.find(m => m.id === this.save.mission) || null; }
+
+  // ---- frame
+  frame() {
+    const now = performance.now(); let dt = Math.min(.05, (now - this.clock) / 1000); this.#adapt((now - this.clock) / 1000); this.clock = now; this.step(dt); this.renderer.render(this.scene, this.camera);
+  }
+  #adapt(raw) { // hold the frame rate by trading resolution first, then detail
+    if (this.vr.on || document.hidden || raw > .5) return; this.ft = (this.ft || 1 / 60) * .96 + raw * .04; if ((this.at = (this.at || 0) + raw) < 1.6) return; this.at = 0; const max = Math.min(devicePixelRatio, phone ? 1.3 : 1.75);
+    if (this.ft > 1 / 46) { if (this.pr > .62) { this.pr = Math.max(.6, this.pr * .86); this.resize(); } else if (this.view.q > 0) this.view.quality(this.view.q - 1); } else if (this.ft < 1 / 57 && this.pr < max) { this.pr = Math.min(max, this.pr * 1.06); this.resize(); }
+  }
+  step(dt) {
+    const p = this.player; this.time += dt; U.uTime.value = this.time; U.uSea.value += (this.sea - U.uSea.value) * Math.min(1, dt * .25); p.sea = U.uSea.value;
+    if (!this.playing) { const a = this.time * .035 + 2.2; this.camera.position.set(270 + Math.cos(a) * 520, 190 + Math.sin(a * .7) * 40, 260 + Math.sin(a) * 620); this.camera.lookAt(300, 150, 200); if (innerWidth > 800) this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * .16, 0, innerWidth, innerHeight); this.hero.root.visible = this.hero.blob.visible = false; this.view.update(this.camera.position, dt); return; }
+    const [lx, ly] = this.inp.poll(dt); if (this.inp.take('pause')) { if (this.paused) this.menu(null); else this.menu('pause'); } if (this.inp.take('map')) this.menu(this.open === 'map' ? null : 'map');
+    if (!this.paused || this.vr.on) this.#play(this.slow > 0 ? (this.slow -= dt, dt * .35) : dt, lx, ly, dt); else this.inp.flush();
+    this.sound.heat = this.heat || (this.foes.alive ? .7 : 0); this.sound.update(this.paused ? 0 : p.speed, !p.grounded); this.view.update(this.vr.on ? p.pos : this.camera.position, dt);
+  }
+  #play(dt, lx, ly, real) {
+    const p = this.player, I = this.inp, D = I.down; this.hitCool -= dt; this.yankT -= dt;
+    this.yaw -= lx; this.pitch = Math.max(-1.25, Math.min(1.35, this.pitch + (this.set.invert ? -ly : ly)));
+    const f = [Math.sin(this.yaw), Math.cos(this.yaw)], i = { mx: -f[0] * I.y - f[1] * I.x, mz: -f[1] * I.y + f[0] * I.x, jump: I.take('jump'), glide: D.jump, dive: D.dive, use: I.take('use'), dodge: I.take('dodge'), pulse: I.take('pulse'), reel: null };
+    I.useHeld = D.use; if (this.vr.on) { this.vr.update(dt, Object.assign(I, { mx: 0, mz: 0, jump: false, glide: false, dive: false, use: false, dodge: false, pulse: false })); Object.assign(i, { mx: I.mx, mz: I.mz, jump: I.jump, glide: I.glide, dive: I.dive, use: I.use, dodge: I.dodge, pulse: I.pulse, reel: I.reel }); }
+    else this.#lines(dt, i, D.swing);
+    if (this.busy) i.mx = i.mz = 0; if (i.jump && p.swinging) { p.release(0); p.release(1); I.down.swing = false; i.jump = false; }
+    if (i.dodge && p.dodge <= 0) { const m = Math.hypot(i.mx, i.mz), a = m > .1 ? [i.mx / m, i.mz / m] : [-f[0], -f[1]]; p.drop(); p.cling = null; p.dodge = .5; p.vel.x = a[0] * 25; p.vel.z = a[1] * 25; if (!p.grounded) p.vel.y = Math.max(p.vel.y, 2); this.sound.play('jump'); if (this.foes.bolts.some(b => b.p.distanceTo(V(p.pos.x, p.pos.y + 1, p.pos.z)) < 6) || this.foes.list.some(e => e.alive && (e.lunge > 0 || e.wind > 0 && e.wind < .3) && e.pos.distanceTo(p.pos) < 9)) { this.slow = .55; this.charge(10); this.ui.toast('Clean dodge'); } }
+    if (i.pulse) this.pulse();
+    if (I.take('strike')) this.strike(); if (I.take('yank')) { const e = this.foes.target(V(p.pos.x, p.pos.y + 1.2, p.pos.z), this.look(V()), 48, .5); if (e) this.yank(e); }
+    if (this.lunge) { const L = this.lunge, d = L.e.pos.clone().sub(V(p.pos.x, p.pos.y + 1, p.pos.z)), n = d.length(); L.t += dt; if (!L.e.alive || L.t > .5) this.lunge = null; else if (n < L.e.r + 1.5) { this.combo = this.time - (this.comboT || 0) < 1.6 ? (this.combo || 0) + 1 : 1; this.comboT = this.time; const big = this.combo % 4 === 0; d.normalize(); L.e.hit(big ? 3 : 1, d); this.charge(big ? 12 : 7); this.shake = big ? .35 : .14; if (big) this.slow = .16; p.vel.x = -d.x * 2; p.vel.z = -d.z * 2; p.vel.y = p.grounded ? 0 : 5; this.lunge = null; } else { d.multiplyScalar(1 / n); const s = Math.min(46, n / .11); p.vel.x = d.x * s; p.vel.y = d.y * s; p.vel.z = d.z * s; p.grounded = false; p.dodge = Math.max(p.dodge, .3); } }
+    p.update(dt, i); this.grime = Math.min(1, this.grime + dt * (.0009 + p.speed * .00004)); this.hero.mat.uniforms.uGrime.value = this.grime * .95; if (p.speed > 20) this.charge(dt * 1.6);
+    // what is in reach?
+    let best = null, bd = 3.1; const see = (q, x, y, z, r = 0) => { const d = Math.hypot(x - p.pos.x, z - p.pos.z) - r; if (Math.abs(y - p.pos.y) < 2.6 && d < bd) { bd = d; best = q; } };
+    for (const q of this.city.points) see(q, q.x, q.y, q.z);
+    if (!this.story.active) { const m = this.nextMission, l = []; if (m) { l.push(m.start); see({ kind: 'mission', label: `Start mission: ${m.name}`, m }, ...m.start, 3); } if (this.call) l.push(this.call); if (this.save.mission > 1) for (const r of RUNS) { if (Math.hypot(r.start[0] - p.pos.x, r.start[2] - p.pos.z) < 500 || !m) l.push(r.start); see({ kind: 'run', label: `Line run: ${r.name}`, r }, ...r.start, 2); } if (l.length !== this.marks.length || l[0] !== this.marks[0] || l[1] !== this.marks[1]) this.mark(l); this.#calls(dt); }
+    if (best) { this.ui.prompt(best.label); if (i.use) this.use(best); }
+    this.story.update(dt); this.foes.update(dt, { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z }, this.time);
+    for (const b of this.buoys) { const o = this.buoyM[b.i]; o.rotation.y = this.time; o.position.y = b.p[1] + Math.sin(this.time * 1.6 + b.i) * .12; if (!b.got && this.near(b.p, 2.4)) { b.got = true; this.save.buoys.push(b.i); o.material = this.bOn; this.sound.play('buoy'); this.ui.toast(this.save.buoys.length === 15 ? 'Fifteen lights: Storm Glass suit unlocked' : `Harbour light ${this.save.buoys.length} of 30`); this.persist(); } }
+    if (this.waveM) { this.wave += dt * 2.4; this.waveM.visible = this.wave < 1; this.waveM.scale.setScalar(1 + this.wave * 24); this.waveM.material.opacity = 1 - this.wave; }
+    this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.root.visible = this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
+  }
+  // hold Swing and Gannet keeps casting; let go to fly
+  #lines(dt, i, held) {
+    const p = this.player, on = p.swinging, I = this.inp; this.castT = (this.castT || 0) - dt;
+    if (held && !on && this.castT < 0 && !p.zip && !this.lunge) { const m = Math.hypot(i.mx, i.mz), d = m > .3 ? [i.mx / m, i.mz / m] : [Math.sin(this.yaw), Math.cos(this.yaw)], h = p.findAnchor(...d); this.castT = .12; if (h) { p.side ^= 1; p.attach(p.side, h); this.anchorFx(p.side, h); this.noA = 0; } else if ((this.noA = (this.noA || 0) + 1) === 5) this.ui.toast('Nothing to hook here. Dive, glide or find taller buildings.'); }
+    if (!held && on) { p.release(0); p.release(1); }
+    if (held && on) { const l = p.lines[0].on ? p.lines[0] : p.lines[1], dx = p.pos.x - l.x, dz = p.pos.z - l.z, dy = l.y - p.pos.y; if (l.t > .55 && dx * p.vel.x + dz * p.vel.z > 0 && p.vel.y > 1 && Math.hypot(dx, dz) > dy * .95) { p.release(0); p.release(1); this.castT = .3; } else if (p.grounded && l.t > .3) p.vel.y = 7; }
+    // zip aim
+    const o = this.camera.position, d = this.look(V()); this.aim = this.foes.target(V(p.pos.x, p.pos.y + 1.3, p.pos.z), d, 60, .13); this.aimH = null; if (!this.aim) { const s = this.camD + .4, h = this.city.ray(o.x + d.x * s, o.y + d.y * s, o.z + d.z * s, d.x, d.y, d.z, 140); if (h && h.t > 5) this.aimH = h; }
+    if (I.take('zip') && !p.zip) { if (this.aim) p.startZip({ ...this.aim.pos }, this.aim); else if (this.aimH) p.startZip(this.aimH); this.zipHand = 1; }
+  }
+  #calls(dt) {
+    const p = this.player; if (this.call) { if (!this.call.on) { if (Math.hypot(this.call[0] - p.pos.x, this.call[2] - p.pos.z) < 110) { this.call.on = true; this.foes.add('skimmer', this.call[0], 12, this.call[2]); this.foes.add('skimmer', this.call[0] + 6, 14, this.call[2]); this.foes.add('hauler', this.call[0], 0, this.call[2] + 5); } } else if (!this.foes.alive) { this.call = null; this.callT = 70; this.save.calls = (this.save.calls || 0) + 1; this.ui.toast(`Street cleared. ${this.save.calls} calls answered`); this.sound.play('done'); this.persist(); } return; }
+    if (this.save.mission < 3 || (this.callT -= dt) > 0) return; const a = Math.random() * 6.28, r = 200 + Math.random() * 160, x = Math.round((p.pos.x + Math.cos(a) * r) / 180) * 180, z = p.pos.z + Math.sin(a) * r; this.callT = 20; if (this.city.floorBelow(x, 900, z) === 0 && this.city.cell(Math.floor((x + 5) / 180), Math.floor(z / 90)) === 1) { this.call = [x, 0, z]; this.ui.say('Priya Okonkwo', 'Machines loose on the street near you. Marked it.'); }
+  }
+  #camera(dt) {
+    const p = this.player, c = this.camera, s = p.speed; if ((this.inp.touch || this.inp.pad.swing !== undefined) && this.inp.lookT > .9 && Math.hypot(p.vel.x, p.vel.z) > 6) { let d = Math.atan2(p.vel.x, p.vel.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.4) this.yaw += d * Math.min(1, dt * 1.5); this.pitch += (.1 - this.pitch) * dt * .7; }
+    const v = this.look(V()), h = V(p.pos.x, p.pos.y + 1.55, p.pos.z); this.ch = (this.ch || h.clone()); if (this.ch.distanceTo(h) > 12) this.ch.copy(h); this.ch.lerp(h, 1 - Math.exp(-dt * (16 + s * .7)));
+    const r = V(-v.z, 0, v.x).normalize(), want = 4.6 + Math.min(2.8, s * .055), up = innerHeight > innerWidth ? .5 : .35; const T = this.ch.clone().addScaledVector(r, innerHeight > innerWidth ? .2 : .62); T.y += up; const hit = this.city.ray(T.x, T.y, T.z, -v.x, -v.y, -v.z, want + .4); const L = hit ? Math.max(.7, hit.t - .35) : want; this.camD += (L - this.camD) * (L < this.camD ? 1 : Math.min(1, dt * 4));
+    c.position.copy(T).addScaledVector(v, -this.camD); this.shake = Math.max(0, this.shake - dt * 1.6); if (this.shake) { c.position.x += (Math.random() - .5) * this.shake * .3; c.position.y += (Math.random() - .5) * this.shake * .3; } if (c.position.y < U.uSea.value + .4) c.position.y = U.uSea.value + .4;
+    c.lookAt(c.position.x + v.x, c.position.y + v.y, c.position.z + v.z); const fov = (innerHeight > innerWidth ? 78 : 66) + Math.min(18, s * .32); if (Math.abs(c.fov - fov) > .1) { c.fov += (fov - c.fov) * Math.min(1, dt * 4); c.updateProjectionMatrix(); } this.hero.root.visible = this.camD > 1.1;
+  }
+  #ropes(dt) {
+    const p = this.player, A = V(), B = V(), up = V(0, 1, 0), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.c.getWorldPosition(A); } return this.hero.hand(i, A); };
+    const put = (m, a, b) => { B.copy(b).sub(a); const n = B.length(); m.visible = n > .1; m.position.copy(a); { const w = this.vr.on ? .008 : .028; m.scale.set(w, n, w); }; m.quaternion.setFromUnitVectors(up, B.divideScalar(n || 1)); };
+    for (let i = 0; i < 2; i++) { const l = p.lines[i]; this.rope[i].visible = this.hook[i].visible = l.on; if (l.on) { const a = hand(i), k = Math.min(1, l.t * 9 + .12), e = V(l.x, l.y, l.z).lerp(a, 1 - k); put(this.rope[i], a, e); this.hook[i].position.copy(e); } }
+    const r = this.rope[2]; r.visible = false; if (p.zip) put(r, hand(this.zipHand || 1), V(p.zip.x, p.zip.y + (p.zip.top ? 0 : 1), p.zip.z)); else if (this.shot) { if ((this.shot.t -= dt) < 0) this.shot = null; else put(r, hand(this.shot.hand), this.shot.e.pos); }
+  }
+  #overlay() {
+    if (this.vr.on) return; const c = this.camera, m = this.marks, W = innerWidth, H = innerHeight, p = this.player.pos; let k = null, kd = 1e9; for (const q of m) { const d = Math.hypot(q[0] - p.x, q[2] - p.z); if (d < kd) { kd = d; k = q; } } const e = $('way'); e.classList.toggle('on', !!k);
+    if (k) { c.updateMatrixWorld(); const v = V(k[0], k[1] + 3, k[2]).project(c); let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -1; const n = Math.max(Math.abs(x), .001); x = x / n * .9; } x = Math.max(-.84, Math.min(.84, x)); y = Math.max(-.55, Math.min(.68, y)); e.style.transform = `translate(${(x * .5 + .5) * W}px,${(-y * .5 + .5) * H}px)`; $('dist').textContent = `${Math.round(Math.hypot(k[0] - p.x, k[1] - p.y, k[2] - p.z))} m`; }
+    const R = $('ret'); R.className = this.aim ? 'foe' : this.aimH ? 'ok' : ''; if ((this.mt = (this.mt || 0) - 1) < 0) { this.mt = 2; this.ui.mini(this); $('spd').textContent = Math.round(this.player.speed * 2.237) + ' mph'; }
+    if (this.ui.wantHint === 'swing' && !this.hinted) { this.hinted = true; this.ui.toast(this.inp.touch ? 'Hold Swing to cast. Let go on the way up.' : 'Hold Shift or right mouse to swing. Let go on the way up.'); }
+  }
+
+  // ---- menus
+  menu(name) {
+    this.open = name; for (const id of ['home', 'pause', 'suits', 'map', 'help', 'settings']) $(id).classList.toggle('on', id === name); this.paused = !!name; this.inp.enabled = !name; document.body.classList.toggle('playing', this.playing && !name); if (name && document.exitPointerLock) { this.inp.locked = false; document.exitPointerLock(); }
+    if (name === 'suits') this.#suits(); if (name === 'map') this.ui.big(this); if (name === 'pause') { $('pm').textContent = this.story.active ? this.story.m.name : this.nextMission ? `Next mission: ${this.nextMission.name}` : 'Story complete'; $('quitm').hidden = $('retry').hidden = !this.story.active; } this.persist();
+  }
+  play(fresh) {
+    this.sound.vol = this.set.volume; this.sound.music = this.set.music; this.sound.start(); this.playing = true; this.camera.clearViewOffset(); this.hero.root.visible = true; if (fresh) { this.save = { ...this.save, mission: 1, runs: {} }; this.grime = .55; this.#next(); } this.menu(null); if (this.started && !fresh) return; this.started = true;
+    if (this.save.mission === 1) this.story.begin(MISSIONS[0]); else { this.day.set('gold'); this.player.place(LOFT.door.x, .05, LOFT.door.z + 4); this.yaw = Math.PI; this.ui.title('Welcome back', this.nextMission ? `Next: ${this.nextMission.name}` : 'The city is yours'); }
+    if (this.save.mission === 1) { this.yaw = Math.PI; this.player.yaw = Math.PI; }
+  }
+  async #menus() {
+    const on = (id, f) => $(id).addEventListener('click', f); on('go', () => this.play(false)); on('fresh', () => this.play(true)); $('fresh').hidden = this.save.mission === 1; $('go').textContent = this.save.mission === 1 ? 'Play' : 'Continue';
+    on('resume', () => this.menu(null)); on('retry', () => { this.menu(null); this.story.retry(); }); on('quitm', () => { this.story.stop(); this.menu(null); }); on('homeward', () => { this.story.stop(); this.player.place(LOFT.door.x, .05, LOFT.door.z); this.menu(null); });
+    on('tomap', () => this.menu('map')); for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => { this.back = this.open || (this.playing ? 'pause' : 'home'); this.menu(b.dataset.open); }); for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { if (this.open === 'suits') { this.used.suits = (this.used.suits || 0) + 1; this.menu(null); } else if (this.open === 'map') this.menu(null); else this.menu(this.playing ? 'pause' : 'home'); });
+    on('b-pause', () => this.menu('pause')); on('mini', () => this.menu('map')); on('say', () => this.ui.skip());
+    const S = this.set, bind = (id, k, f) => { const e = $(id); if (e.type === 'checkbox') e.checked = S[k]; else e.value = S[k]; e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : +e.value; f?.(S[k]); this.persist(); }); };
+    bind('s-q', 'quality', q => this.view.quality(q)); bind('s-sens', 'sens', v => { this.inp.sens = v; }); bind('s-vol', 'volume', v => { this.sound.vol = v; }); bind('s-mus', 'music', v => { this.sound.music = v; }); bind('s-inv', 'invert'); bind('s-com', 'comfort'); bind('s-smo', 'smooth'); bind('s-vr', 'vrScale'); this.inp.sens = S.sens;
+    const ok = await this.vr.supported(); for (const id of ['vr1', 'vr2']) { const b = $(id); b.disabled = !ok; b.textContent = ok ? 'Enter VR' : 'VR needs a headset browser'; b.addEventListener('click', async () => { try { const go = this.vr.enter(); if (!this.playing) this.play(false); this.menu(null); await go; } catch (e) { this.menu('pause'); this.ui.toast('The headset did not start: ' + e.message); } }); }
+  }
+  #suits() {
+    const box = $('rail'); box.replaceChildren(); for (const s of SUITS) { const ok = this.owns(s), b = document.createElement('button'); b.className = 'suit' + (s.id === this.save.suit ? ' sel' : ''); b.disabled = !ok; const hx = c => '#' + c.toString(16).padStart(6, '0'), sw = document.createElement('i'); sw.style.background = `linear-gradient(160deg,${hx(s.c[3])} 0 26%,${hx(s.c[0])} 26% 66%,${hx(s.c[1])} 66% 88%,${hx(s.c[2])} 88%)`; const t = document.createElement('b'), n = document.createElement('span'); t.textContent = s.name; n.textContent = ok ? s.note : s.need === 'buoys' ? 'Relight 15 harbour lights' : `Finish mission ${s.need}`; b.append(sw, t, n); b.addEventListener('click', () => { this.wear(s.id); this.#suits(); }); box.append(b); }
+  }
+}
+try { window.game = new Game(); $('load').remove(); $('home').classList.add('on'); } catch (e) { console.error(e); $('load').textContent = 'Longline could not start: ' + e.message + '. It needs a browser with WebGL 2.'; }

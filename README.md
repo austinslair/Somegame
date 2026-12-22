@@ -1,0 +1,65 @@
+# Longline
+
+An original open-world line-swinging game that runs in a browser, on a phone, on a desktop, or in a VR headset.
+
+You are **Ines "Gannet"**, a harbour engineer wearing two tugboat winches. The city's cranes have started moving by themselves and stealing steel. Cast lines between skyscrapers, chase down the machines, and find out what the tide computer in the Almanac Spire is so afraid of.
+
+## Play
+
+There is nothing to install and nothing to build.
+
+```
+npm start          # then open http://localhost:8080
+npm test           # city and movement tests
+```
+
+You need Node 20 or newer for the local server. Any static web server works too.
+
+### Put it online (needed for a standalone headset)
+
+WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages: **Settings → Pages → Deploy from a branch → main, / (root)**. On a free GitHub plan the repository has to be public for that. Then open the page in your headset's browser and press **Enter VR**.
+
+## What is in it
+
+- About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
+- Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
+- Eight story missions with a final boss, three timed line runs, street calls, and thirty harbour lights to relight
+- A home over a laundry: suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machines fix both
+- Six suits, five kinds of weather and light, sound and music generated in code
+
+## Controls
+
+| | Keyboard and mouse | Gamepad | VR |
+|---|---|---|---|
+| Swing | hold Shift or right mouse | right trigger | trigger, one line per hand |
+| Reel in | | | grip while a line is out |
+| Zip to a point | E | left trigger | grip with no line out |
+| Jump, glide | Space, hold | A, hold | A, hold |
+| Dive | C | RB | right stick down |
+| Strike | left mouse or J | X | punch |
+| Yank a machine | F | Y | trigger while aiming at it |
+| Dodge | X | B | Y |
+| Pulse | Q | LB | B |
+| Use | R | D-pad up | X |
+| Map, pause | M, P | View, Menu | |
+
+Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning and a comfort vignette in Settings.
+
+## How it stays fast
+
+- Every building is one instanced box. A 540 m chunk is one draw call, plus one more for street detail when you are close.
+- Windows, rooms behind the glass, roads and crossings are computed in shaders, so there are no textures to load.
+- Sun shadows for the whole city come from one height sweep that takes about 30 ms, then cost one texture read per pixel.
+- Traffic and pedestrians are moved entirely on the GPU.
+- Collision and line casting use a flat grid over about 100,000 boxes; 100,000 rays take roughly 50 ms.
+- Flat screens lower their resolution, then detail, to hold the frame rate. VR uses the fast preset and fixed foveation.
+
+## Code map
+
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+
+To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
+
+## Licence
+
+MIT. [three.js](https://threejs.org) is included in `vendor/` under its own MIT licence.
