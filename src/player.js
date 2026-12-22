@@ -1,6 +1,6 @@
 // Movement: running, wall-running, two-line swinging, zipping, gliding, diving. Plain numbers only, so it is testable in Node.
 import { isLand } from './city.js';
-const G = 23, R = .4, H = 1.78, STEP = .65;
+const G = 23, R = .4, H = 1.78, STEP = .65, BR = .17, UP = { x: 0, y: 1, z: 0 };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 
 export class Player {
@@ -8,12 +8,37 @@ export class Player {
     this.city = city; this.pos = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.safe = { x: 0, y: 0, z: 0 };
     this.lines = [{ on: false }, { on: false }]; this.side = 0; this.yaw = 0; this.state = 'air';
     this.grounded = false; this.wall = null; this.wallT = 0; this.zip = null; this.cling = null; this.air = 0; this.dodge = 0; this.sea = -4;
-    this.hp = 100; this.maxHp = 100; this.charge = 0; this.hurtT = 9; this.emit = () => {};
+    this.hp = 100; this.maxHp = 100; this.charge = 0; this.hurtT = 9; this.emit = () => {}; this.body = { u: { ...UP }, L: H }; this.rad = R;
   }
   get speed() { return len3(this.vel.x, this.vel.y, this.vel.z); }
   get swinging() { return this.lines.some(l => l.on && !l.body); }
   place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
   drop() { for (const l of this.lines) l.on = l.vr = false; }
+  // ---- the shape that touches things. Upright it is a box; leaning, flipped or lying down it is a row of spheres from boots to helmet.
+  // `pos` is always the lowest point of the body, below its middle. `reachOf` is how far the body sticks out from its middle along an axis.
+  reachOf(c, L = this.body.L) { return Math.abs(c) * (L / 2 - BR) + BR; }
+  get tilted() { return this.body.u.y < .985; }
+  // u: which way the body's head points. L: how tall it stands. In the air you turn about your middle; on the floor the floor holds you up.
+  tilt(u, L) {
+    const b = this.body, p = this.pos, o = b.u, d = (L - b.L) / 2, y0 = this.reachOf(o.y), was = this.tilted, turned = Math.abs(o.x - u.x) + Math.abs(o.y - u.y) + Math.abs(o.z - u.z) > 1e-5; b.L = L;
+    if (!this.stick) { p.x += o.x * d; p.z += o.z * d; if (!this.grounded) p.y += y0 + o.y * d - this.reachOf(u.y); }
+    b.u = { x: u.x, y: u.y, z: u.z }; if (!this.stick && turned && (was || this.tilted)) { const g = this.grounded; this.#limbs(g); this.grounded ||= g; }
+  }
+  #limbs(was) {
+    const { u, L } = this.body, p = this.pos, v = this.vel, B = this.city.cb, n = Math.max(3, Math.ceil(L / .3)), half = L / 2 - BR;
+    for (let it = 0; it < 4; it++) {
+      let hit = false; for (let k = 0; k < n; k++) {
+        const s = half * (k / (n - 1) * 2 - 1), ox = u.x * s, oy = this.reachOf(u.y) + u.y * s, oz = u.z * s, X = () => p.x + ox, Y = () => p.y + oy, Z = () => p.z + oz;
+        this.city.query(X() - BR, Y() - BR, Z() - BR, X() + BR, Y() + BR, Z() + BR, o => {
+          const x = X(), y = Y(), z = Z(), dx = x - Math.max(B[o], Math.min(x, B[o + 3])), dy = y - Math.max(B[o + 1], Math.min(y, B[o + 4])), dz = z - Math.max(B[o + 2], Math.min(z, B[o + 5])), d = len3(dx, dy, dz); let nx, ny, nz, e;
+          if (d > 1e-5) { e = BR - d; if (e <= 1e-5) return; nx = dx / d; ny = dy / d; nz = dz / d; }
+          else { const m = [x - B[o], B[o + 3] - x, 1e9, B[o + 4] - y, z - B[o + 2], B[o + 5] - z], j = m.indexOf(Math.min(...m)); e = m[j] + BR; nx = j === 0 ? -1 : j === 1 ? 1 : 0; ny = j === 3 ? 1 : 0; nz = j === 4 ? -1 : j === 5 ? 1 : 0; }
+          hit = true; p.x += nx * e; p.y += ny * e; p.z += nz * e; const r = v.x * nx + v.y * ny + v.z * nz; if (r < 0) { v.x -= nx * r; v.y -= ny * r; v.z -= nz * r; } if (ny > .6 && v.y <= .5) this.grounded = true;
+        });
+      }
+      if (!hit) break;
+    }
+  }
 
   // A swing needs something overhead. Sample a fan of rays ahead and score what they hit.
   findAnchor(dx, dz) {
@@ -68,7 +93,7 @@ export class Player {
   // drifting off a wall you keep facing the way you stood, until you land, stick somewhere else or right yourself
   upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
   stickTo(h) { this.drop(); this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
-  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; p.x += n.x * .9; p.y += n.y * .9 - .9; p.z += n.z * .9; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; const q = this.body.L / 2; p.x += n.x * q; p.y += n.y * q - this.reachOf(this.body.u.y); p.z += n.z * q; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
   #onWall(dt, i) {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
@@ -242,6 +267,7 @@ export class Player {
 
   move(dt) {
     const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / .32)), h = dt / n, was = this.grounded;
+    this.rad = this.tilted ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
     this.grounded = false; this.onG = was && v.y <= 1.2; let fall = v.y;
     for (let k = 0; k < n; k++) {
       p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
@@ -253,13 +279,14 @@ export class Player {
       }
       fall = Math.min(fall, v.y); this.#collide(was);
     }
-    if (was && !this.grounded && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { p.y = g.y; this.grounded = true; v.y = 0; } }
+    if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const y = p.y; p.y -= .06; this.#collide(was); if (!this.grounded) p.y = y; }   // still lying on it?
+    if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { p.y = g.y; this.grounded = true; v.y = 0; } }
     if (this.grounded) { if (!was) { this.emit('land', -fall); this.air = 0; } if (p.y > -1) { this.safeT = (this.safeT || 0) + dt; if (this.safeT > 1) { this.safeT = 0; Object.assign(this.safe, p); } } }
     if (p.y < this.sea - .6) { this.emit('splash'); const s = this.safe; this.place(s.x, s.y + .1, s.z); }
   }
   #collide(was) {
-    const p = this.pos, v = this.vel, b = this.city.cb;
-    for (let it = 0; it < 3; it++) {
+    const p = this.pos, v = this.vel, b = this.city.cb, R = this.rad, H = this.body.L;
+    if (this.tilted) this.#limbs(was); else for (let it = 0; it < 3; it++) {
       let hit = false;
       this.city.query(p.x - R, p.y, p.z - R, p.x + R, p.y + H, p.z + R, o => {
         const l = p.x + R - b[o], r = b[o + 3] - p.x + R, f = p.z + R - b[o + 2], k = b[o + 5] - p.z + R, up = b[o + 4] - p.y, dn = p.y + H - b[o + 1];

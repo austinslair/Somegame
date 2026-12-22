@@ -188,7 +188,7 @@ class Game {
     c.lookAt(c.position.x + v.x, c.position.y + v.y, c.position.z + v.z); const fov = (innerHeight > innerWidth ? 78 : 66) + Math.min(18, s * .32); if (Math.abs(c.fov - fov) > .1) { c.fov += (fov - c.fov) * Math.min(1, dt * 4); c.updateProjectionMatrix(); } this.hero.root.visible = this.camD > 1.1;
   }
   #ropes(dt) {
-    const p = this.player, A = V(), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.gl.localToWorld(A.set(0, .0315, .073)); } return this.hero.hand(i, A); };
+    const p = this.player, A = V(), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.muzzle ? A.copy(h.muzzle) : h.gl.localToWorld(A.set(0, .0315, .073)); } return this.hero.hand(i, A); };
     for (let i = 0; i < 2; i++) {
       const l = p.lines[i], C = this.cord[i], R = this.rope[i];
       if (!l.on) { if (l.age > .12 && l.last) { const c = this.cut.reduce((a, b) => b.t > a.t ? b : a); c.d.from(l.last, p.vel, 1 / 72); c.len = 0; l.last.forEach((q, k) => { if (k) c.len += Math.hypot(q.x - l.last[k - 1].x, q.y - l.last[k - 1].y, q.z - l.last[k - 1].z); }); c.len *= .985; c.end = V().copy(l.last[l.last.length - 1]); c.n = l.drone || l.wasBody ? null : l.n; c.t = 0; } l.last = null; l.age = 0; R.visible = this.lift[i].visible = false; continue; }

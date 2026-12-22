@@ -58,3 +58,13 @@ test('the stick bends your path in the air, and running off a wall keeps you as 
 });
 
 test('gripping a wall you stand on keeps you standing on it', () => { const p = sky(), b = city.buildings.find(b => b.h > 40 && !b.open && Math.abs(b.x) < 800); p.stickTo({ x: b.x, y: 20, z: b.z + b.d / 2, nx: 0, ny: 0, nz: 1 }); for (let t = 0; t < .5; t += DT) p.update(DT, inp({ climb: { x: 0, y: 2, z: 1 } })); assert.ok(p.stick && p.stick.z === 1); assert.ok(Math.abs(p.pos.y - 21) < .15, `${p.pos.y}`); for (let t = 0; t < .5; t += DT) p.update(DT, inp({})); assert.ok(p.stick); });
+
+const lay = (p, x, y, z, L = 1.73) => { const n = Math.hypot(x, y, z); p.tilt({ x: x / n, y: y / n, z: z / n }, L); }, mid = p => p.pos.y + p.reachOf(p.body.u.y);
+test('flipped or lying down, it is your body that meets the floor', () => {
+  for (const [u, h] of [[[0, 1, 0], .865], [[0, -1, 0], .865], [[0, 0, 1], .17], [[1, 0, .4], .17], [[0, .7, .7], .67]]) { const p = new Player(city); p.place(180, 2, 1465); p.grounded = false; for (let t = 0; t < 2; t += DT) { lay(p, ...u); p.update(DT, inp({})); } assert.ok(p.grounded, `${u}`); assert.ok(Math.abs(mid(p) - h) < .03, `${u} rests at ${mid(p)}, not ${h}`); }
+});
+test('turning in the air keeps your middle still, and turning on the floor never sinks into it', () => {
+  const p = sky(), y = mid(p); lay(p, 0, 1, 0); const y0 = mid(p); for (let a = 0; a < 6.3; a += .05) lay(p, 0, Math.cos(a), Math.sin(a)); assert.ok(Math.abs(mid(p) - y0) < 1e-6 && Math.abs(y - y0) < .1);
+  const q = new Player(city); q.place(180, 0, 1465); q.grounded = true; let low = 9; for (let a = 0; a < 6.3; a += .04) { lay(q, 0, Math.cos(a), Math.sin(a)); q.update(DT, inp({})); low = Math.min(low, q.pos.y); assert.ok(q.pos.y < .05, `floats ${q.pos.y}`); } assert.ok(low > -.01, `sinks ${low}`);
+});
+test('a head or feet pushed at a wall stop at the wall', () => { const b = city.buildings.find(b => b.h > 40 && !b.open && Math.abs(b.x) < 800), p = new Player(city), f = b.z + b.d / 2; p.place(b.x, 20, f + 3); p.grounded = false; for (let t = 0; t < .5; t += DT) { lay(p, 0, .05, -1); p.vel.z = -9; p.vel.y = 0; p.update(DT, inp({})); } const tip = p.pos.z - p.reachOf(p.body.u.z) - f; assert.ok(tip > -.03 && tip < .06, `${tip}`); });
