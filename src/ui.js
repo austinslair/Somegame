@@ -7,6 +7,7 @@ export class UI {
   say(who, text, face = false) { // face to face talk jumps ahead of the radio and works without the helmet
     if (!face) return void this.q.push([who, text]); if (!this.cur?.[2]) this.t = 0; const i = this.q.findIndex(l => !l[2]); this.q.splice(i < 0 ? this.q.length : i, 0, [who, text, true]); }
   skip() { this.t = 0; }
+  quiet() { this.q.length = 0; this.t = 0; }   // whoever was on the radio about a job you have left stops talking
   title(a, b) { $('ttl').textContent = a; $('sub').textContent = b; $('banner').classList.add('on'); this.titleT = 3.6; this.vrTitle = a; this.dirty = true; }
   toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); this.toastT = 3.2; this.vrToast = t; this.dirty = true; }
   hint(k) { this.wantHint = k; }

@@ -35,6 +35,8 @@ export class Sound {
     else if (k === 'splash') this.hiss(700, .8, .35, .5, 'lowpass', .3);
     else if (k === 'sling') { this.tone(95, .5, 'sawtooth', .16, 4); this.tone(210, .35, 'triangle', .2, .4); this.hiss(700, .6, .22, .7, 'bandpass', 3); }
     else if (k === 'clang') { this.tone(310, .22, 'square', Math.min(.12, .012 * x), .8); this.tone(733, .3, 'triangle', Math.min(.12, .012 * x), .97); this.hiss(1900, .08, Math.min(.2, .02 * x)); }
+    else if (k === 'key') this.hiss(3200, .025, .05, 2);
+    else if (k === 'shutter') { this.hiss(4200, .04, .16, 1.5); setTimeout(() => this.hiss(2600, .05, .14, 1.5), 70); }
     else if (k === 'bend') this.tone(240, .07, 'triangle', .06, .7);
     else if (k === 'grab') this.hiss(360, .09, .09, 1.2);
     else if (k === 'mantle') this.hiss(500, .2, .12, .8, 'bandpass', 2);
@@ -50,10 +52,10 @@ export class Sound {
     while (this.next < t + .4) this.#bar();
   }
   #bar() {   // two-second bars over a slow, original four-chord drone in D
-    const t = this.next, b = this.bar++, roots = [73.4, 73.4, 98, 82.4, 65.4, 65.4, 87.3, 110], r = roots[b % 8], sc = [2, 2.25, 2.667, 3, 3.375, 4, 4.5];
+    const [K, sc, few] = [[1, [2, 2.25, 2.667, 3, 3.375, 4, 4.5], 4], [1.335, [2, 2.5, 3, 3.375, 4, 5, 6], 8], [.89, [2, 2.4, 2.667, 3, 3.6, 4, 4.8], 2]][this.mood || 0], t = this.next, b = this.bar++, roots = [73.4, 73.4, 98, 82.4, 65.4, 65.4, 87.3, 110], r = roots[b % 8] * K;
     const pad = (f, g, len) => { const c = this.c, o = c.createOscillator(), o2 = c.createOscillator(), a = c.createGain(), l = c.createBiquadFilter(); o.type = o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 1.004; l.type = 'lowpass'; l.frequency.value = 380 + this.heat * 900; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 1); a.gain.linearRampToValueAtTime(0, t + len); o.connect(l); o2.connect(l); l.connect(a).connect(this.mg); o.start(t); o2.start(t); o.stop(t + len); o2.stop(t + len); };
     pad(r, .16, 3); pad(r * 1.5, .09, 3); if (b % 2) pad(r * 2.25, .06, 3);
-    const steps = this.heat > .4 ? 8 : 4; for (let i = 0; i < steps; i++) if (Math.random() < .55) this.tone(r * sc[Math.floor(Math.random() * 7)] * 2, .8, 'triangle', .07, 0, t + i * 2 / steps, this.echo);
+    const steps = this.heat > .4 ? 8 : few; for (let i = 0; i < steps; i++) if (Math.random() < .55) this.tone(r * sc[Math.floor(Math.random() * 7)] * 2, .8, 'triangle', .07, 0, t + i * 2 / steps, this.echo);
     if (this.heat > .4) for (let i = 0; i < 8; i++) { this.tone(i % 4 ? 58 : 48, .16, 'sine', i % 2 ? .12 : .3, .6, t + i * .25, this.mg); }
     this.next += 2;
   }

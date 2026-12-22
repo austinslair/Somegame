@@ -23,7 +23,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 
 - About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
-- Eight story missions with a final boss, four timed line runs, street calls, and thirty harbour lights to relight
+- Ten story missions in three parts, with a decision that changes the ending and a final boss, four timed line runs with best times, street calls, and thirty harbour lights to relight
+- A working phone: Squall (an in-game social feed whose people are made up and answer what you post), a camera with selfies, texts and calls, a map with pins, jobs, music, suits, and a keyboard you can touch or type on. Nothing leaves the game
 - Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door that opens, a small sliding bedroom window you crawl through from the porch roof, and a bed that changes the time of day
 - People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
 - Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
@@ -76,9 +77,9 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character, suits and IK · `src/shapes.js` lofted bodies, faces and jointed gloves · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character, suits and IK · `src/shapes.js` lofted bodies, faces and jointed gloves · `src/enemies.js` machines and boss · `src/missions.js` story · `src/phone.js` the handset, `src/apps.js` its apps, `src/social.js` Squall, `src/lens.js` the camera · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
-To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
+To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`, `hear`, `photo`, `posted`, `choose`) cover most ideas.
 
 ## Licence
 

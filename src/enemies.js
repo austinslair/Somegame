@@ -4,10 +4,10 @@ import { merge, M, litMaterial } from './shading.js';
 import { SPIRE } from './city.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), t1 = V(), t2 = V();
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
-const PAL = [0xc9c3b1, 0x35474a, 0x1b2022, 0xd8622c, 0xff8a3c, 0x7fe0d0], GLOW = [0, 0, 0, 0, 2.4, 1.7];
+const PAL = [0xc9c3b1, 0x35474a, 0x1b2022, 0xd8622c, 0xff8a3c, 0x7fe0d0], GLOW = [0, 0, 0, 0, 2.4, 1.7], BLACK = [0x23272b, 0x14181a, 0x0c0e0f, 0x6e1f1a, 0xff3a2a, 0xff6a4a];   // cream belongs to Almanac, black to Breakwater
 
 class Machine {
-  constructor(w, pos) { this.w = w; this.pos = pos.clone(); this.vel = V(); this.obj = new THREE.Group(); this.mat = litMaterial(PAL, GLOW); this.alive = true; this.flash = 0; this.stun = 0; this.cool = 1 + Math.random() * 2; this.wind = 0; this.seed = Math.random() * 9; w.scene.add(this.obj); }
+  constructor(w, pos) { this.w = w; this.pos = pos.clone(); this.vel = V(); this.obj = new THREE.Group(); this.mat = litMaterial(w.side ? BLACK : PAL, GLOW); this.alive = true; this.flash = 0; this.stun = 0; this.cool = 1 + Math.random() * 2; this.wind = 0; this.seed = Math.random() * 9; w.scene.add(this.obj); }
   mesh(parts, p = this.obj) { const m = new THREE.Mesh(merge(parts), this.mat); p.add(m); return m; }
   hit(n, dir) { if (!this.alive) return; this.hp -= n; this.flash = 1; this.stun = Math.max(this.stun, .45); this.wind = 0; if (dir) this.vel.addScaledVector(dir, 9 / (this.mass || 1)); this.w.sfx('hit'); this.w.sparks(this.pos, 8); if (this.hp <= 0) this.die(); }
   die() { this.alive = false; this.w.sfx('break'); this.w.sparks(this.pos, 26); this.w.scene.remove(this.obj); this.w.onKill?.(this); }
@@ -65,7 +65,7 @@ export class Gantry {
   constructor(w) {
     this.w = w; this.x = SPIRE.x; this.y = SPIRE.roof; this.z = SPIRE.z; this.ang = 0; this.spin = .5; this.phase = 0; this.t = 0; this.spawn = 6;
     this.core = new Core(w, this); this.weights = [0, 1, 2].map(i => new Weight(w, this, i)); w.list.push(this.core, ...this.weights);
-    this.mat = litMaterial(PAL, GLOW); this.arm = new THREE.Group(); this.arm.position.set(this.x, this.y, this.z); w.scene.add(this.arm);
+    this.mat = litMaterial(w.side ? BLACK : PAL, GLOW); this.arm = new THREE.Group(); this.arm.position.set(this.x, this.y, this.z); w.scene.add(this.arm);
     const p = [{ g: cyl(1, 1.6, 20, 8), m: M(0, 14, 0), s: 1 }, { g: box(5, 3, 5), m: M(0, 24, 0), s: 0 }, { g: box(5.1, .6, 5.1), m: M(0, 23, 0), s: 3 }];
     for (const a of [0, 1]) p.push({ g: box(29, .5, .5), m: M(a ? -17 : 17, 1.2, 0), s: 3 }, { g: box(29, .18, .7), m: M(a ? -17 : 17, 1.2, 0), s: 4 });
     for (let i = 0; i < 3; i++) { const a = 2.2 + i * 1.35; p.push({ g: box(22, .8, .8), m: M(Math.cos(a) * 11, 22, Math.sin(a) * 11, 0, -a), s: 1 }); }
@@ -91,7 +91,7 @@ export class Truck extends Machine {
 
 export class Machines {
   constructor(scene, city) {
-    this.scene = scene; this.city = city; this.list = []; this.sfx = () => {}; this.hurt = () => {}; this.atk = 0;
+    this.scene = scene; this.city = city; this.list = []; this.side = 0; this.sfx = () => {}; this.hurt = () => {}; this.atk = 0;
     this.bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb060 }), 40); this.bm.frustumCulled = false; this.bm.count = 0; scene.add(this.bm); this.bolts = [];
     this.pm = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .09, .09), new THREE.MeshBasicMaterial({ color: 0xffcf8a }), 160); this.pm.frustumCulled = false; this.pm.count = 0; scene.add(this.pm); this.bits = [];
   }

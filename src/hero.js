@@ -7,9 +7,9 @@ import { loft, faceGeo, faceMaterial, gloveGeometry, gloveMaterial } from './sha
 export const SUITS = [
   { id: 'gannet', name: 'Gannet', head: 'hood', need: 0, note: 'The first one. Cream polyester shell, saffron hood, ink-dipped fins.', c: [0xc9c4b6, 0x363c41, 0x16181a, 0xb5822f, 0x1a2a2c, 0x8f9797, 0x17191c] },
   { id: 'dockhand', name: 'Dockhand', head: 'brim', need: 2, note: 'Hi-vis orange polyester with a wide storm brim.', c: [0xb4531f, 0x33322f, 0x1d1b19, 0xbdb8a4, 0x2b2114, 0xa7a294, 0xd9d5bd] },
-  { id: 'nightwatch', name: 'Night Watch', head: 'hood', need: 4, note: 'Black polyester twill with teal piping. Made for after dark.', c: [0x20282c, 0x14181a, 0x0b0d0f, 0x2b6e66, 0x120f0a, 0x55656a, 0x37a596] },
-  { id: 'brass', name: 'Hardhat Diver', head: 'dome', need: 6, note: "Teo's old salvage helmet over a tan polyester suit.", c: [0x8f7850, 0x57493a, 0x2a231b, 0x96702f, 0x1d2826, 0xc99b3c, 0x33291d] },
-  { id: 'tug', name: 'Tug Captain', head: 'brim', need: 8, note: 'Bottle green polyester, cream stack band.', c: [0x2f4a3c, 0x26292b, 0x131617, 0xbdb59e, 0x1f1a10, 0xb08d4c, 0xe8dfc6] },
+  { id: 'nightwatch', name: 'Night Watch', head: 'hood', need: 5, note: 'Black polyester twill with teal piping. Made for after dark.', c: [0x20282c, 0x14181a, 0x0b0d0f, 0x2b6e66, 0x120f0a, 0x55656a, 0x37a596] },
+  { id: 'brass', name: 'Hardhat Diver', head: 'dome', need: 7, note: "Teo's old salvage helmet over a tan polyester suit.", c: [0x8f7850, 0x57493a, 0x2a231b, 0x96702f, 0x1d2826, 0xc99b3c, 0x33291d] },
+  { id: 'tug', name: 'Tug Captain', head: 'brim', need: 10, note: 'Bottle green polyester, cream stack band.', c: [0x2f4a3c, 0x26292b, 0x131617, 0xbdb59e, 0x1f1a10, 0xb08d4c, 0xe8dfc6] },
   { id: 'stormglass', name: 'Storm Glass', head: 'dome', need: 'buoys', note: 'Earned by relighting fifteen harbour lights.', c: [0x5e5670, 0x2e2b3b, 0x17151f, 0xa98a55, 0x1c1826, 0xb9b2cc, 0xf0c27a] },
 ];
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);

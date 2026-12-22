@@ -44,4 +44,4 @@ button{font:600 19px "Saira Condensed","Arial Narrow",sans-serif;color:var(--sai
 @media(max-height:460px){.card{padding:14px 22px}h1{font-size:50px}.card svg{height:24px}.card p{margin:2px 0 6px;line-height:1.2}#home .card{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;width:min(520px,70vw)}#home h1,#home svg,#home p,#home .big{grid-column:1/-1}#home button{margin:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-.phonewrap{display:grid;justify-items:center;gap:14px}#ph{padding:9px;border-radius:38px;background:#10181b;box-shadow:0 0 0 2px #2d4a50,0 24px 60px rgba(0,0,0,.5)}#ph canvas{display:block;height:min(76vh,740px);width:auto;border-radius:30px;cursor:pointer}
+.phonewrap{display:grid;justify-items:center;gap:14px}#ph{padding:9px;border-radius:38px;background:#10181b;box-shadow:0 0 0 2px #2d4a50,0 24px 60px rgba(0,0,0,.5)}#ph canvas{display:block;height:min(76vh,740px);width:auto;border-radius:30px;cursor:pointer;touch-action:none}
