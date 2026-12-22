@@ -9,6 +9,8 @@ export const CI0 = -8, CJ0 = -46, CIN = 34, CJN = 93;   // block index window
 export const BRIDGE = { z: -360, half: 14, y: 34, x0: 560, x1: 1010, x2: 1760, x3: 2210, t1: 1180, t2: 1590, top: 132 };
 export const LOFT = { x0: 2002, z0: -168, x1: 2034, z1: -140, door: { x: 2018, z: -136 } };
 export const WINDOW = { x: 2014.5, x0: 2013.2, x1: 2015.8, y1: 7.9 };   // the loft window that opens
+// Nico's house: two storeys, facing south on a quiet Queens street
+export const HOUSE = { x0: 2402, x1: 2418, z0: -140, z1: -126, up: 4.2, door: { x: 2409.4, z: -119 } };
 export const SPIRE = { x: 270, z: 360, half: 32, roof: 404, relay: 206 };
 export const PARK = { x0: -360, x1: 360, z0: -2250, z1: -450 };
 
@@ -65,6 +67,7 @@ export class City {
     this.trees = [];
     this.tanks = [];
     this.people = [];
+    this.windows = []; this.panes = []; this.gables = [];   // opening windows, fixed glass, pitched roofs
     this.stats = { boxes: 0, enterable: 0, breezeways: 0 };
     this.#layout();
     this.#index();
@@ -112,9 +115,11 @@ export class City {
       else if (t === 4 || t === 5) this.#shore(x0, z0, x1, z1, r, t);
     }
     this.#bridge();
+    this.#house();
     this.#loft();
     this.#spire();
     this.#piers();
+    for (const [a, b, c, d, y, h] of this.gables) for (let k = 0; k < 8; k++) { const q = (d - c) / 2 * k / 8; this.solid(a, y + h * k / 8, c + q, b, y + h * (k + 1) / 8, d - q); }
   }
 
   density(x, z) {
@@ -126,6 +131,7 @@ export class City {
   #block(X0, Z0, X1, Z1, r, cx, cz, i, j) {
     this.#street(X0, Z0, X1, Z1, r, cx);
     const x0 = X0 + 4, z0 = Z0 + 4, x1 = X1 - 4, z1 = Z1 - 4;
+    if (i === 13 && j === -2) return this.#homeBlock(z0, r);
     if (i === 11 && j === -2) return this.#loftBlock(x0, z0, x1, z1, r);
     const d = this.density(cx, cz), queens = cx > 1500;
     if (r() < .035 && d < .8) {                       // pocket square
@@ -364,7 +370,87 @@ export class City {
     return lo + (B.top - lo) * u * u;
   }
 
-  // home: Marsh's Wash & Net, a laundry with a net loft over it
+  // a sash that opens: remembers its own collider
+  opening(x0, x1, y0, y1, z) { this.windows.push({ x0, x1, y0, y1, z, o: this.col.length }); this.solid(x0, y0, z - .1, x1, y1, z + .1); }
+  // a wall with holes. axis 'z' runs along x at depth p0..p1; axis 'x' runs along z.
+  wall(axis, p0, p1, a0, a1, y0, y1, holes, color, style, o) {
+    const put = (a, b, lo, hi) => { if (b - a > .01 && hi - lo > .01) axis === 'z' ? this.box(a, lo, p0, b, hi, p1, color, style, o) : this.box(p0, lo, a, p1, hi, b, color, style, o); };
+    let c = a0; for (const [a, b, lo, hi] of holes) { put(c, a, y0, y1); put(a, b, y0, lo); put(a, b, hi, y1); c = b; } put(c, a1, y0, y1);
+  }
+  #homeBlock(z0, r) {
+    const paint = [0xb9a98a, 0x8b9aa3, 0xa7785c, 0xc7bfa9, 0x7f8f78, 0x9c6a5a, 0xb7b9b4], roof = [0x4b4744, 0x5a4a40, 0x3f474b];
+    const home = (x, w, a, b, side) => {
+      const c = pick(r, paint), h = 6.6 + r() * 1.2, f = side > 0 ? b : a; this.box(x, 0, a, x + w, h, b, c, S.WALKUP, { seed: Math.floor(r() * 900) }); this.gables.push([x - .5, x + w + .5, a - .6, b + .6, h, 2.6 + r(), pick(r, roof)]);
+      const p0 = Math.min(f, f + side * 2.2), p1 = Math.max(f, f + side * 2.2); this.box(x + 1, 0, p0, x + w - 1, .4, p1, 0x8b8372, 0); this.box(x + .8, 3, p0, x + w - .8, 3.25, p1 + (side > 0 ? .2 : 0), 0xd8cfbc, 0); for (const q of [x + 1.2, x + w - 1.2]) this.prop(q, .4, f + side * 2, .2, 2.6, .2, 0xe9e2d0, 0, true); this.prop(x + w / 2, .4, f + side * .06, 1.1, 2.3, .12, pick(r, AWNING)); this.prop(x + w / 2, 2.8, f + side * .2, .25, .25, .25, 0xffd9a0, S.GLOW);
+      this.buildings.push({ x: x + w / 2, z: (a + b) / 2, w, d: b - a, h, open: false }); this.tree(x + 2, f + side * (6 + r() * 4), .6 + r() * .3);
+    };
+    for (const x of [2361, 2381, 2424, 2443, 2463, 2483]) home(x, 14, -141, -128, 1); for (let k = 0; k < 7; k++) home(2361 + k * 20.2, 14.5, z0 + 5, z0 + 17, -1);
+  }
+  // two real storeys: hall and stairs in the middle, living room and laundry west, kitchen east, bedrooms and bath above
+  #house() {
+    const { x0, x1, z0, z1, up: U } = HOUSE, I = S.INSIDE, G = S.GLOW, sid = 0xd9b45f, trim = 0xf0ead8, wood = 0x7a5a3a, dark = 0x3c2d20, cream = 0xe9dcb8, teal = 0x2f6b5e, rust = 0xb5532f, gold = 0xd9a03c, navy = 0x37597a, iron = 0x33413f, r = rng(77123), hues = [teal, rust, gold, navy, cream, 0x7b3650, 0x5f7f4a];
+    const N = { near: true, solid: false }, P = (x, y, z, a, b, c, col, st = I, solid = false) => this.prop(x, y, z, a, b, c, col, st, solid), hl = 2408.15, hr = 2411.65, sx = 2410.3, sz = -128.5, se = -136;
+    const pane = (ax, p, a, b, lo, hi) => { this.panes.push([ax, p, a, b, lo, hi]); ax === 'z' ? this.solid(a, lo, p - .06, b, hi, p + .06) : this.solid(p - .06, lo, a, p + .06, hi, b); const m = (a + b) / 2, h = hi - lo; for (const q of [a, m, b]) ax === 'z' ? P(q, lo, p, q === m ? .06 : .14, h, .34, trim) : P(p, lo, q, .34, h, q === m ? .06 : .14, trim); for (const y of [lo - .07, (lo + hi) / 2, hi - .07]) ax === 'z' ? P(m, y, p, b - a + .2, y > lo && y < hi - .2 ? .06 : .14, .34, trim) : P(p, y, m, .34, y > lo && y < hi - .2 ? .06 : .14, b - a + .2, trim); };
+    // outer walls, one storey at a time, with painted liners inside
+    const S1 = [[2403.4, 2407, .9, 2.9], [2408.5, 2410.2, 0, 2.7], [2413, 2416.6, .9, 2.9]], S2 = [[2403.8, 2406.4, U + .15, 6.9], [2413, 2416.6, 5.1, 6.9]], B1 = [[2412.6, 2416.2, 1.3, 2.9]], B2 = [[2403.6, 2405.6, 5.7, 6.9], [2413, 2416.6, 5.1, 6.9]], W1 = [[-133, -129, .9, 2.9]], W2 = [[-133.6, -130, 5.1, 6.9]];
+    const lin1 = 0xc9c3a6, lin2 = 0xaebfba;
+    for (const [lo, hi, f, b, w, l] of [[0, U, S1, B1, W1, lin1], [U, 7.8, S2, B2, W2, lin2]]) {
+      this.wall('z', z1 - .25, z1, x0, x1, lo, hi, f, sid, 0); this.wall('z', z0, z0 + .25, x0, x1, lo, hi, b, sid, 0); this.wall('x', x0, x0 + .25, z0 + .25, z1 - .25, lo, hi, w, sid, 0); this.wall('x', x1 - .25, x1, z0 + .25, z1 - .25, lo, hi, w, sid, 0);
+      this.wall('z', z1 - .3, z1 - .25, x0 + .25, x1 - .25, lo, hi, f, l, I, N); this.wall('z', z0 + .25, z0 + .3, x0 + .25, x1 - .25, lo, hi, b, l, I, N); this.wall('x', x0 + .25, x0 + .3, z0 + .25, z1 - .25, lo, hi, w, l, I, N); this.wall('x', x1 - .3, x1 - .25, z0 + .25, z1 - .25, lo, hi, w, l, I, N);
+      for (const [a, c, y, t] of w) { pane('x', x0 + .12, a, c, y, t); pane('x', x1 - .12, a, c, y, t); } for (const [a, c, y, t] of b) pane('z', z0 + .12, a, c, y, t);
+    }
+    pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', z1 - .12, 2413, 2416.6, .9, 2.9); pane('z', z1 - .12, 2413, 2416.6, 5.1, 6.9);
+    this.opening(2403.8, 2406.4, U + .15, 6.9, z1 - .12);
+    // clapboard shadow lines, corner boards, chimney, roof
+    for (let y = .5; y < 7.8; y += .5) { if (y < .8 || y > 3 && y < 5 || y > 7) this.box(x0 + .1, y, z1, 2408.4, y + .035, z1 + .03, 0xb08f45, 0, N), this.box(2410.3, y, z1, x1 - .1, y + .035, z1 + .03, 0xb08f45, 0, N); this.box(x0 - .03, y, z0, x0, y + .035, -133.2, 0xb08f45, 0, N); this.box(x1, y, z0, x1 + .03, y + .035, -133.2, 0xb08f45, 0, N); }
+    for (const x of [x0, x1]) for (const z of [z0, z1]) this.box(x - .12, 0, z - .12, x + .12, 7.8, z + .12, trim, 0, N);
+    this.box(x0, 7.6, z0, x1, 7.8, z1, 0xd8cdb4, I); this.gables.push([x0 - .6, x1 + .6, z0 - .8, z1 + .8, 7.8, 3.6, 0x4a5a5c]); this.box(2415, 7.8, -137.6, 2416.2, 12.4, -136.4, 0x9c5a41, 0);
+    // porch: its roof is the landing outside the bedroom window
+    this.box(x0 + .4, 0, z1, x1 - .4, .3, z1 + 2.8, 0x8c7a60, 0); this.box(x0 + .1, 3.7, z1, x1 - .1, 4, z1 + 3.1, 0x4a5a5c, 0); this.box(x0 + .05, 3.45, z1 + 2.9, x1 - .05, 3.7, z1 + 3.12, trim, 0, N);
+    for (const x of [2402.8, 2407.9, 2411, 2417.2]) this.prop(x, .3, z1 + 2.55, .24, 3.2, .24, trim, 0, true); for (const [a, b] of [[2402.8, 2407.9], [2411, 2417.2]]) { this.box(a, 1.15, z1 + 2.5, b, 1.23, z1 + 2.6, trim, 0); this.solid(a, .3, z1 + 2.5, b, 1.2, z1 + 2.6); for (let x = a + .3; x < b; x += .35) this.box(x, .3, z1 + 2.53, x + .05, 1.15, z1 + 2.57, trim, 0, N); }
+    P(2404.6, .3, z1 + 1, 2.2, .5, .7, teal, 0, true); P(2404.6, .8, z1 + .7, 2.2, .6, .12, teal, 0); P(2409.35, 3.3, z1 + 1.5, .3, .3, .3, 0xffd9a0, G); P(2408.35, 0, z1 - .95, .1, 2.6, 1.6, 0x8d2f25, I); P(2408.45, 1.2, z1 - 1.6, .12, .1, .1, gold); P(2409.35, .3, z1 + .7, 1.3, .03, .7, 0x5b4632, 0);
+    // floors, stair hole, inner walls
+    this.box(x0 + .25, 0, z0 + .25, x1 - .25, .04, z1 - .25, 0x8b6a48, I, N); for (let k = 0; k < 19; k++) this.box(x0 + .3 + k * .82, .04, z0 + .3, x0 + .3 + k * .82 + .8, .052, z1 - .3, [0x8b6a48, 0x7f5f3f, 0x97754f][Math.floor(r() * 3)], I, N);
+    const slab = (a, b, c, d) => { this.box(a, 3.9, b, c, U, d, 0xd8cdb4, I); this.box(a, U, b, c, U + .012, d, 0x9a7b56, I, N); }; slab(x0 + .25, z0 + .25, sx, z1 - .25); slab(hr, z0 + .25, x1 - .25, z1 - .25); slab(sx, z0 + .25, hr, se); slab(sx, sz, hr, z1 - .25);
+    this.wall('x', hl - .06, hl + .06, z0 + .25, z1 - .25, 0, 3.9, [[-138.7, -137.1, 0, 2.5], [-133.4, -127.6, 0, 3]], lin1, I); this.wall('x', hr - .06, hr + .06, se - .2, z1 - .25, 0, 3.9, [], lin1, I); this.box(x0 + .25, 0, -135.6, hl, 3.9, -135.5, lin1, I);
+    this.wall('x', hl - .06, hl + .06, z0 + .25, z1 - .25, U, 7.6, [[-138.7, -137.2, U, 6.8], [-134.6, -133, U, 6.8]], lin2, I); this.wall('x', hr - .06, hr + .06, z0 + .25, z1 - .25, U, 7.6, [[-138.7, -137.1, U, 6.8]], lin2, I); this.box(x0 + .25, U, -135.6, hl, 7.6, -135.5, lin2, I);
+    for (let k = 0; k < 14; k++) this.box(sx, 0, sz - (k + 1) * 7.5 / 14, hr - .06, U * (k + 1) / 14, sz - k * 7.5 / 14, k % 2 ? 0x7f5f3f : 0x8b6a48, I); this.box(sx - .06, U + 1, se, sx, U + 1.08, z1 - .3, wood, I, N); this.solid(sx - .06, U, se + .1, sx, U + 1.05, z1 - .3); for (let z = se; z < z1 - .4; z += .45) P(sx - .03, U, z, .05, 1, .05, cream); this.solid(sx, U, sz, hr, U + 1, sz + .06);
+    // light fittings
+    for (const [x, y, z] of [[2405.2, 3.78, -130.6], [2405.2, 3.78, -137.6], [2414.7, 3.78, -129], [2409.3, 3.78, -134.5], [2405.2, 7.48, -130.8], [2405.2, 7.48, -137.6], [2414.7, 7.48, -132.6], [2409.3, 7.48, -137.5]]) P(x, y, z, .6, .12, .6, 0xffe2b0, G);
+    // living room
+    P(2405.1, .06, -130.7, 4.4, .03, 4.2, teal); P(2405.1, .08, -130.7, 3.8, .02, 3.6, cream); P(2405.1, .09, -130.7, 2.6, .02, 2.4, gold); P(2405.1, 0, -127.3, 3.4, .45, 1.1, rust, I, true); P(2405.1, .45, -126.95, 3.4, .55, .3, rust, I, true); for (const q of [-1, 1]) { P(2405.1 + q * 1.75, 0, -127.3, .28, .75, 1.1, rust, I, true); P(2405.1 + q * .8, .45, -127.35, 1.45, .14, .85, 0xc46a45); P(2405.1 + q * 1.2, .59, -127.15, .42, .4, .18, q > 0 ? gold : navy); }
+    P(2405.1, .32, -130.4, 1.5, .08, .8, wood, I, true); for (const q of [-.6, .6]) P(2405.1 + q, 0, -130.4, .08, .32, .6, dark); P(2404.8, .4, -130.4, .3, .05, .22, navy); P(2405.5, .4, -130.3, .1, .12, .1, cream); P(2405.1, 0, -135.1, 2.6, .55, .5, wood, I, true); P(2405.1, .6, -135.2, 1.9, 1.1, .07, 0x15191a); P(2405.1, .66, -135.15, 1.78, .98, .03, 0x4f8f97, G);
+    for (let q = 0; q < 4; q++) { P(2402.9, .25 + q * .65, -134.6, .5, .05, 1.5, dark); for (let k = 0; k < 7; k++) P(2402.9, .3 + q * .65, -135.2 + k * .2, .3, .3 + r() * .2, .13, hues[Math.floor(r() * 7)]); } this.solid(2402.3, 0, -135.4, 2403.2, 2.4, -133.9);
+    P(2407.5, 0, -127, .45, .45, .45, cream, I, true); for (let k = 0; k < 9; k++) P(2407.5 + (r() - .5) * .6, .45 + r() * .8, -127 + (r() - .5) * .6, .2, .34, .2, k % 3 ? 0x4e7a46 : 0x7d9a3f); P(2402.8, 0, -127.2, .08, 1.5, .08, iron); P(2402.8, 1.5, -127.2, .42, .32, .42, 0xffd9a0, G);
+    // hall: photographs up the stairs, coats, shoes
+    for (let k = 0; k < 6; k++) { P(hr - .1, 1.6 + k * .5, sz - .8 - k * .95, .05, .5, .4, dark); P(hr - .13, 1.65 + k * .5, sz - .8 - k * .95, .03, .4, .3, hues[(k + 3) % 7]); } for (let k = 0; k < 3; k++) P(hl + .16, 1.1, -127.1 - k * .16, .14, .8, .14, hues[k]); P(2408.5, 0, -134.6, .4, .75, 1.1, wood, I, true); P(2408.5, .75, -134.6, .16, .3, .16, gold);
+    // laundry room
+    for (const [q, g] of [[2403.2, 0], [2404.6, 1]]) { P(q, 0, -139.2, 1.15, 1.1, 1, 0xe6e4da, I, true); P(q, .3, -138.68, .7, .7, .06, 0x33484c); P(q + .3, .92, -138.68, .16, .08, .04, g ? 0x7fe0d0 : 0xffb03a, G); } P(2404.2, 1.9, -139.5, 3, .06, .45, wood); for (let k = 0; k < 7; k++) P(2402.9 + k * .4, 1.96, -139.5, .22, .25 + r() * .15, .22, hues[k]); P(2406.8, 0, -136.2, .8, .5, .6, cream, I, true); P(2406.8, .5, -136.2, .6, .16, .45, navy); P(2406.9, 0, -139.3, .7, 1.9, .5, wood, I, true);
+    // kitchen and dining
+    P(2414.6, 0, -139.2, 5.4, .92, .95, 0x5f7f78, I, true); P(2414.6, .92, -139.2, 5.5, .06, 1, cream); P(2414.4, .98, -139.2, .9, .03, .55, 0x8f9797); P(2414.4, 1, -139.5, .06, .36, .06, 0x8f9797); P(2416.4, .98, -139.2, .85, .03, .7, dark); P(2416.5, 1.01, -139.1, .38, .28, .38, rust); P(2416.5, 1.29, -139.1, .1, .08, .1, dark); P(2412.3, 1, -139.3, .3, .4, .3, gold); P(2417.25, 0, -137, .95, 2, 1, cream, I, true); P(2416.74, .8, -136.65, .05, .8, .05, iron); for (let k = 0; k < 4; k++) P(2416.75, 1.1 + (k % 2) * .4, -137.3 + k * .13, .02, .18, .14, hues[k]);
+    for (const q of [2412.15]) { P(q, 2, -139.5, .7, .8, .45, 0x5f7f78); P(2417.1, 2, -139.5, .9, .8, .45, 0x5f7f78); } P(2414.7, 0, -130.4, .3, .74, 1.4, dark); P(2414.7, .74, -130.4, 1.5, .08, 2.8, wood, I, true); for (const a of [-1, 1]) for (const b of [-.75, .75]) { P(2414.7 + a * 1.15, 0, -130.4 + b, .5, .48, .5, teal, I, true); P(2414.7 + a * 1.38, .48, -130.4 + b, .07, .6, .5, teal); P(2414.7 + a * .45, .83, -130.4 + b, .34, .025, .34, cream); } P(2414.7, .82, -130.4, .4, .16, .4, gold); P(2414.7, .95, -130.4, .3, .1, .3, 0xc4502f); P(2414.7, 2.7, -130.4, .55, .25, .55, rust); P(2414.7, 2.66, -130.4, .4, .05, .4, 0xffe2b0, G);
+    P(2412.15, 0, -133.5, .55, 1, 1.8, wood, I, true); P(2412.15, 1, -133.9, .3, .3, .5, iron); P(2412.32, 1.08, -133.9, .03, .12, .3, 0xffb03a, G);
+    // Nico's room: bed under the side window, bench, wardrobe with the suits, charts, string lights
+    const y = U + .012; P(2405.1, y, -130.4, 4, .025, 3.2, navy); P(2405.1, y + .025, -130.4, 3.4, .02, 2.6, 0x7fa3a8); P(2403.4, y, -131.6, 2, .5, 3, wood, I, true); P(2403.4, y + .5, -131.6, 1.9, .2, 2.9, cream); P(2403.4, y + .68, -131.1, 1.96, .08, 2, teal); P(2403.4, y + .7, -132.75, 1.4, .16, .5, cream); P(2403.4, y, -133.15, 2, 1.1, .12, dark);
+    P(2402.7, y, -133.75, .6, .55, .6, wood, I, true); P(2402.7, y + .55, -133.75, .28, .4, .28, 0xffd9a0, G); P(2406.4, y, -135.1, 2.8, 2.2, .7, dark, I, true); P(2406.4, y + .1, -134.73, 2.6, 2, .04, 0x5a4632); [0xf2ead8, 0xe07b2a, 0x1e3b46, 0xb98a3a, 0x3f7a58, 0x6b4a86].forEach((c, k) => P(2405.4 + k * .4, y + .5, -134.66, .28, 1.3, .1, c));
+    P(2407.6, y, -128.3, .9, .85, 3, wood, I, true); P(2407.6, y + .85, -128.3, 1, .06, 3.1, dark); P(2407.6, y + .91, -127.4, .5, .4, .5, 0x8f9797); P(2407.6, y + 1, -127.4, .32, .26, .66, gold); P(2407.6, y + .91, -128.5, .4, .03, .56, iron); P(2407.8, y + .94, -128.5, .03, .4, .56, iron); P(2407.77, y + .98, -128.5, .03, .32, .5, 0x8fded0, G); P(2407.7, y + .91, -129.4, .07, .6, .07, iron); P(2407.55, y + 1.45, -129.4, .34, .13, .24, rust); P(2406.6, y, -128.5, .5, .5, .5, rust, I, true);
+    for (let k = 0; k < 6; k++) { P(hl - .1, y + 1.7 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .05, .6, .9, dark); P(hl - .13, y + 1.75 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .03, .5, .8, [cream, 0x9fc0bb, 0xd8b98e][k % 3]); } for (let k = 0; k < 22; k++) P(2402.7 + k * .25, 7.25 - Math.abs(Math.sin(k * .6)) * .28, z1 - .5, .07, .1, .07, k % 4 ? 0xffd9a0 : 0xffa65a, G); for (const q of [2403.55, 2406.65]) P(q, y + .1, z1 - .45, .35, 2.7, .1, rust); P(2405.1, y + 2.85, z1 - .45, 3.8, .06, .06, iron); P(2402.7, y, -127.2, .5, .5, .5, cream, I, true); for (let k = 0; k < 8; k++) P(2402.7 + (r() - .5) * .6, y + .5 + r() * .7, -127.2 + (r() - .5) * .6, .18, .3, .18, 0x4e7a46);
+    // bathroom
+    P(2403.5, y, -139.1, 2.2, .62, 1.1, 0xe8e8e2, I, true); P(2403.5, y + .56, -139.1, 1.9, .08, .8, 0x9fd0d0); P(2406, y, -139.3, .55, .5, .7, 0xe8e8e2, I, true); P(2406, y + .5, -139.55, .55, .5, .2, 0xe8e8e2); P(2407.3, y, -139.3, .9, .85, .6, 0x5f7f78, I, true); P(2407.3, y + 1.3, -139.65, .8, 1, .04, 0xbfd6d6); P(2405, y, -137.4, 1.2, .03, .8, gold);
+    // Dalia's room
+    P(2414.8, y, -131, 4.4, .025, 3.6, 0x7b3650); P(2416.3, y, -130.4, 2.1, .5, 3, dark, I, true); P(2416.3, y + .5, -130.4, 2, .2, 2.9, cream); P(2416.3, y + .68, -130, 2.05, .08, 2.1, 0x7b3650); P(2416.3, y + .7, -131.6, 1.4, .16, .5, cream); P(2413, y, -127, 2, .8, .7, wood, I, true); P(2413, y + .8, -126.9, .9, .2, .3, cream); P(2413, y + 1, -126.9, .5, .2, .2, rust); P(2413.1, y + 1.2, -126.9, .1, .3, .1, dark); P(2413, y, -128, .5, .5, .5, gold, I, true); P(2417.2, y, -138.6, .9, 2.1, 1.8, wood, I, true); P(2414.4, y, -139.4, 1.8, .9, .6, wood, I, true); for (let k = 0; k < 7; k++) P(2413.7 + k * .22, y + .9, -139.4, .14, .3 + r() * .2, .3, hues[k]);
+    // garden: path, picket fence, mailbox, driveway with a car, Bash's cargo bike
+    this.box(2408.5, 0, z1 + 2.8, 2410.3, .05, -103, 0xa79c8b, 0, N); this.box(2402.4, 0, z1 + 3.2, 2408.3, .03, -103.4, 0x55702f, 0, N); this.box(2410.5, 0, z1 + 3.2, 2413.6, .03, -103.4, 0x55702f, 0, N); this.box(2414, 0, z1 + 3.2, 2417.6, .04, -103, 0x77756f, 0, N);
+    for (const [a, b] of [[2402.4, 2408.3], [2410.5, 2413.6]]) { this.box(a, .35, -103.5, b, .43, -103.44, trim, 0, N); this.box(a, .75, -103.5, b, .83, -103.44, trim, 0, N); for (let x = a; x < b; x += .3) this.box(x, 0, -103.44, x + .14, 1, -103.38, trim, 0, N); this.solid(a, 0, -103.5, b, 1, -103.38); }
+    P(2408, 0, -102.7, .1, 1.1, .1, wood, 0); P(2408, 1.1, -102.7, .3, .3, .5, rust, 0); this.tree(2404.4, -109, .85); this.tree(2412, -107, .5);
+    P(2415.8, .35, -112, 1.85, .65, 4.3, 0x3f6d72, 0, true); P(2415.8, 1, -112.2, 1.6, .55, 2.3, 0x1c2628, 0, true); for (const a of [-.85, .85]) for (const b of [-1.4, 1.4]) P(2415.8 + a, 0, -112 + b, .24, .66, .66, 0x15191a, 0);
+    P(2406.9, .32, -118.2, .06, .06, 1.7, rust, 0); for (const b of [-1, .95]) { P(2406.9, .02, -118.2 + b, .06, .62, .62, 0x15191a, 0); P(2406.9, .14, -118.2 + b, .07, .38, .38, 0x9aa3a3, 0); } P(2406.9, .4, -117.5, .7, .45, .8, gold, 0); P(2406.9, .35, -118.6, .06, .65, .06, rust, 0); P(2406.9, 1, -118.6, .22, .07, .32, dark, 0); P(2406.9, .8, -117.95, .6, .05, .05, iron, 0);
+    this.points.push({ kind: 'wash', label: 'Wash your suit', x: 2403.8, y: 0, z: -137.9 }, { kind: 'suits', label: 'Change suit', x: 2406.4, y: U, z: -133.6 }, { kind: 'bed', label: 'Rest until later', x: 2404.9, y: U, z: -131.6 },
+      { kind: 'window', win: this.windows.length - 1, label: 'Open the window', x: 2405.1, y: U, z: z1 }, { kind: 'talk', who: 'dalia', label: 'Talk to Dalia', x: 2413.9, y: 0, z: -137 }, { kind: 'talk', who: 'bash', label: 'Talk to Bash', x: 2405.7, y: 0, z: -118.4 });
+    this.stats.enterable++; this.buildings.push({ x: 2410, z: -133, w: 16, d: 14, h: 11, open: true });
+  }
+
+  // the shop: Marsh's Wash & Net, a laundry with a net loft over it
   #loftBlock(x0, z0, x1, z1, r) {
     this.#tower(x1 - 40, z0, x1, z1 - 30, 15.2, r, -1); this.#tower(x1 - 40, z1 - 28, x1, z1, 19, r, 1);
     this.#tower(2042, z0, x1 - 44, z0 + 28, 15.2, r, -1); this.#tower(2042, z1 - 28, x1 - 44, z1, 11.4, r, 1);
@@ -390,8 +476,8 @@ export class City {
     // suit rail
     P(2024, 2.1, z0 + 1.3, 7, .08, .08, 0xb9a26a, I); [0xf2ead8, 0xe07b2a, 0x1e3b46, 0xb98a3a, 0x3f7a58, 0x6b4a86].forEach((c, k) => P(2021.4 + k * 1.05, .7, z0 + 1.3, .6, 1.4, .3, c, I));
     for (const [a, b] of [[x0 + 1, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, x1 - 1]]) this.solid(a, 7, z1 - .3, b, 9.2, z1 - .2);
-    this.sash = this.col.length; this.solid(WINDOW.x0, 5, z1 - .35, WINDOW.x1, WINDOW.y1, z1 - .15);
-    this.points.push({ kind: 'window', label: 'Open the window', x: WINDOW.x, y: 5, z: z1 }, { kind: 'bed', label: 'Rest until later', x: x0 + 4.6, y: 5, z: z0 + 3 });
+    this.opening(WINDOW.x0, WINDOW.x1, 5, WINDOW.y1, z1 - .25);
+    this.points.push({ kind: 'window', win: this.windows.length - 1, label: 'Open the window', x: WINDOW.x, y: 5, z: z1 }, { kind: 'talk', who: 'teo', label: 'Talk to Teo', x: 2009.6, y: 0, z: z0 + 15 });
     this.#room(x0, z0, x1, z1);
     // loft: bunk, chart table, nets, radio
     P(x0 + 3, H, z0 + 3, 2.2, .6, 4, 0x6f4f33, I, true); P(x0 + 3, H + .6, z0 + 3, 2, .25, 3.8, 0x37597a, I);
@@ -405,7 +491,7 @@ export class City {
     this.buildings.push({ x: 2018, z: -154, w: 32, d: 28, h: 10.6, open: true });
   }
 
-  // Nico's place, upstairs. y = 5 is the floor.
+  // Teo's flat over the shop. y = 5 is the floor.
   #room(x0, z0, x1, z1) {
     const I = S.INSIDE, G = S.GLOW, y = 5, P = (x, h, z, a, b, c, col, st = I, solid = false) => this.prop(x, y + h, z, a, b, c, col, st, solid);
     const wood = 0x7a5a3a, dark = 0x3c2d20, cream = 0xe9dcb8, teal = 0x2f6b5e, rust = 0xb5532f, gold = 0xd9a03c, navy = 0x37597a, iron = 0x33413f, r = rng(4242), hues = [teal, rust, gold, navy, cream, 0x7b3650, 0x5f7f4a];
@@ -549,7 +635,7 @@ export class City {
     return { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: ax === 0 ? sg : 0, ny: ax === 1 ? sg : 0, nz: ax === 2 ? sg : 0, top: bo < 0 ? 0 : b[bo + 4] };
   }
   // the window's collider drops out of the way while it is open
-  setWindow(open) { const b = this.cb, o = this.sash; b[o + 1] = open ? -60 : 5; b[o + 4] = open ? -59 : WINDOW.y1; }
+setWindow(i, open) { const b = this.cb, w = this.windows[i]; b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
   topAt(x, z) { let y = isLand(x, z) ? 0 : -4; this.query(x - .01, -20, z - .01, x + .01, 900, z + .01, o => { if (this.cb[o + 4] > y) y = this.cb[o + 4]; }); return y; }
   floorBelow(x, y, z) { const h = this.ray(x, y, z, 0, -1, 0, 900); return h ? h.y : -4; }
 

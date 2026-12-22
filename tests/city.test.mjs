@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { City, SPIRE, BRIDGE, LOFT, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
+import { City, SPIRE, BRIDGE, LOFT, HOUSE, isLand } from '../src/city.js'; import { Player } from '../src/player.js';
 const city = new City(), idle = () => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false });
 const run = (p, s, f) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, f(t)); };
 
@@ -32,7 +32,13 @@ test('swinging down an avenue makes ground and never enters a wall', () => {
 });
 test('the loft window opens, and only then can you climb in', () => {
   const p = new Player(city), walk = () => { p.place(2014.5, 5.05, -138.6); run(p, .5, () => ({ ...idle(), mz: -1 })); };
-  walk(); assert.ok(p.pos.z > -140.2, `closed: ${p.pos.z}`); city.setWindow(true); walk(); assert.ok(p.pos.z < -142 && Math.abs(p.pos.y - 5) < .2, `open: ${p.pos.z},${p.pos.y}`); city.setWindow(false);
+  walk(); assert.ok(p.pos.z > -140.2, `closed: ${p.pos.z}`); city.setWindow(1, true); walk(); assert.ok(p.pos.z < -142 && Math.abs(p.pos.y - 5) < .2, `open: ${p.pos.z},${p.pos.y}`); city.setWindow(1, false);
+});
+test('the house: front door, stairs to the bedroom floor, and the bedroom window', () => {
+  const p = new Player(city), go = (x, z, s = 6) => run(p, s, () => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < .3 ? idle() : { ...idle(), mx: dx / d * .5, mz: dz / d * .5 }; });
+  p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128); assert.ok(p.pos.z < -127, `door ${p.pos.z}`); go(2409.3, -127.6, 1); go(2411, -127.7, 1.5); go(2411, -137); assert.ok(Math.abs(p.pos.y - HOUSE.up) < .1, `stairs ${JSON.stringify(p.pos)}`);
+  go(2409.3, -137.5, 2); go(2409.3, -133.8, 2); go(2406.5, -133.8, 2); assert.ok(p.pos.x < 2407.5 && p.pos.y > 4, `bedroom ${JSON.stringify(p.pos)}`);
+  const climb = () => { p.place(2405.1, 4.05, -124.6); go(2405.1, -128, 1.2); return p.pos.z; }; assert.ok(climb() > -126.2); city.setWindow(0, true); assert.ok(climb() < -127 && p.pos.y > 4, JSON.stringify(p.pos)); city.setWindow(0, false);
 });
 test('every lift lands on open floor', () => {
   for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }

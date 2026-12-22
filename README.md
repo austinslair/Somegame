@@ -23,9 +23,10 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 
 - About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
-- Eight story missions with a final boss, three timed line runs, street calls, and thirty harbour lights to relight
-- A furnished loft upstairs with a window you can open and climb through, and a bed that changes the time of day
-- A home over a laundry: suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machines fix both
+- Eight story missions with a final boss, four timed line runs, street calls, and thirty harbour lights to relight
+- Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a bedroom window you can climb through from the porch roof, and a bed that changes the time of day
+- People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
+- Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
 - A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
 - Six polyester suits with a twill weave and sheen, five kinds of weather and light, sound and music generated in code
 

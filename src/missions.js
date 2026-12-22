@@ -1,5 +1,5 @@
 // The story. Each mission is a list of steps; each step sets itself up and reports when it is finished.
-import { LOFT, SPIRE, BRIDGE } from './city.js';
+import { HOUSE, SPIRE, BRIDGE } from './city.js';
 import { Gantry, Truck } from './enemies.js';
 
 const say = (...lines) => ({ start(g) { lines.forEach(l => g.ui.say(...l)); }, done: () => true });
@@ -27,8 +27,8 @@ const jobs = (text, verb, make, limit = 0, during) => ({
   } });
 
 const roof = (x, z, lo, hi, m) => g => g.city.roofNear(x, z, lo, hi, m);
-const loftDoor = [LOFT.door.x, 0, LOFT.door.z], S = SPIRE;
-const TEO = 'Teo Marsh', PRI = 'Priya Okonkwo', INE = 'Nico', ALM = 'Almanac';
+const homeDoor = [HOUSE.door.x, 0, HOUSE.door.z], S = SPIRE;
+const TEO = 'Teo Marsh', PRI = 'Priya Okonkwo', INE = 'Nico', DAL = 'Dalia', BAS = 'Bash Okafor', ALM = 'Almanac';
 
 export const MISSIONS = [
   { id: 1, name: 'First Cast', brief: 'Learn the lines and bring the rig home.', start: [540, 0, 620], begin: g => g.city.roofNear(505, 600, 60, 170), time: 'gold', steps: [
@@ -36,13 +36,13 @@ export const MISSIONS = [
     go('Jump off and swing up the avenue', [540, 50, 500], 26, 'swing'),
     rings('Swing through the marker rings', () => [[540, 48, 420], [540, 40, 330], [540, 52, 240], [540, 42, 145], [540, 50, 50], [540, 40, -50], [540, 44, -150], [542, 36, -250]]),
     say([PRI, 'Harbour radio to whoever is flying. The Queens Crossing is clear. Mind the tower lights.']),
-    rings('Cross the bridge to Queens', () => [[640, 22, -360], [820, 36, -360], [1080, 58, -360], [1180, 66, -345], [1385, 48, -360], [1590, 66, -345], [1800, 46, -355], [1985, 28, -345], [1980, 20, -230]]),
-    go("Go home: Marsh's Wash & Net", loftDoor, 7), say([TEO, 'Two lines, no broken bones. Your grandmother would have yelled at both of us. Come in, you smell like a bilge.']) ] },
-  { id: 2, name: 'Salt and Soap', brief: 'Clean the suit and find out who owns the machines.', start: loftDoor, time: 'dawn', steps: [
-    say([TEO, 'River salt eats sailcloth. A filthy suit charges your pulse at half speed, so wash it when it looks bad. Machine four. The others bite. And helmets off indoors, if you like. Nobody here will tell.']),
-    use('Wash your suit at the machines', 'wash'), use('Pick a suit from the rail', 'suits'),
+    rings('Cross the bridge to Queens', () => [[640, 22, -360], [820, 36, -360], [1080, 58, -360], [1180, 66, -345], [1385, 48, -360], [1590, 66, -345], [1800, 46, -355], [2040, 30, -350], [2220, 22, -330], [2345, 20, -200]]),
+    go('Go home to the yellow house', homeDoor, 7), say([DAL, 'I drove a ferry under that bridge ten minutes ago and saw you go over it. We are going to talk about that. Bring the suit in, it smells like a bilge.']) ] },
+  { id: 2, name: 'Salt and Soap', brief: 'Clean the suit and find out who owns the machines.', start: homeDoor, time: 'dawn', steps: [
+    say([DAL, 'Laundry room, back of the hall. Salt gets in the winches and your pulse charges at half speed. Your other suits are in the wardrobe upstairs. And helmet off at the table, please.']),
+    use('Wash your suit in the laundry room', 'wash'), use('Pick a suit from the wardrobe upstairs', 'suits'),
     say([PRI, "I traced the crane signals. They're coming from the Almanac Spire: the tide-forecasting computer."], [INE, 'The thing that prints the tide tables?'], [PRI, 'It has been ordering steel. A lot of steel.']),
-    fight('Machines on the street. Knock them down', [2070, 0, -90], [[2, 0], [2, 1]]), say([TEO, 'Not in front of my shop!']) ] },
+    fight('Machines on the street. Knock them down', [2430, 0, -90], [[2, 0], [2, 1]]), say([DAL, 'Not on my street! ...Okay. That was a good hit.']) ] },
   { id: 3, name: 'Tide Gauges', brief: 'Fit five gauges on the rooftops before the tide turns.', start: [200, 0, 620], time: 'day', steps: [
     say([PRI, "I need my own water readings, ones the Almanac can't edit. Five gauges, five rooftops, two and a half minutes."]),
     jobs('Fit the tide gauges', 'fit the gauge', g => [[-150, 640, 60, 120], [330, 760, 60, 140], [560, 480, 50, 120], [-330, 250, 60, 130], [90, 60, 60, 130]].map(a => g.city.roofNear(...a)), 170),
@@ -51,13 +51,13 @@ export const MISSIONS = [
     say([PRI, 'Haulers are cutting beams out of a tower downtown. Get above them.']), go('Climb to the stripped roof', roof(120, 2830, 60, 200), 7),
     fight('Clear the roof', g => g.city.roofNear(120, 2830, 60, 200), [[3, 0], [2, 1], [3, 1]]), say([INE, 'They have rivets sorted by size in here. What are they building?'], [ALM, 'A WALL.']) ] },
   { id: 5, name: 'Runaway Load', brief: 'Catch forty tonnes of steel with no driver.', start: [-180, 0, -230], time: 'storm', steps: [
-    say([PRI, 'A flatbed just ran every light on the avenue. Nobody at the wheel. Hit it, or hook it with a line, until it stops.']),
+    say([BAS, "Nico! I'm on the bike behind a flatbed that just ran every light. There is nobody driving it. Nobody! Hit it or hook it, I'll keep people off the road!"]),
     { text: 'Stop the truck: strike it or yank it', start(g) { this.k = new Truck(g.foes, -174, -180); g.foes.list.push(this.k); g.heat = 1; }, done(g) { g.mark([[this.k.pos.x, 3, this.k.pos.z]]); this.status = `${this.k.hp} hits left`; if (!this.k.alive) { g.heat = 0; return true; } if (this.k.pos.z > 3300) return 'fail'; } },
-    say([INE, 'Got it. It was heading for the river, Teo. They all are.']) ] },
+    say([BAS, 'I pedalled forty blocks. You owe me a sandwich and a winch.'], [INE, 'It was heading for the river, Bash. They all are.']) ] },
   { id: 6, name: 'The Long Span', brief: 'The bridge is losing its hangers. Hold it together.', start: [1040, 34, -352], time: 'storm', steps: [
     say([TEO, "They're unbolting the Crossing with people on it! Clamp the hangers, kid!"]),
     jobs('Clamp the loose hangers', 'clamp the cable', () => [1120, 1230, 1310, 1420, 1520, 1650].map((x, i) => [x, BRIDGE.y, BRIDGE.z + (i % 2 ? 11.6 : -11.6)]), 200, (g, e, s) => { g.heat = 1; const q = s.list.find(z => z.k < 1); if (q) g.foes.add('skimmer', q.p[0], q.p[1] + 16, q.p[2]); }),
-    fight('Drive off the last of them', [1385, BRIDGE.y, BRIDGE.z], [[3, 1]]), say([PRI, 'It holds. Nico, I think you should go and talk to that computer.']) ] },
+    fight('Drive off the last of them', [1385, BRIDGE.y, BRIDGE.z], [[3, 1]]), say([DAL, 'My boat was right under you. Thank you. Now I am even more annoyed.'], [PRI, 'It holds. Nico, I think you should go and talk to that computer.']) ] },
   { id: 7, name: 'Low Water', brief: 'Walk in the front door of the Almanac Spire.', start: [270, 0, 445], time: 'night', steps: [
     go('Enter the Spire lobby', [270, 0, 380], 9), fight('Break through the lobby', [270, 0, 384], [[0, 2], [2, 1]]), use('Take the lift to the relay hall', 'spireUp'),
     jobs('Pull the four relays', 'pull the relay', () => [[-13, -17], [13, -17], [-13, 17], [13, 17]].map(([a, b]) => [S.x + a - Math.sign(a) * 2.2, S.relay, S.z + b]), 0, (g, e) => { if (e === 'one') { g.heat = 1; g.foes.add('hauler', S.x, S.relay, S.z + 18); } }),
@@ -68,14 +68,36 @@ export const MISSIONS = [
     say([TEO, "Jump the sweep arms. Zip to the weights when they swing past. And Nico? Don't look down."]),
     { text: 'Break the Gantry', start(g) { this.b = new Gantry(g.foes); g.boss = this.b; g.heat = 1; }, stop(g) { this.b?.dispose(); g.boss = null; g.heat = 0; }, done(g, dt) { this.status = this.b.left ? `${this.b.left} counterweights` : 'Hit the core'; g.mark(this.b.left ? this.b.weights.filter(w => w.alive).map(w => [w.pos.x, w.pos.y, w.pos.z]) : [[S.x, S.roof + 5, S.z]]); if (this.b.update(dt, g.player.pos)) return true; } },
     { start(g) { g.sea = -4; g.day.set('dawn'); g.foes.clear(); }, done: () => true },
-    say([PRI, 'Gates are down. Every crane in the harbour is holding them. The water stopped at the kerb.'], [ALM, 'REVISED TABLE. SURGE HELD. THANK YOU FOR READING.'], [TEO, "Come home. It's machine four's turn to do some work."]) ] },
+    say([PRI, 'Gates are down. Every crane in the harbour is holding them. The water stopped at the kerb.'], [ALM, 'REVISED TABLE. SURGE HELD. THANK YOU FOR READING.'], [DAL, 'Come home. There is soup, and you are washing that suit before you sit on anything.'], [BAS, 'Save me a bowl. I am bringing my own helmet.']) ] },
 ];
 // free-roam line runs: [name, seconds, points]
 export const RUNS = [
   { name: 'Avenue Sprint', start: [-360, 0, 300], limit: 75, make: () => Array.from({ length: 11 }, (_, i) => [-360 + Math.sin(i * 1.3) * 8, 42 + Math.sin(i) * 12, 380 + i * 105]) },
   { name: 'Park Loop', start: [380, 0, -900], limit: 95, make: () => Array.from({ length: 12 }, (_, i) => [360 + Math.sin(i * 1.1) * 6, 40 + (i % 3) * 7, -980 - i * 110]) },
+  { name: 'Race Bash home', start: [640, 0, -430], limit: 105, make: () => [[700, 26, -360], [860, 38, -360], [1080, 58, -360], [1180, 66, -345], [1385, 48, -360], [1590, 66, -345], [1800, 44, -355], [2040, 30, -350], [2220, 22, -330], [2345, 18, -200], [2409, 8, -112]] },
   { name: 'River Dive', start: [1180, 132, -343], limit: 60, make: () => [[1180, 118, -330], [1230, 80, -300], [1330, 52, -300], [1430, 46, -340], [1520, 48, -400], [1600, 50, -420], [1700, 46, -400], [1850, 36, -372]] },
 ];
+// what people say when you stop and talk, one set for every two missions of the story
+export const TALK = {
+  dalia: [
+    [['Dalia', 'Night shift again. Eleven crossings, four seasick tourists, one crane that waved at me.'], ['Nico', 'It waved?'], ['Dalia', 'It waved, Nico.']],
+    [['Dalia', 'You left a winch in the sink. In the sink. With the plates.']],
+    [['Dalia', 'The river is wrong. I dock by feel, and the pier keeps being lower than my hands expect.'], ['Nico', 'Tell Priya that. She will want it in centimetres.']],
+    [['Dalia', 'Before you go up that tower: I am not going to say be careful. I am going to say come back and do the dishes.']],
+    [['Dalia', 'They named a ferry after the storm crew. It is a very ugly ferry. I asked to drive it.']] ],
+  bash: [
+    [['Bash', 'Forty kilos of oranges, uphill, in the rain. And you get to FLY.'], ['Nico', 'You could try the spare rig.'], ['Bash', 'I have seen your landings.']],
+    [['Bash', 'I drew a rig for the bike. One winch, two wheels, no brakes. Do not tell your sister.']],
+    [['Bash', 'Every courier in Queens is watching for loose machines now. We have a whistle. It is mostly me whistling.']],
+    [['Bash', 'If the water comes up, I am moving everyone on this block upstairs. I already asked about the dog.']],
+    [['Bash', 'Race you over the bridge. I start now, you start when I am out of sight.']] ],
+  teo: [
+    [['Teo Marsh', 'I pulled those winches off the Marguerite the day they scrapped her. Good to hear them working.']],
+    [['Teo Marsh', 'Machine four is free. The others bite.']],
+    [['Teo Marsh', 'That tide computer was my idea, you know. A room full of us used to do it with pencils.']],
+    [['Teo Marsh', 'Read the table, I used to tell them. Nobody reads the table.']],
+    [['Teo Marsh', 'It thanked us. Fifty years, and the machine is the first one to say thank you.']] ],
+};
 export class Story {
   constructor(g) { this.g = g; this.m = null; this.i = 0; }
   get active() { return !!this.m; }

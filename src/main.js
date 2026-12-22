@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { City, LOFT, SPIRE, WINDOW } from './city.js';
+import { City, HOUSE, LOFT, WINDOW } from './city.js';
 import { CityView } from './cityview.js';
 import { Daylight, U, litMaterial, merge, M } from './shading.js';
 import { Player } from './player.js';
 import { Hero, SUITS } from './hero.js';
 import { Machines } from './enemies.js';
-import { Story, MISSIONS, RUNS } from './missions.js';
+import { Story, MISSIONS, RUNS, TALK } from './missions.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
@@ -43,10 +43,16 @@ class Game {
     this.buoyM = this.buoys.map(b => { const o = new THREE.Mesh(bg, b.got ? this.bOn || (this.bOn = litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4])) : this.bOff || (this.bOff = litMaterial([0xd8622c, 0xf2ead8, 0x7fe0d0], [0, 0, 1.2]))); o.position.set(...b.p); S.add(o); return o; }); this.bOn ||= litMaterial([0xd8622c, 0xf2ead8, 0xffd98a], [0, 0, 2.4]);
     // sign
     const c = document.createElement('canvas'); c.width = 1024; c.height = 220; const x = c.getContext('2d'); x.fillStyle = '#173c3c'; x.fillRect(0, 0, 1024, 220); x.fillStyle = '#f2ead8'; x.font = '700 118px "Saira Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.fillText("Marsh's Wash & Net", 512, 128, 940); x.fillStyle = '#ffb03a'; x.fillRect(60, 168, 904, 14); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({ map: t })); sg.position.set(2018, 12, LOFT.z1 - .35); S.add(sg);
-    // the loft window: two casements that swing inward, and fixed glass either side
-    const glass = new THREE.MeshBasicMaterial({ color: 0x9fc8c8, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide }), wm = litMaterial([0xe9dcb8, 0xb9a26a]); wm.uniforms.uIn.value = .6; const w = (WINDOW.x1 - WINDOW.x0) / 2, wh = WINDOW.y1 - 5, bx = (a, b, c) => new THREE.BoxGeometry(a, b, c); this.windowOpen = false; this.windowA = 0;
-    this.sash = [1, -1].map(d => { const h = new THREE.Group(); h.position.set(d > 0 ? WINDOW.x0 : WINDOW.x1, 5, LOFT.z1 - .25); const bars = [[w / 2, .07, w, .14], [w / 2, wh - .07, w, .14], [w / 2, wh * .36, w, .06], [w / 2, wh * .68, w, .06]].map(([x, y, a, b]) => ({ g: bx(a, b, .08), m: M(x * d, y, 0), s: 0 })); bars.push(...[.05, w / 2, w - .05].map((x, i) => ({ g: bx(i === 1 ? .05 : .1, wh, .08), m: M(x * d, wh / 2, 0), s: 0 })), { g: bx(.05, .24, .16), m: M((w - .06) * d, 1.15, 0), s: 1 }); h.add(new THREE.Mesh(merge(bars), wm)); const g = new THREE.Mesh(new THREE.PlaneGeometry(w, wh), glass); g.position.set(w / 2 * d, wh / 2, 0); h.add(g); S.add(h); return h; });
-    for (const [a, b] of [[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2.2), glass); g.position.set((a + b) / 2, 8.1, LOFT.z1 - .25); S.add(g); }
+    // windows that open: two casements each, swinging inward. Everything else is fixed glass.
+    const glass = new THREE.MeshBasicMaterial({ color: 0x9fc8c8, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide }), wm = litMaterial([0xe9dcb8, 0xb9a26a]), bx = (a, b, c) => new THREE.BoxGeometry(a, b, c); wm.uniforms.uIn.value = .6;
+    this.win = this.city.windows.map(q => { const w = (q.x1 - q.x0) / 2, wh = q.y1 - q.y0, leaf = [1, -1].map(d => { const h = new THREE.Group(); h.position.set(d > 0 ? q.x0 : q.x1, q.y0, q.z); const bars = [[w / 2, .07, w, .14], [w / 2, wh - .07, w, .14], [w / 2, wh * .36, w, .06], [w / 2, wh * .68, w, .06]].map(([x, y, a, b]) => ({ g: bx(a, b, .08), m: M(x * d, y, 0), s: 0 })); bars.push(...[.05, w / 2, w - .05].map((x, i) => ({ g: bx(i === 1 ? .05 : .1, wh, .08), m: M(x * d, wh / 2, 0), s: 0 })), { g: bx(.05, .24, .16), m: M((w - .06) * d, 1.15, 0), s: 1 }); h.add(new THREE.Mesh(merge(bars), wm)); const g = new THREE.Mesh(new THREE.PlaneGeometry(w, wh), glass); g.position.set(w / 2 * d, wh / 2, 0); h.add(g); S.add(h); return h; }); return { open: false, a: 0, leaf }; });
+    const panes = [...this.city.panes, ...[[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]].map(([a, b]) => ['z', LOFT.z1 - .25, a, b, 7, 9.2])].map(([ax, p, a, b, lo, hi]) => ({ g: new THREE.PlaneGeometry(b - a, hi - lo), m: ax === 'z' ? M((a + b) / 2, (lo + hi) / 2, p) : M(p, (lo + hi) / 2, (a + b) / 2, 0, Math.PI / 2) })); S.add(new THREE.Mesh(merge(panes), glass));
+    // pitched roofs on the home block, one mesh for the lot
+    { const v = [], k = [], cols = []; for (const [a, b, c, d, y, h, col] of this.city.gables) { let n = cols.indexOf(col); if (n < 0) n = cols.push(col) - 1; const m = (c + d) / 2, t = y + h, tri = (...p) => { for (const q of p) v.push(...q); for (let i = 0; i < p.length; i++) k.push(n); }, quad = (p, q, r, s) => tri(p, q, r, p, r, s); quad([a, y, d], [b, y, d], [b, t, m], [a, t, m]); quad([b, y, c], [a, y, c], [a, t, m], [b, t, m]); tri([b, y, d], [b, y, c], [b, t, m]); tri([a, y, c], [a, y, d], [a, t, m]); quad([a, y, c], [b, y, c], [b, y, d], [a, y, d]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(k, 1)); g.computeVertexNormals(); S.add(new THREE.Mesh(g, litMaterial(cols, [], { side: THREE.DoubleSide }))); }
+    const folk = (c, x, y, z, a, sx, sy, inside = 1) => { const m = litMaterial(c); m.uniforms.uIn.value = inside; const o = new THREE.Mesh(this.view.person, m); o.position.set(x, y, z); o.scale.set(sx, sy, sx); o.rotation.y = a; S.add(o); return o; };
+    folk([0x243b5a, 0x22252b, 0xb07a52, 0x5a2f1c], 2413.9, .05, -138, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
+    folk([0xd8622c, 0x4a4f3a, 0x5d3a26, 0x15110f], 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike
     const tm = litMaterial([0x2f4a5c, 0x3b352c, 0xb07a56, 0xd9d5c8]); tm.uniforms.uIn.value = 1; this.teo = new THREE.Mesh(this.view.person, tm); this.teo.position.set(2009, .06, LOFT.z0 + 15.6); this.teo.scale.set(1.12, .98, 1.12); this.teo.rotation.y = .5; S.add(this.teo);
   }
   mark(l) { this.marks = l; this.beams.forEach((b, i) => { const m = l[i]; b.visible = !!m; if (m) b.position.set(m[0], m[1] - 1, m[2]); }); this.ui.dirty = true; }
@@ -73,7 +79,8 @@ class Game {
   use(q) {
     if (q.kind === 'lift') { this.sound.play('lift'); this.fadeTo(() => { this.player.place(q.to[0], q.to[1] + .05, q.to[2]); this.used[q.id || 'lift'] = (this.used[q.id || 'lift'] || 0) + 1; }); }
     else if (q.kind === 'wash') { this.sound.play('wash'); this.fadeTo(() => { this.grime = 0; this.used.wash = (this.used.wash || 0) + 1; this.ui.toast('Clean suit. Pulse charges at full speed.'); this.persist(); }, 1100); }
-    else if (q.kind === 'window') { this.windowOpen = !this.windowOpen; this.city.setWindow(this.windowOpen); q.label = this.windowOpen ? 'Close the window' : 'Open the window'; this.sound.play('window'); }
+    else if (q.kind === 'window') { const w = this.win[q.win]; w.open = !w.open; this.city.setWindow(q.win, w.open); q.label = w.open ? 'Close the window' : 'Open the window'; this.sound.play('window'); }
+    else if (q.kind === 'talk') { const l = TALK[q.who], n = Math.min(l.length - 1, Math.floor((this.save.mission - 1) / 2)); for (const [who, t] of l[n]) this.ui.say(who, t, true); }
     else if (q.kind === 'bed') { if (this.story.active) return this.ui.toast('No time to sleep during a mission.'); const o = ['dawn', 'day', 'gold', 'night'], n = o[(o.indexOf(this.day.name) + 1) % 4]; this.fadeTo(() => { this.day.set(n); this.player.hp = this.player.maxHp; this.ui.toast({ dawn: 'Early morning', day: 'Midday', gold: 'Late afternoon', night: 'Night' }[n]); }, 700); }
     else if (q.kind === 'suits') { if (this.vr.on) { const o = SUITS.filter(s => this.owns(s)), i = o.findIndex(s => s.id === this.save.suit); this.wear(o[(i + 1) % o.length].id); this.used.suits = (this.used.suits || 0) + 1; } else this.menu('suits'); }
     else if (q.kind === 'mission') this.story.begin(q.m); else if (q.kind === 'run') this.story.run(q.r);
@@ -118,7 +125,7 @@ class Game {
     if (best) { this.ui.prompt(best.label); if (i.use) this.use(best); }
     this.story.update(dt); this.foes.update(dt, { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z }, this.time);
     for (const b of this.buoys) { const o = this.buoyM[b.i]; o.rotation.y = this.time; o.position.y = b.p[1] + Math.sin(this.time * 1.6 + b.i) * .12; if (!b.got && this.near(b.p, 2.4)) { b.got = true; this.save.buoys.push(b.i); o.material = this.bOn; this.sound.play('buoy'); this.ui.toast(this.save.buoys.length === 15 ? 'Fifteen lights: Storm Glass suit unlocked' : `Harbour light ${this.save.buoys.length} of 30`); this.persist(); } }
-    this.windowA += ((this.windowOpen ? 1.75 : 0) - this.windowA) * Math.min(1, dt * 7); this.sash[0].rotation.y = this.windowA; this.sash[1].rotation.y = -this.windowA;
+    for (const w of this.win) { w.a += ((w.open ? 1.75 : 0) - w.a) * Math.min(1, dt * 7); w.leaf[0].rotation.y = w.a; w.leaf[1].rotation.y = -w.a; }
     if (this.waveM) { this.wave += dt * 2.4; this.waveM.visible = this.wave < 1; this.waveM.scale.setScalar(1 + this.wave * 24); this.waveM.material.opacity = 1 - this.wave; }
     this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.root.visible = this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
   }
@@ -163,12 +170,12 @@ class Game {
   }
   play(fresh) {
     this.sound.vol = this.set.volume; this.sound.music = this.set.music; this.sound.start(); this.playing = true; this.camera.clearViewOffset(); this.hero.root.visible = true; if (fresh) { this.save = { ...this.save, mission: 1, runs: {} }; this.grime = .55; this.#next(); } this.menu(null); this.setMask(true); if (this.started && !fresh) return; this.started = true;
-    if (this.save.mission === 1) this.story.begin(MISSIONS[0]); else { this.day.set('gold'); this.player.place(LOFT.door.x, .05, LOFT.door.z + 4); this.yaw = Math.PI; this.ui.title('Welcome back', this.nextMission ? `Next: ${this.nextMission.name}` : 'The city is yours'); }
+    if (this.save.mission === 1) this.story.begin(MISSIONS[0]); else { this.day.set('gold'); this.player.place(HOUSE.door.x, .05, HOUSE.door.z); this.yaw = Math.PI; this.ui.title('Welcome back', this.nextMission ? `Next: ${this.nextMission.name}` : 'The city is yours'); }
     if (this.save.mission === 1) { this.yaw = Math.PI; this.player.yaw = Math.PI; }
   }
   async #menus() {
     const on = (id, f) => $(id).addEventListener('click', f); on('go', () => this.play(false)); on('fresh', () => this.play(true)); $('fresh').hidden = this.save.mission === 1; $('go').textContent = this.save.mission === 1 ? 'Play' : 'Continue';
-    on('resume', () => this.menu(null)); on('retry', () => { this.menu(null); this.story.retry(); }); on('quitm', () => { this.story.stop(); this.menu(null); }); on('homeward', () => { this.story.stop(); this.player.place(LOFT.door.x, .05, LOFT.door.z); this.menu(null); });
+    on('resume', () => this.menu(null)); on('retry', () => { this.menu(null); this.story.retry(); }); on('quitm', () => { this.story.stop(); this.menu(null); }); on('homeward', () => { this.story.stop(); this.player.place(HOUSE.door.x, .05, HOUSE.door.z); this.menu(null); });
     on('tomap', () => this.menu('map')); for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => { this.back = this.open || (this.playing ? 'pause' : 'home'); this.menu(b.dataset.open); }); for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { if (this.open === 'suits') { this.used.suits = (this.used.suits || 0) + 1; this.menu(null); } else if (this.open === 'map') this.menu(null); else this.menu(this.playing ? 'pause' : 'home'); });
     on('b-mask', () => this.setMask(!this.mask)); on('b-pause', () => this.menu('pause')); on('mini', () => this.menu('map')); on('say', () => this.ui.skip());
     const S = this.set, bind = (id, k, f) => { const e = $(id); if (e.type === 'checkbox') e.checked = S[k]; else e.value = S[k]; e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : +e.value; f?.(S[k]); this.persist(); }); };
