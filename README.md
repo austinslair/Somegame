@@ -47,7 +47,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Dive | C | RB | right stick down |
 | Strike | left mouse or J | X | punch |
 | Grab a thing or machine | F, then click to throw | Y, then X | cast a line at it, or grip it in your hand |
-| Tie a line | T | D-pad left | press the stick with a line out |
+| Flip | | | press right stick, push it any way; press again to come upright |
+| Tie a line | T | D-pad left | press the left stick with a line out |
 | Haul up a line | | | grip your line with the other hand |
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |

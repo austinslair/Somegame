@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { City } from '../src/city.js'; import { Player } from '../src/player.js'; import { Bodies, Drape } from '../src/bodies.js';
+import { City } from '../src/city.js'; import { Player } from '../src/player.js'; import { Bodies, Drape, Cord } from '../src/bodies.js';
 const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0) => ({ x, y, z, vx: 0, vy: 0, vz: 0 }), inp = o => ({ mx: 0, mz: 0, hands: [H(-.25), H(.25)], climb: null, look3: { x: 0, y: 0, z: -1 }, sx: 0, sy: 0, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
 test('a line bends round a corner and straightens again', () => {
   const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), y = 30, x1 = b.x + b.w / 2, z1 = b.z + b.d / 2;
@@ -14,3 +14,9 @@ test('you can walk a line strung across a street', () => {
   const B = new Bodies(city), p = new Player(city); p.cables = B.cables; B.tie({ x: 160, y: 20, z: 1465 }, { x: 200, y: 20, z: 1465 }); p.place(175, 20.4, 1465); p.grounded = false; for (let t = 0; t < 2; t += DT) p.update(DT, { mx: .4, mz: 0 }); assert.ok(p.grounded && p.pos.y > 18.5 && p.pos.x > 178, JSON.stringify(p.pos));
 });
 test('a slack line drapes on the ground instead of going through it', () => { const d = new Drape(15); let P; for (let k = 0; k < 200; k++) P = d.step({ x: 180, y: 1.4, z: 1460 }, { x: 188, y: 1.4, z: 1460 }, 14, DT, city); assert.ok(P.every(q => q.y > 0) && Math.min(...P.map(q => q.y)) < .3); });
+
+test('a cast line uncoils, pulls straight, and stays calm however fast you travel', () => {
+  const c = new Cord(24), a = { x: 0, y: 0, z: 0 }, b = { x: 20, y: 45, z: -30 }; c.start(20, 45, -30, .4); const off = P => Math.max(...P.map((q, i) => { const t = i / 23; return Math.hypot(q.x - a.x - (b.x - a.x) * t, q.y - a.y - (b.y - a.y) * t, q.z - a.z - (b.z - a.z) * t); })), first = off(c.step(a, b, { dt: DT, load: 0, soft: true })); assert.ok(first > .2, `${first}`);
+  let last, m = 0; for (let t = 0; t < 3; t += DT) { a.z -= 30 * DT; const P = c.step(a, b, { dt: DT, load: t > .5 ? .6 : 0, vel: { x: 0, y: 0, z: -30 }, hand: { x: 0, y: Math.sin(t * 9) * 2, z: 0 } }); assert.ok(P.every(q => Number.isFinite(q.x + q.y + q.z))); if (t > 1) m = Math.max(m, off(P)); last = P; } assert.ok(m < 1.6, `${m}`); assert.ok(Math.hypot(last[0].x - a.x, last[0].z - a.z) < 1e-6);
+});
+test('a line let go hangs from its far end', () => { const d = new Drape(24), pts = [{ x: 180, y: 20, z: 1460 }, { x: 180, y: 50, z: 1430 }]; d.from(pts, { x: 0, y: 0, z: -10 }); let P; for (let k = 0; k < 130; k++) P = d.step(null, pts[1], 42, DT, null); assert.ok(P[0].y < 20 && Math.hypot(P[23].x - 180, P[23].y - 50) < 1e-6); });

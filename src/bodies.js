@@ -40,15 +40,37 @@ export class Bodies {
     }
   }
 }
-// A hanging line: particles, gravity, and the ground and walls they drape over. For looks; the pull itself is in player.js.
+// A cut line: particles, gravity, and the ground and walls they drape over. Give no `a` and the near end hangs free.
 export class Drape {
   constructor(n = 15) { this.n = n; this.p = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0 })); this.live = false; }
   start(a) { for (const q of this.p) Object.assign(q, { x: a.x, y: a.y, z: a.z, ox: a.x, oy: a.y, oz: a.z }); this.live = true; }
-  step(a, b, length, dt, city, tight = 0) {
-    if (!this.live) this.start(a); const P = this.p, n = this.n, seg = length / (n - 1), damp = .985 - tight * .25; dt = Math.min(dt, .03);
-    for (let i = 1; i < n - 1; i++) { const q = P[i], vx = (q.x - q.ox) * damp, vy = (q.y - q.oy) * damp, vz = (q.z - q.oz) * damp; q.ox = q.x; q.oy = q.y; q.oz = q.z; q.x += vx; q.y += vy - 16 * dt * dt; q.z += vz; }
-    for (let k = 0; k < 14; k++) { P[0].x = a.x; P[0].y = a.y; P[0].z = a.z; const e = P[n - 1]; e.x = b.x; e.y = b.y; e.z = b.z; for (let i = 1; i < n; i++) { const u = P[i - 1], w = P[i], x = w.x - u.x, y = w.y - u.y, z = w.z - u.z, d = len3(x, y, z), f = (d - seg) / d * .5, A = i === 1 ? 0 : i === n - 1 ? 2 : 1, B = i === n - 1 ? 0 : i === 1 ? 2 : 1; if (d < seg && k > 3) continue; u.x += x * f * A; u.y += y * f * A; u.z += z * f * A; w.x -= x * f * B; w.y -= y * f * B; w.z -= z * f * B; } }
-    if (city && !tight) for (let i = 1; i < n - 1; i++) { const q = P[i]; if (q.y < .04 && isLand(q.x, q.z)) q.y = .04; city.query(q.x - .03, q.y - .03, q.z - .03, q.x + .03, q.y + .03, q.z + .03, o => { const B = city.cb, m = [q.x - B[o], B[o + 3] - q.x, q.z - B[o + 2], B[o + 5] - q.z, B[o + 4] - q.y], j = m.indexOf(Math.min(...m)); if (j === 0) q.x = B[o] - .03; else if (j === 1) q.x = B[o + 3] + .03; else if (j === 2) q.z = B[o + 2] - .03; else if (j === 3) q.z = B[o + 5] + .03; else q.y = B[o + 4] + .03; }); }
+  // pick up the shape a line had when it was let go; the near end leaves with velocity v
+  from(pts, v, dt = 1 / 72) { this.p.forEach((q, i) => { const f = i / (this.n - 1) * (pts.length - 1), k = Math.min(pts.length - 2, f | 0), u = f - k, a = pts[k], b = pts[k + 1], w = (1 - i / (this.n - 1)) ** 2 * dt; q.x = a.x + (b.x - a.x) * u; q.y = a.y + (b.y - a.y) * u; q.z = a.z + (b.z - a.z) * u; q.ox = q.x - v.x * w; q.oy = q.y - v.y * w; q.oz = q.z - v.z * w; }); this.live = true; }
+  step(a, b, length, dt, city) {
+    if (!this.live) this.start(a || b); const P = this.p, n = this.n, seg = length / (n - 1), damp = .985; dt = Math.min(dt, .03);
+    for (let i = a ? 1 : 0; i < n - 1; i++) { const q = P[i], vx = (q.x - q.ox) * damp, vy = (q.y - q.oy) * damp, vz = (q.z - q.oz) * damp; q.ox = q.x; q.oy = q.y; q.oz = q.z; q.x += vx; q.y += vy - 16 * dt * dt; q.z += vz; }
+    for (let k = 0; k < 14; k++) { if (a) { P[0].x = a.x; P[0].y = a.y; P[0].z = a.z; } const e = P[n - 1]; e.x = b.x; e.y = b.y; e.z = b.z; for (let i = 1; i < n; i++) { const u = P[i - 1], w = P[i], x = w.x - u.x, y = w.y - u.y, z = w.z - u.z, d = len3(x, y, z), f = (d - seg) / d * .5, held = i === 1 && a, A = held ? 0 : i === n - 1 ? 2 : 1, B = i === n - 1 ? 0 : held ? 2 : 1; if (d < seg && k > 3) continue; u.x += x * f * A; u.y += y * f * A; u.z += z * f * A; w.x -= x * f * B; w.y -= y * f * B; w.z -= z * f * B; } }
+    if (city) for (let i = a ? 1 : 0; i < n - 1; i++) { const q = P[i]; if (q.y < .04 && isLand(q.x, q.z)) q.y = .04; city.query(q.x - .03, q.y - .03, q.z - .03, q.x + .03, q.y + .03, q.z + .03, o => { const B = city.cb, m = [q.x - B[o], B[o + 3] - q.x, q.z - B[o + 2], B[o + 5] - q.z, B[o + 4] - q.y], j = m.indexOf(Math.min(...m)); if (j === 0) q.x = B[o] - .03; else if (j === 1) q.x = B[o + 3] + .03; else if (j === 2) q.z = B[o + 2] - .03; else if (j === 3) q.z = B[o + 5] + .03; else q.y = B[o + 4] + .03; }); }
     return P;
+  }
+}
+// A line under way, drawn as a plucked string. Each point carries a sideways offset from the straight path between its ends; waves run along
+// it, faster the harder it is loaded. It leaves the wrist as a loose coil, snaps straight as it takes weight, bows in the wind and hums.
+export class Cord {
+  constructor(n = 24) { this.n = n; this.u = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.p = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0 })); this.load = 0; }
+  start(dx, dy, dz, size = .3) { // a corkscrew, wide in the middle
+    const n = this.n, L = len3(dx, dy, dz), h = Math.hypot(dx, dz) || 1, r = [-dz / h, 0, dx / h], q = [r[1] * dz / L - r[2] * dy / L, r[2] * dx / L - r[0] * dz / L, r[0] * dy / L - r[1] * dx / L]; this.v.fill(0); this.load = 0;
+    for (let j = 0; j < n; j++) { const t = j / (n - 1), e = Math.sin(Math.PI * t) ** .7 * size, c = Math.cos(j * 1.05), s = Math.sin(j * 1.05); for (let k = 0; k < 3; k++) this.u[j * 3 + k] = (r[k] * c + q[k] * s) * e; }
+  }
+  // len: how much line is out. soft: still in flight. load: 0 slack to 1 hard. vel: how fast you travel. hand: how fast the hand moves. floor: height it lies on.
+  step(a, b, { dt, len = 0, load = 0, vel = null, hand = null, floor = -1e9, soft = false }) {
+    const n = this.n, u = this.u, v = this.v, X = b.x - a.x, Y = b.y - a.y, Z = b.z - a.z, L = len3(X, Y, Z), d = [X / L, Y / L, Z / L]; dt = Math.min(dt, .03); load = Math.min(1, load);
+    const perp = (x, y, z) => { const k = x * d[0] + y * d[1] + z * d[2]; return [x - d[0] * k, y - d[1] * k, z - d[2] * k]; }, slack = Math.max(0, len / L - 1), g = perp(0, -1, 0), sag = L * Math.min(.32, Math.sqrt(slack * .375) + .004), V = vel ? perp(vel.x, vel.y, vel.z) : [0, 0, 0], sp = len3(...V), bow = -Math.min(1, sp / 35) * L * .011 * (1 - load * .7) / sp, m = [g[0] * sag + V[0] * bow, g[1] * sag + V[1] * bow, g[2] * sag + V[2] * bow];
+    if (hand) { const h = perp(hand.x, hand.y, hand.z); for (let j = 1; j < n - 1; j++) { const w = (1 - j / (n - 1)) ** 3 * .45 * dt; for (let k = 0; k < 3; k++) u[j * 3 + k] -= h[k] * w; } }
+    const jump = load - this.load; this.load += jump * Math.min(1, dt * 18); if (jump > .12) for (let j = 1; j < n - 1; j++) { const w = Math.sin(Math.PI * 2 * j / (n - 1)) * jump * 34 * dt; for (let k = 0; k < 3; k++) v[j * 3 + k] += (g[k] + V[(k + 1) % 3] / sp * .5) * w; }
+    const c = soft ? 32 : slack > .004 ? 45 : 110 + 130 * load, N = Math.max(1, Math.ceil(c * dt / .75)), h = dt / N, D = Math.exp(-h * (slack > .004 ? 4.2 : 5.5)), C = c * c;
+    for (let q = 0; q < N; q++) { for (let j = 1; j < n - 1; j++) { const t = j / (n - 1), e = -8 / (n - 1) ** 2; for (let k = 0; k < 3; k++) { const i = j * 3 + k; v[i] = (v[i] + (C * (u[i - 3] - 2 * u[i] + u[i + 3] - m[k] * e) - 10 * (u[i] - m[k] * 4 * t * (1 - t))) * h) * D; } } for (let i = 3; i < (n - 1) * 3; i++) { v[i] += .05 * (v[i - 3] - 2 * v[i] + v[i + 3]); u[i] += v[i] * h; } }
+    const cap = L * .4; for (let j = 0; j < n; j++) { const t = j / (n - 1), i = j * 3, P = this.p[j]; if (j && j < n - 1) { const s = u[i] * d[0] + u[i + 1] * d[1] + u[i + 2] * d[2]; u[i] -= d[0] * s; u[i + 1] -= d[1] * s; u[i + 2] -= d[2] * s; const w = v[i] * d[0] + v[i + 1] * d[1] + v[i + 2] * d[2]; v[i] -= d[0] * w; v[i + 1] -= d[1] * w; v[i + 2] -= d[2] * w; const l = Math.hypot(u[i], u[i + 1], u[i + 2]); if (l > cap) { u[i] *= cap / l; u[i + 1] *= cap / l; u[i + 2] *= cap / l; } } else u[i] = u[i + 1] = u[i + 2] = 0; P.x = a.x + X * t + u[i]; P.y = a.y + Y * t + u[i + 1]; P.z = a.z + Z * t + u[i + 2]; if (P.y < floor && a.y + Y * t > floor) { P.y = floor; if (v[i + 1] < 0) v[i + 1] = 0; } }
+    return this.p;
   }
 }

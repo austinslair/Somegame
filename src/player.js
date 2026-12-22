@@ -44,7 +44,7 @@ export class Player {
   attach(i, h) {
     if (this.stick) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
     const p = this.pos, l = this.lines[i], d = len3(h.x - p.x, h.y - p.y - 1.4, h.z - p.z);
-    Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, len: d, min: Math.max(6, d * .86), t: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
+    Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, len: d, min: Math.max(6, d * .86), t: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
     l.loose = this.grounded;   // cast from the ground: the line hangs slack until you jump or run
   }
   liftOff() { this.vel.y = Math.max(this.vel.y, 8.5); this.grounded = false; this.pos.y += .05; }
@@ -65,14 +65,15 @@ export class Player {
   wallNear(i, reach = 1.35) {
     const p = this.pos; let best = null, bs = 1e9; for (const y of [1, .3]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), h = this.city.ray(p.x, p.y + y, p.z, x, 0, z, reach); if (!h || h.ny) continue; const s = h.t - .45 * (x * (i.look3?.x ?? 0) + z * (i.look3?.z ?? 0)) + (y < 1 ? .3 : 0); if (s < bs) { bs = s; best = h; } } return best;
   }
-  // drifting off a wall you keep facing the way you stood, until you land, stick, climb or cast
+  // drifting off a wall you keep facing the way you stood, until you land, stick somewhere else or right yourself
   upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
   stickTo(h) { this.drop(); this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
-  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; p.x += n.x * .95; p.y += n.y * .95 - .9; p.z += n.z * .95; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; p.x += n.x * .9; p.y += n.y * .9 - .9; p.z += n.z * .9; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
   #onWall(dt, i) {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
     const mag = Math.min(1, Math.hypot(i.sx, i.sy)), top = 12.5, k = 1 - Math.exp(-dt * (mag > .1 ? 8 : 13)); w.x += ((fx * i.sy + rx * i.sx) * top - w.x) * k; w.y += ((fy * i.sy + ry * i.sx) * top - w.y) * k; w.z += ((fz * i.sy + rz * i.sx) * top - w.z) * k;
+    if (i.climb) { const q = i.climb, e = q.x * n.x + q.y * n.y + q.z * n.z; w.x = q.x - n.x * e; w.y = q.y - n.y * e; w.z = q.z - n.z * e; }   // hand over hand along the wall
     if (i.jump) { i.jump = false; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
     if (i.dive || this.dodge > .28) return this.leave(n.x * 3 + w.x, w.y, n.z * 3 + w.z);
     if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[q]; if (!l.on || !h || l.body) continue; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = D; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
@@ -87,7 +88,7 @@ export class Player {
         p.x += dx * left; p.y += dy * left; p.z += dz * left;
         const g = c.ray(p.x + n.x * .4, p.y + n.y * .4, p.z + n.z * .4, -n.x, -n.y, -n.z, .75); if (g) { Object.assign(p, { x: g.x, y: g.y, z: g.z }); continue; }
         // past an edge. Running takes you off it; walking takes you round it.
-        if (i.runOff && s > 6.5) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, true); }
+        if (i.runOff && s > 6.5 && !i.climb) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, true); }
         const e = c.ray(p.x - n.x * .22 + dx * .12, p.y - n.y * .22 + dy * .12, p.z - n.z * .22 + dz * .12, -dx, -dy, -dz, 1.1);
         if (e) { Object.assign(p, { x: e.x, y: e.y, z: e.z }); if (e.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x -= n.x * (R + .1); p.z -= n.z * (R + .1); Object.assign(this.vel, { x: -n.x * s * .7, y: 0, z: -n.z * s * .7 }); this.emit('unstick'); return; } Object.assign(w, { x: -n.x * s, y: -n.y * s, z: -n.z * s }); this.stick = { x: e.nx, y: e.ny, z: e.nz }; this.turnN++; }
         else { p.x -= dx * left; p.y -= dy * left; p.z -= dz * left; w.x = w.y = w.z = 0; }
@@ -100,8 +101,8 @@ export class Player {
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
     if (i.jump && !this.stick && !this.zip && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
-    if (this.keepN && (this.grounded || i.climb || this.zip || this.swinging)) this.upright();
-    if (this.stick && !i.climb) return this.#onWall(dt, i); if (this.stick) this.leave(0, 0, 0);
+    if (this.keepN && (this.grounded || this.zip)) this.upright();
+    if (this.stick) return this.#onWall(dt, i);   // gripping keeps you standing as you are
     const v = this.vel, p = this.pos, mag = Math.hypot(i.mx, i.mz), W = mag > .1;
     if (i.hands) return this.#vr(dt, i, W);
     if (this.zip) return this.#zip(dt);
@@ -151,7 +152,7 @@ export class Player {
   }
   cast(i, h, hand) {
     const p = this.pos, d = len3(p.x + hand.x - h.x, p.y + hand.y - h.y, p.z + hand.z - h.z);
-    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0 }); this.emit('line', i);
+    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0 }); this.emit('line', i);
   }
   letGo(i) {   // you keep exactly the speed you had
     const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; this.emit('release', i);
