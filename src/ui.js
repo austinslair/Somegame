@@ -1,6 +1,6 @@
 // Flat-screen HUD in the DOM, and the same information on a wrist panel and caption board in VR.
 import * as THREE from 'three';
-import { isLand, PARK, AV, ST } from './city.js';
+import { HOUSE, isLand, PARK, AV, ST } from './city.js';
 const $ = id => document.getElementById(id);
 export class UI {
   constructor() { this.q = []; this.cur = null; this.t = 0; this.obj = ''; this.stat = ''; this.toastT = 0; this.titleT = 0; this.pr = ''; this.dirty = true; this.line = ''; }
@@ -37,13 +37,16 @@ export class UI {
     const c = this.mx, S = 176, k = 2.3, [px, pz] = this.px(g.player.pos.x, g.player.pos.z); c.save(); c.fillStyle = '#1c4a50'; c.fillRect(0, 0, S, S); c.translate(S / 2, S / 2); c.rotate(g.yaw - Math.PI); c.scale(k, k); c.translate(-px, -pz); c.imageSmoothingEnabled = true; c.drawImage(this.map, 0, 0); c.restore();
     const dot = (x, z, col, r) => { let [a, b] = this.px(x, z); a = (a - px) * k; b = (b - pz) * k; const q = g.yaw - Math.PI; let u = a * Math.cos(q) - b * Math.sin(q), v = a * Math.sin(q) + b * Math.cos(q); const n = Math.hypot(u, v), m = S / 2 - 9; if (n > m) { u *= m / n; v *= m / n; } c.fillStyle = col; c.strokeStyle = '#10282b'; c.lineWidth = 2; c.beginPath(); c.arc(S / 2 + u, S / 2 + v, r, 0, 7); c.fill(); c.stroke(); };
     for (const b of g.buoys) if (!b.got && Math.hypot(b.p[0] - g.player.pos.x, b.p[2] - g.player.pos.z) < 420) dot(b.p[0], b.p[2], '#7fe0d0', 3.5); for (const e of g.foes.list) if (e.alive) dot(e.pos.x, e.pos.z, '#e2552b', 4); for (const m of g.marks) dot(m[0], m[2], '#ffc24a', 6);
+    // home is always on the dial, pinned to the edge when it is far away
+    { let a = (HOUSE.door.x - g.player.pos.x) / 10 * k, b = (-133 - g.player.pos.z) / 10 * k; const q = g.yaw - Math.PI; let u = a * Math.cos(q) - b * Math.sin(q), v = a * Math.sin(q) + b * Math.cos(q); const n = Math.hypot(u, v), m = S / 2 - 15; if (n > m) { u *= m / n; v *= m / n; } this.house(c, S / 2 + u, S / 2 + v, 9); }
     c.fillStyle = '#fff8e6'; c.strokeStyle = '#10282b'; c.lineWidth = 2; c.beginPath(); c.moveTo(S / 2, S / 2 - 9); c.lineTo(S / 2 + 6.5, S / 2 + 7); c.lineTo(S / 2, S / 2 + 3.5); c.lineTo(S / 2 - 6.5, S / 2 + 7); c.closePath(); c.fill(); c.stroke();
   }
+  house(c, x, y, s) { c.save(); c.translate(x, y); c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 1.1, -s * .05); c.lineTo(s * .72, -s * .05); c.lineTo(s * .72, s * .85); c.lineTo(-s * .72, s * .85); c.lineTo(-s * .72, -s * .05); c.lineTo(-s * 1.1, -s * .05); c.closePath(); c.lineWidth = s * .42; c.strokeStyle = '#10282b'; c.stroke(); c.fillStyle = '#9fd4f5'; c.fill(); c.fillStyle = '#10282b'; c.fillRect(-s * .2, s * .2, s * .4, s * .65); c.restore(); }
   big(g) {
     const e = $('mapc'), c = e.getContext('2d'); e.width = 560; e.height = 840; c.drawImage(this.map, 0, 0); c.font = '700 25px "Saira Condensed",sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
     const lab = (t, x, z, col = '#fff8e6') => { const [a, b] = this.px(x, z); c.lineWidth = 4; c.strokeStyle = '#10282b'; c.strokeText(t, a, b); c.fillStyle = col; c.fillText(t, a, b); }, dot = (x, z, col, r) => { const [a, b] = this.px(x, z); c.fillStyle = col; c.strokeStyle = '#10282b'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, r, 0, 7); c.fill(); c.stroke(); };
-    for (const b of g.buoys) dot(b.p[0], b.p[2], b.got ? '#7fe0d0' : '#3f6d6d', b.got ? 4.5 : 3); lab('Manhattan', -20, 1500); lab('Queens', 3100, 800); lab('The park', 0, -1330); lab('Queens Crossing', 1400, -440); lab('Downtown', 40, 3250);
-    dot(2410, -133, '#d8622c', 8); lab('Home', 2480, 40); dot(2018, -154, '#7a8f8a', 5); lab('Laundry', 2060, -470); dot(270, 360, '#1d3a3d', 7); lab('Almanac Spire', 270, 290); for (const m of g.marks) dot(m[0], m[2], '#ffc24a', 9); dot(g.player.pos.x, g.player.pos.z, '#ffffff', 7); lab('You', g.player.pos.x, g.player.pos.z - 110);
+    for (const b of g.buoys) dot(b.p[0], b.p[2], b.got ? '#7fe0d0' : '#3f6d6d', b.got ? 4.5 : 3); lab('Manhattan', -20, 1500); lab('Queens', 3100, 800); lab('The park', 0, -1330); lab('Queens Crossing', 1390, -560); lab('Downtown', 40, 3250);
+    this.house(c, ...this.px(2410, -133), 17); lab('Home', 2430, 220, '#bfe4fb'); dot(2018, -154, '#7a8f8a', 5); lab('Laundry', 1500, 260); dot(270, 360, '#1d3a3d', 7); lab('Almanac Spire', 270, 290); for (const m of g.marks) dot(m[0], m[2], '#ffc24a', 9); dot(g.player.pos.x, g.player.pos.z, '#ffffff', 7); if (Math.hypot(g.player.pos.x - 2410, g.player.pos.z + 133) > 420) lab('You', g.player.pos.x, g.player.pos.z - 110);
   }
 }
 // canvas panels used inside the headset

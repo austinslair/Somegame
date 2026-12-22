@@ -60,7 +60,7 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
 To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
 

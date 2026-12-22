@@ -388,7 +388,7 @@ export class City {
   }
   // two real storeys: hall and stairs in the middle, living room and laundry west, kitchen east, bedrooms and bath above
   #house() {
-    const { x0, x1, z0, z1, up: U } = HOUSE, I = S.INSIDE, G = S.GLOW, sid = 0xd9b45f, trim = 0xf0ead8, wood = 0x7a5a3a, dark = 0x3c2d20, cream = 0xe9dcb8, teal = 0x2f6b5e, rust = 0xb5532f, gold = 0xd9a03c, navy = 0x37597a, iron = 0x33413f, r = rng(77123), hues = [teal, rust, gold, navy, cream, 0x7b3650, 0x5f7f4a];
+    const { x0, x1, z0, z1, up: U } = HOUSE, I = S.INSIDE, G = S.GLOW, sid = 0x9cc3dc, trim = 0xf0ead8, wood = 0x7a5a3a, dark = 0x3c2d20, cream = 0xe9dcb8, teal = 0x2f6b5e, rust = 0xb5532f, gold = 0xd9a03c, navy = 0x37597a, iron = 0x33413f, r = rng(77123), hues = [teal, rust, gold, navy, cream, 0x7b3650, 0x5f7f4a];
     const N = { near: true, solid: false }, P = (x, y, z, a, b, c, col, st = I, solid = false) => this.prop(x, y, z, a, b, c, col, st, solid), hl = 2408.15, hr = 2411.65, sx = 2410.3, sz = -128.5, se = -136;
     const pane = (ax, p, a, b, lo, hi) => { this.panes.push([ax, p, a, b, lo, hi]); ax === 'z' ? this.solid(a, lo, p - .06, b, hi, p + .06) : this.solid(p - .06, lo, a, p + .06, hi, b); const m = (a + b) / 2, h = hi - lo; for (const q of [a, m, b]) ax === 'z' ? P(q, lo, p, q === m ? .06 : .14, h, .34, trim) : P(p, lo, q, .34, h, q === m ? .06 : .14, trim); for (const y of [lo - .07, (lo + hi) / 2, hi - .07]) ax === 'z' ? P(m, y, p, b - a + .2, y > lo && y < hi - .2 ? .06 : .14, .34, trim) : P(p, y, m, .34, y > lo && y < hi - .2 ? .06 : .14, b - a + .2, trim); };
     // outer walls, one storey at a time, with painted liners inside
@@ -402,7 +402,7 @@ export class City {
     pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', z1 - .12, 2413, 2416.6, .9, 2.9); pane('z', z1 - .12, 2413, 2416.6, 5.1, 6.9);
     this.opening(2403.8, 2406.4, U + .15, 6.9, z1 - .12);
     // clapboard shadow lines, corner boards, chimney, roof
-    for (let y = .5; y < 7.8; y += .5) { if (y < .8 || y > 3 && y < 5 || y > 7) this.box(x0 + .1, y, z1, 2408.4, y + .035, z1 + .03, 0xb08f45, 0, N), this.box(2410.3, y, z1, x1 - .1, y + .035, z1 + .03, 0xb08f45, 0, N); this.box(x0 - .03, y, z0, x0, y + .035, -133.2, 0xb08f45, 0, N); this.box(x1, y, z0, x1 + .03, y + .035, -133.2, 0xb08f45, 0, N); }
+    for (let y = .5; y < 7.8; y += .5) { if (y < .8 || y > 3 && y < 5 || y > 7) this.box(x0 + .1, y, z1, 2408.4, y + .035, z1 + .03, 0x7ba3bf, 0, N), this.box(2410.3, y, z1, x1 - .1, y + .035, z1 + .03, 0x7ba3bf, 0, N); this.box(x0 - .03, y, z0, x0, y + .035, -133.2, 0x7ba3bf, 0, N); this.box(x1, y, z0, x1 + .03, y + .035, -133.2, 0x7ba3bf, 0, N); }
     for (const x of [x0, x1]) for (const z of [z0, z1]) this.box(x - .12, 0, z - .12, x + .12, 7.8, z + .12, trim, 0, N);
     this.box(x0, 7.6, z0, x1, 7.8, z1, 0xd8cdb4, I); this.gables.push([x0 - .6, x1 + .6, z0 - .8, z1 + .8, 7.8, 3.6, 0x4a5a5c]); this.box(2415, 7.8, -137.6, 2416.2, 12.4, -136.4, 0x9c5a41, 0);
     // porch: its roof is the landing outside the bedroom window
@@ -443,7 +443,7 @@ export class City {
     this.box(2408.5, 0, z1 + 2.8, 2410.3, .05, -103, 0xa79c8b, 0, N); this.box(2402.4, 0, z1 + 3.2, 2408.3, .03, -103.4, 0x55702f, 0, N); this.box(2410.5, 0, z1 + 3.2, 2413.6, .03, -103.4, 0x55702f, 0, N); this.box(2414, 0, z1 + 3.2, 2417.6, .04, -103, 0x77756f, 0, N);
     for (const [a, b] of [[2402.4, 2408.3], [2410.5, 2413.6]]) { this.box(a, .35, -103.5, b, .43, -103.44, trim, 0, N); this.box(a, .75, -103.5, b, .83, -103.44, trim, 0, N); for (let x = a; x < b; x += .3) this.box(x, 0, -103.44, x + .14, 1, -103.38, trim, 0, N); this.solid(a, 0, -103.5, b, 1, -103.38); }
     P(2408, 0, -102.7, .1, 1.1, .1, wood, 0); P(2408, 1.1, -102.7, .3, .3, .5, rust, 0); this.tree(2404.4, -109, .85); this.tree(2412, -107, .5);
-    P(2415.8, .35, -112, 1.85, .65, 4.3, 0x3f6d72, 0, true); P(2415.8, 1, -112.2, 1.6, .55, 2.3, 0x1c2628, 0, true); for (const a of [-.85, .85]) for (const b of [-1.4, 1.4]) P(2415.8 + a, 0, -112 + b, .24, .66, .66, 0x15191a, 0);
+    this.solid(2414.85, 0, -114.3, 2416.75, 1.1, -109.7); this.solid(2415, 1.1, -114.1, 2416.6, 1.75, -111);
     P(2406.9, .32, -118.2, .06, .06, 1.7, rust, 0); for (const b of [-1, .95]) { P(2406.9, .02, -118.2 + b, .06, .62, .62, 0x15191a, 0); P(2406.9, .14, -118.2 + b, .07, .38, .38, 0x9aa3a3, 0); } P(2406.9, .4, -117.5, .7, .45, .8, gold, 0); P(2406.9, .35, -118.6, .06, .65, .06, rust, 0); P(2406.9, 1, -118.6, .22, .07, .32, dark, 0); P(2406.9, .8, -117.95, .6, .05, .05, iron, 0);
     this.points.push({ kind: 'wash', label: 'Wash your suit', x: 2403.8, y: 0, z: -137.9 }, { kind: 'suits', label: 'Change suit', x: 2406.4, y: U, z: -133.6 }, { kind: 'bed', label: 'Rest until later', x: 2404.9, y: U, z: -131.6 },
       { kind: 'window', win: this.windows.length - 1, label: 'Open the window', x: 2405.1, y: U, z: z1 }, { kind: 'talk', who: 'dalia', label: 'Talk to Dalia', x: 2413.9, y: 0, z: -137 }, { kind: 'talk', who: 'bash', label: 'Talk to Bash', x: 2405.7, y: 0, z: -118.4 });

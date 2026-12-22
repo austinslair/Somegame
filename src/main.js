@@ -8,6 +8,7 @@ import { Machines } from './enemies.js';
 import { Story, MISSIONS, RUNS, TALK } from './missions.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
+import { carGeo } from './cars.js';
 import { UI } from './ui.js';
 import { VR } from './vr.js';
 
@@ -50,6 +51,7 @@ class Game {
     // pitched roofs on the home block, one mesh for the lot
     { const v = [], k = [], cols = []; for (const [a, b, c, d, y, h, col] of this.city.gables) { let n = cols.indexOf(col); if (n < 0) n = cols.push(col) - 1; const m = (c + d) / 2, t = y + h, tri = (...p) => { for (const q of p) v.push(...q); for (let i = 0; i < p.length; i++) k.push(n); }, quad = (p, q, r, s) => tri(p, q, r, p, r, s); quad([a, y, d], [b, y, d], [b, t, m], [a, t, m]); quad([b, y, c], [a, y, c], [a, t, m], [b, t, m]); tri([b, y, d], [b, y, c], [b, t, m]); tri([a, y, c], [a, y, d], [a, t, m]); quad([a, y, c], [b, y, c], [b, y, d], [a, y, d]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(k, 1)); g.computeVertexNormals(); S.add(new THREE.Mesh(g, litMaterial(cols, [], { side: THREE.DoubleSide }))); }
+    { const m = new THREE.Mesh(carGeo('suv'), litMaterial([0x2f5f66, 0x10181b, 0x0c0d0e, 0xf6ecd2, 0xa81d10, 0xa9adad], [0, 0, 0, .8, .7])); m.position.set(2415.8, .04, -112); S.add(m); }   // the family car
     const folk = (c, x, y, z, a, sx, sy, inside = 1) => { const m = litMaterial(c); m.uniforms.uIn.value = inside; const o = new THREE.Mesh(this.view.person, m); o.position.set(x, y, z); o.scale.set(sx, sy, sx); o.rotation.y = a; S.add(o); return o; };
     folk([0x243b5a, 0x22252b, 0xb07a52, 0x5a2f1c], 2413.9, .05, -138, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
     folk([0xd8622c, 0x4a4f3a, 0x5d3a26, 0x15110f], 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike

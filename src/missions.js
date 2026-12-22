@@ -37,7 +37,7 @@ export const MISSIONS = [
     rings('Swing through the marker rings', () => [[540, 48, 420], [540, 40, 330], [540, 52, 240], [540, 42, 145], [540, 50, 50], [540, 40, -50], [540, 44, -150], [542, 36, -250]]),
     say([PRI, 'Harbour radio to whoever is flying. The Queens Crossing is clear. Mind the tower lights.']),
     rings('Cross the bridge to Queens', () => [[640, 22, -360], [820, 36, -360], [1080, 58, -360], [1180, 66, -345], [1385, 48, -360], [1590, 66, -345], [1800, 46, -355], [2040, 30, -350], [2220, 22, -330], [2345, 20, -200]]),
-    go('Go home to the yellow house', homeDoor, 7), say([DAL, 'I drove a ferry under that bridge ten minutes ago and saw you go over it. We are going to talk about that. Bring the suit in, it smells like a bilge.']) ] },
+    go('Go home to the light blue house', homeDoor, 7), say([DAL, 'I drove a ferry under that bridge ten minutes ago and saw you go over it. We are going to talk about that. Bring the suit in, it smells like a bilge.']) ] },
   { id: 2, name: 'Salt and Soap', brief: 'Clean the suit and find out who owns the machines.', start: homeDoor, time: 'dawn', steps: [
     say([DAL, 'Laundry room, back of the hall. Salt gets in the winches and your pulse charges at half speed. Your other suits are in the wardrobe upstairs. And helmet off at the table, please.']),
     use('Wash your suit in the laundry room', 'wash'), use('Pick a suit from the wardrobe upstairs', 'suits'),
