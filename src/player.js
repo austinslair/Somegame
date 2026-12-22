@@ -1,6 +1,6 @@
 // Movement: running, wall-running, two-line swinging, zipping, gliding, diving. Plain numbers only, so it is testable in Node.
 import { isLand } from './city.js';
-const G = 23, R = .4, H = 1.78, STEP = .65, BR = .17, UP = { x: 0, y: 1, z: 0 };
+const G = 18.5, R = .4, H = 1.78, STEP = .65, BR = .17, UP = { x: 0, y: 1, z: 0 };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 
 export class Player {
@@ -24,6 +24,20 @@ export class Player {
     if (!this.stick) { p.x += o.x * d; p.z += o.z * d; if (!this.grounded) p.y += y0 + o.y * d - this.reachOf(u.y); }
     b.u = { x: u.x, y: u.y, z: u.z }; if (!this.stick && turned && (was || this.tilted)) { const g = this.grounded; this.#limbs(g); this.grounded ||= g; }
   }
+  // Low and moving: hardly any grip, and the stick only leans you round. Drop into it off a fall and some of the fall becomes speed.
+  #slide(dt, i, W) {
+    const v = this.vel; let s = Math.hypot(v.x, v.z); if (!this.sliding) { this.sliding = true; const add = Math.min(9, Math.max(0, this.fell || 0) * .4) + (s > 2 && s < 9 ? 3 : 0); if (s > .8) { const k = (s + add) / s; v.x *= k; v.z *= k; s += add; } }
+    if (W && s > 1) { let d = Math.atan2(i.mx, i.mz) - Math.atan2(v.x, v.z); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) { const t = Math.sign(d) * Math.min(Math.abs(d), 1.3 * dt), c = Math.cos(t), n = Math.sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } }
+    const k = Math.exp(-dt * (s > 4 ? .28 : 1.1)); v.x *= k; v.z *= k; this.state = 'slide';
+  }
+  // Hands flat on something and pushing: your body goes the other way, one to one, and whatever speed your arms gave it is yours to keep.
+  #press(dt, q) {
+    const v = this.vel, p = this.pos, n = q.n, out = -(q.vx * n.x + q.vy * n.y + q.vz * n.z), r = v.x * n.x + v.y * n.y + v.z * n.z, want = Math.max(-.2, Math.min(13, out * 1.35)); if (r < want) { const a = want - r; v.x += n.x * a; v.y += n.y * a; v.z += n.z * a; }
+    const g = Math.min(1, dt * 14); for (const k of ['x', 'y', 'z']) { const t = -q['v' + k] * 1.2 + n[k] * out * 1.2, c = v[k] - n[k] * (v.x * n.x + v.y * n.y + v.z * n.z); v[k] += (t - c) * g * (Math.abs(n[k]) > .9 ? 0 : 1); }
+    const e = Math.min(.2, Math.max(0, q.deep - .01)) * Math.min(1, dt * 16); p.x += n.x * e; p.y += n.y * e; p.z += n.z * e; if (v.y > .6) this.grounded = false; this.air = Math.max(this.air, .2);
+  }
+  // over the top: up past the edge you are hanging from, then a step in
+  vault(n, top) { this.over = { n, top, t: 1.1 }; const h = Math.max(.1, top + .3 - this.pos.y); this.vel.y = Math.max(this.vel.y, Math.sqrt(2 * 12.5 * h)); this.vel.x = -n.x * 1.5; this.vel.z = -n.z * 1.5; this.grounded = false; this.climbing = false; this.emit('mantle'); }
   #limbs(was) {
     const { u, L } = this.body, p = this.pos, v = this.vel, B = this.city.cb, n = Math.max(3, Math.ceil(L / .3)), half = L / 2 - BR;
     for (let it = 0; it < 4; it++) {
@@ -106,12 +120,14 @@ export class Player {
     for (let q = 0; q < steps; q++) {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
         const dx = w.x / s, dy = w.y / s, dz = w.z / s, a = c.ray(p.x + n.x * .5, p.y + n.y * .5, p.z + n.z * .5, dx, dy, dz, left + .38);
+        if (a && a.ny < 0 && dy > .3 && Math.abs(n.y) < .5 && a.o >= 0) { const B = c.cb, o = a.o, f = n.x ? (n.x > 0 ? B[o + 3] : B[o]) : n.z > 0 ? B[o + 5] : B[o + 2], over = Math.abs(f - (n.x ? p.x : p.z)); if (over < .85) { if (n.x) p.x = f; else p.z = f; p.y = B[o + 1] + .08; this.step = .3; continue; } }
         if (a) { // an inside corner, or the pavement: carry on up the next surface
           Object.assign(p, { x: a.x, y: a.y, z: a.z }); if (a.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x += n.x * (R + .05); p.z += n.z * (R + .05); Object.assign(this.vel, { x: n.x * s * .6, y: 0, z: n.z * s * .6 }); this.emit('unstick'); return; }
           Object.assign(w, { x: n.x * s, y: n.y * s, z: n.z * s }); this.stick = { x: a.nx, y: a.ny, z: a.nz }; this.turnN++; continue;
         }
         p.x += dx * left; p.y += dy * left; p.z += dz * left;
         const g = c.ray(p.x + n.x * .4, p.y + n.y * .4, p.z + n.z * .4, -n.x, -n.y, -n.z, .75); if (g) { Object.assign(p, { x: g.x, y: g.y, z: g.z }); continue; }
+        if (dy < -.3 && Math.abs(n.y) < .5) { const b = c.ray(p.x + n.x * .1, p.y - .1, p.z + n.z * .1, -n.x, 0, -n.z, 1); if (b && Math.abs(b.ny) < .5) { Object.assign(p, { x: b.x, y: b.y, z: b.z }); continue; } }
         // past an edge. Running takes you off it; walking takes you round it.
         if (i.runOff && s > 6.5 && !i.climb) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, true); }
         const e = c.ray(p.x - n.x * .22 + dx * .12, p.y - n.y * .22 + dy * .12, p.z - n.z * .22 + dz * .12, -dx, -dy, -dz, 1.1);
@@ -138,8 +154,9 @@ export class Player {
       else { v.x = -n.x * 2 + (n.x ? 0 : i.mx * 5); v.z = -n.z * 2 + (n.z ? 0 : i.mz * 5); v.y = into > .3 ? 8 : 0; this.state = 'cling'; this.move(dt); if (this.wallT < -.05 || this.grounded) { if (v.y > 1) v.y = 6; this.cling = null; } return; }
     }
     if (this.dodge > .28) { /* keep dash velocity */ }
+    else if (this.grounded && i.dive && !i.jump && Math.hypot(v.x, v.z) > 2) { if (this.body.L > 1.1) this.tilt(UP, 1.05); this.#slide(dt, i, W); }
     else if (this.grounded) {
-      const top = 15 * mag, k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * 15 - v.x) * k; v.z += (i.mz * 15 - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
+      this.sliding = false; if (this.body.L < 1.7) this.tilt(UP, H); const top = 15 * mag, k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * 15 - v.x) * k; v.z += (i.mz * 15 - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
       if (i.jump) { v.y = 12.2; this.grounded = false; this.emit('jump'); }
     } else {
       this.air += dt;
@@ -186,26 +203,29 @@ export class Player {
   #vr(dt, i, W) {
     const v = this.vel; this.hands = i.hands; this.arm = i.arm; this.zip = this.cling = null;
     if (i.climb) { const m = this.climbing ? 1 : .3; v.x += (i.climb.x - v.x) * m; v.y += (i.climb.y - v.y) * m; v.z += (i.climb.z - v.z) * m; this.climbing = true; this.state = 'climb'; this.grounded = false; this.air = 1; return this.move(dt); }
-    this.climbing = false; const sw = this.swinging;
+    this.climbing = false; const sw = this.swinging; if (!this.grounded) this.sliding = false;
+    if (this.over) { const o = this.over; o.t -= dt; if (this.pos.y > o.top + .02) { v.x = -o.n.x * 3.4; v.z = -o.n.z * 3.4; this.over = null; } else { v.x = -o.n.x * 1.5; v.z = -o.n.z * 1.5; if (o.t < 0) this.over = null; } }
     if (this.dodge > .28) { /* keep dash velocity */ }
+    else if (this.grounded && !i.jump && (i.slide || this.body.u.y < .6)) this.#slide(dt, i, W);
     else if (this.grounded) {
-      const s = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * (s > 9 ? 1.5 : W ? 9 : 12)); v.x += (i.mx * 6.5 - v.x) * k; v.z += (i.mz * 6.5 - v.z) * k; this.state = W ? 'run' : 'idle'; // fast landings slide
+      this.sliding = false; const s = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * (s > 9 ? 1.5 : W ? 9 : 12)); v.x += (i.mx * 6.5 - v.x) * k; v.z += (i.mz * 6.5 - v.z) * k; this.state = W ? 'run' : 'idle'; // fast landings slide
       if (i.jump) { v.y = 9.5; this.grounded = false; this.emit('jump'); }
     } else if (i.glide && !sw && this.air > .22) { this.air += dt; this.#glide(dt, i, W); }
     else {
-      this.air += dt; this.state = sw ? 'swing' : i.dive ? 'dive' : 'air'; v.y -= (i.dive && !sw ? 27 : 16.5) * dt;
+      this.air += dt; this.state = sw ? 'swing' : i.dive ? 'dive' : 'air'; v.y -= (i.dive && !sw ? 24 : sw ? 14.5 : v.y > 0 ? 12.5 : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * Math.min(1, dt * 1.5);   // light on the way up, lighter on the way down
       if (W) { // the stick steers: it bends your path, builds a little speed, and brakes when held against you
         const mag = Math.min(1, Math.hypot(i.mx, i.mz)), s = Math.hypot(v.x, v.z), dir = Math.atan2(i.mx, i.mz), along = s > .5 ? (v.x * i.mx + v.z * i.mz) / s : mag; if (s > 3) { let d = dir - Math.atan2(v.x, v.z); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) { const t = Math.sign(d) * Math.min(Math.abs(d), (sw ? .75 : 1.25) * mag * dt), c = Math.cos(t), n = Math.sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } }
         const a = along < -.2 ? 9 : (sw ? 3.5 : 9) * Math.max(0, Math.min(1, ((sw ? 26 : 15) - s) / 8)); v.x += i.mx * a * dt; v.z += i.mz * a * dt;
       }
       const sp = this.speed; if (sp > 42) { const k = 1 - Math.min(.5, (sp - 42) * .02 * dt); v.x *= k; v.y *= k; v.z *= k; }
     }
+    if (i.press) for (const q of i.press) this.#press(dt, q);
     this.#draw(dt, i);
     for (let q = 0; q < 2; q++) {
       const l = this.lines[q], h = i.hands[q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
       if (i.haul?.[q]) { l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7; v.y += dy / d * i.haul[q] * 9; v.z += dz / d * i.haul[q] * 7; }
       // a hard pull near the top of a wall carries you over the edge
-      if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(33 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
+      if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(27 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
     }
     this.move(dt);
   }
@@ -267,7 +287,7 @@ export class Player {
 
   move(dt) {
     const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / .32)), h = dt / n, was = this.grounded;
-    this.rad = this.tilted ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
+    this.rad = this.tilted || this.climbing ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
     this.grounded = false; this.onG = was && v.y <= 1.2; let fall = v.y;
     for (let k = 0; k < n; k++) {
       p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
@@ -281,7 +301,7 @@ export class Player {
     }
     if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const y = p.y; p.y -= .06; this.#collide(was); if (!this.grounded) p.y = y; }   // still lying on it?
     if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { p.y = g.y; this.grounded = true; v.y = 0; } }
-    if (this.grounded) { if (!was) { this.emit('land', -fall); this.air = 0; } if (p.y > -1) { this.safeT = (this.safeT || 0) + dt; if (this.safeT > 1) { this.safeT = 0; Object.assign(this.safe, p); } } }
+    if (this.grounded) { if (!was) { this.fell = -fall; this.emit('land', -fall); this.air = 0; } if (p.y > -1) { this.safeT = (this.safeT || 0) + dt; if (this.safeT > 1) { this.safeT = 0; Object.assign(this.safe, p); } } }
     if (p.y < this.sea - .6) { this.emit('splash'); const s = this.safe; this.place(s.x, s.y + .1, s.z); }
   }
   #collide(was) {

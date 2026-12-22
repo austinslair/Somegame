@@ -198,8 +198,8 @@ export class City {
         this.#breezeway(a, b, c, e, gapY, 7, color, r);
         this.box(a, gapY + 7, b, c, t, e, color, style, { seed });
       } else this.box(a, y, b, c, t, e, color, style, { seed });
-      if (style !== S.GLASS && style !== S.RIBBON) for (const [lo, hi, k] of [[-1.4, -1.2, .12], [-.8, -.3, .28], [-.3, .12, .6]]) this.box(a - k, t + lo, b - k, c + k, t + hi, e + k, color, 0, { near: true, solid: false });
-      for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b, a + .3, e], [c - .3, b, c, e]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true, solid: false });
+      if (style !== S.GLASS && style !== S.RIBBON) for (const [lo, hi, k] of [[-1.4, -1.2, .12], [-.8, -.3, .28], [-.3, .12, .6]]) this.box(a - k, t + lo, b - k, c + k, t + hi, e + k, color, 0, { near: true, solid: k > .5 });
+      for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b, a + .3, e], [c - .3, b, c, e]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true });
       y = t; top = t; inset = ins;
     }
     this.#roof(x0 + inset, z0 + inset, x1 - inset, z1 - inset, top, r, tall, color);
@@ -221,7 +221,7 @@ export class City {
   }
   #escape(cx, z, side, h) {
     const I = 0x23272a; for (let y = 5; y < h - 3; y += 3.8) {
-      for (let q = 0; q < 3; q++) this.prop(cx, y, z + side * (.25 + q * .48), 5, .05, .34, I); for (const q of [.5, .95]) { this.prop(cx, y + q, z + side * 1.42, 5, .05, .05, I); for (const s of [-1, 1]) this.prop(cx + s * 2.47, y + q, z + side * .72, .05, .05, 1.4, I); }
+      for (let q = 0; q < 3; q++) this.prop(cx, y, z + side * (.25 + q * .48), 5, .05, .34, I); this.solid(cx - 2.5, y - .05, Math.min(z, z + side * 1.45), cx + 2.5, y + .05, Math.max(z, z + side * 1.45)); this.solid(cx - 2.5, y, Math.min(z + side * 1.38, z + side * 1.46), cx + 2.5, y + .98, Math.max(z + side * 1.38, z + side * 1.46)); for (const q of [.5, .95]) { this.prop(cx, y + q, z + side * 1.42, 5, .05, .05, I); for (const s of [-1, 1]) this.prop(cx + s * 2.47, y + q, z + side * .72, .05, .05, 1.4, I); }
       for (let k = 0; k <= 6; k++) this.prop(cx - 2.47 + k * 4.94 / 6, y, z + side * 1.42, .035, .97, .035, I); for (const s of [-1, 1]) this.prop(cx + s * 2.2, y - .7, z + side * .5, .06, .72, .06, I);
       if (y + 3.8 < h - 3) { const d = Math.floor(y / 3.8) % 2 ? 1 : -1; for (let k = 0; k < 7; k++) this.prop(cx + d * (-1.5 + k * .44), y + .25 + k * .54, z + side * 1.05, .4, .05, .5, I); }
     }
@@ -232,7 +232,7 @@ export class City {
     // stair head, vents, and either a water tank or a mast
     this.box(x0 + w * .2, y, z0 + d * .3, x0 + w * .2 + 4, y + 3, z0 + d * .3 + 4, color, 0, { near: true });
     for (let k = 0; k < 3; k++) this.prop(x0 + 3 + r() * (w - 6), y, z0 + 3 + r() * (d - 6), 1.5 + r() * 2, 1.1, 1.5 + r(), 0x8a8f90, 0, true);
-    if (!tall && r() < .4) this.chunk(x0, z0).tanks.push(x0 + w * .72, y, z0 + d * .65, .9 + r() * .35);
+    if (!tall && r() < .4) { const X = x0 + w * .72, Z = z0 + d * .65, k = .9 + r() * .35; this.chunk(x0, z0).tanks.push(X, y, Z, k); this.solid(X - 1.7 * k, y + 2.6 * k, Z - 1.7 * k, X + 1.7 * k, y + 6.6 * k, Z + 1.7 * k); for (const a of [-1.2, 1.2]) for (const b of [-1.2, 1.2]) this.solid(X + a * k - .15, y, Z + b * k - .15, X + a * k + .15, y + 2.6 * k, Z + b * k + .15); }
     if (y > 170 && r() < .6) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, m = 18 + r() * 34;
       this.box(cx - 3, y, cz - 3, cx + 3, y + m * .3, cz + 3, 0x6e7a80, 0);

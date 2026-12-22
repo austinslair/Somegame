@@ -31,7 +31,7 @@ export function faceGeo(lite = false) {
 export const faceMaterial = () => litMaterial([0xa87150, 0xd9d4cb, 0x2a1b12, 0x17110d, 0x8c5344, 0x1b1d20, 0x8f9797], [], { side: THREE.DoubleSide });
 
 // ---- gloves. Palm, five jointed fingers and a cuff in one mesh. Fingers point along -z, palm faces down, `s` is +1 for a right hand.
-const FING = [ // base x,y,z, yaw, roll, lengths, thickness
+export const FING = [ // base x,y,z, yaw, roll, lengths, thickness
   [[-.0315, .001, -.043], .07, 0, [.043, .026, .021], .0108], [[-.0105, .004, -.047], .015, 0, [.047, .03, .022], .0112], [[.0105, .002, -.045], -.04, 0, [.044, .028, .021], .0107], [[.0305, -.002, -.039], -.12, 0, [.035, .021, .019], .0095], [[-.0335, -.0105, .012], .6, .85, [.029, .025, .019], .0116]];
 export function gloveGeometry(s = 1) {
   const P = [], N = [], K = [], F = [], push = (g, slot, f = -1, m) => { let q = g.index ? g.toNonIndexed() : g.clone(); if (m) q.applyMatrix4(m); const a = q.attributes.position, n = q.attributes.normal, flip = s < 0; for (let i = 0; i < a.count; i += 3) for (const j of flip ? [0, 2, 1] : [0, 1, 2]) { const k = i + j; P.push(a.getX(k) * (flip ? -1 : 1), a.getY(k), a.getZ(k)); N.push(n.getX(k) * (flip ? -1 : 1), n.getY(k), n.getZ(k)); K.push(typeof slot === 'function' ? slot(a.getX(i) + a.getX(i + 1) + a.getX(i + 2), a.getY(i) + a.getY(i + 1) + a.getY(i + 2), n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) : slot); F.push(f); } };

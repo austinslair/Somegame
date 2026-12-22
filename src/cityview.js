@@ -150,7 +150,7 @@ export class CityView {
       varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;vec3 r=reflect(V,n);float sh=sunLit(vP,vec3(0.,1.,0.));
         vec3 col=shadeO(vC,n,vP,sh,.95)*mix(.45,1.,smoothstep(.1,.75,vP.y));
         float fr=.05+.95*pow(1.-abs(dot(V,n)),4.);float sk=smoothstep(-.1,.25,r.y);vec3 env=mix(vec3(.05,.05,.05)+uBounce*.5,skyBase(vec3(r.x,abs(r.y),r.z)),sk);
-        float gl=vG<-.5?.55:vG>.25&&vG<.35?.3:vG>.35&&vG<.5?.5:0.;col+=env*(gl*.35+fr*gl*1.6);col+=pow(max(dot(r,uSun),0.),70.)*uSunCol*gl*3.*sh;
+        float gl=vG<-.5?.4:vG>.25&&vG<.35?.3:vG>.35&&vG<.5?.5:0.;col+=env*(gl*(vG<-.5?.14:.35)+fr*gl*1.6);col+=pow(max(dot(r,uSun),0.),70.)*uSunCol*gl*3.*sh;
         if(vG>.5)col=vC*(.3+1.9*uLit);col=fogged(col,vP);float alpha=1.;${END}}`;
     this.cars = new THREE.Group(); this.group.add(this.cars); this.carN = []; let k = 0;
     for (const [name, [a, b]] of Object.entries(kinds)) { const set = all.slice(Math.floor(a * all.length), Math.floor(b * all.length)), full = this.#inst(carGeo(name), set.length, i => set[i]), lite = this.#inst(carGeo(name, true), set.length, i => set[i]), m = new THREE.Mesh(full, mat(vs, fs, { uniforms: { uKind: { value: k++ } } })); m.userData = { full, lite }; m.frustumCulled = false; this.cars.add(m); this.carN.push(set.length);
