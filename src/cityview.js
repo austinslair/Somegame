@@ -1,7 +1,7 @@
 // Draws the city. Each 540 m chunk is one instanced draw for buildings and one for street-level detail.
 import * as THREE from 'three';
 import { mat, merge, M, END, U, litMaterial } from './shading.js';
-import { bike } from './props.js';
+import { bike, DECOR } from './props.js';
 import { carGeo } from './cars.js';
 import { CHUNK, BRIDGE, landPolygons, isLand } from './city.js';
 
@@ -14,10 +14,20 @@ void main(){
   vec3 n=normalize(vN),V=vP-cameraPosition;float dist=length(V);V/=dist;float st=vS.x,seed=vS.y;vec3 col;float alpha=1.;
   float sh=sunLit(vP,n);
   if(st>8.5){col=vC*(1.1+1.5*uLit);}
-  else if(st>7.5){float o=smoothstep(0.,.35,min(vL.y,vZ.y-vL.y));vec3 c8=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.8);
-    if(vZ.y<.1&&n.y>.5){vec2 tl=abs(fract(vP.xz/1.2)-.5);c8*=(.86+.2*h21(floor(vP.xz/1.2)))*(1.-.25*step(.48,max(tl.x,tl.y))*(1.-smoothstep(10.,40.,dist)));o=1.;}
-    else if(abs(n.y)<.5&&vZ.y>4.){c8*=mix(.72,1.,step(1.15,vP.y))*(1.-.3*smoothstep(.05,.03,abs(vP.y-1.15)));}float d=max(dot(n,normalize(vec3(.35,.8,.45))),0.)*.45+max(dot(n,normalize(vec3(-.6,.2,-.5))),0.)*.18;
-    col=c8*(vec3(1.,.8,.58)*(.30+d)+uAmb*.35)*mix(.72,1.,o);}
+  else if(st>7.5){ // indoors: timber, plaster, tile and cloth, lit by warm lamps and a little of the sky outside
+    vec3 a=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.84);float big=max(vZ.x,max(vZ.y,vZ.z)),px=max(fwidth(vP.x)+fwidth(vP.z),fwidth(vP.y));float fine=1.-smoothstep(.004,.03,px);
+    bool flr=n.y>.5&&vZ.y<.2&&vZ.x>3.&&vZ.z>3.;float brown=smoothstep(.45,.75,(a.r-a.b)/max(a.r,.01))*step(a.g,a.r)*step(a.b,a.g);float gloss=.04;
+    if(flr){ if(brown>.4){float row=floor(vP.x/.19);vec2 q=vec2(vP.x/.19,vP.z/1.7+h11(row)*7.);float id=h21(vec2(row,floor(q.y)));float gr=vn(vec2(vP.x*60.,vP.z*2.6+id*40.));a*=.72+.42*id+.16*gr*fine;vec2 e=abs(fract(q)-.5);a*=1.-.5*max(step(.475,e.x),step(.497,e.y))*fine;gloss=.16;}
+      else{vec2 q=vP.xz/.62;float ck=mod(floor(q.x)+floor(q.y),2.);a*=mix(.78,1.12,ck)*(.94+.12*vn(vP.xz*3.));vec2 e=abs(fract(q)-.5);a*=1.-.35*step(.484,max(e.x,e.y))*fine;gloss=.2;} }
+    else if(brown>.4){vec3 L=vL;float g=vZ.x>vZ.y&&vZ.x>vZ.z?vn(vec2(L.x*2.2,(L.y+L.z)*46.)):vZ.z>vZ.y?vn(vec2(L.z*2.2,(L.y+L.x)*46.)):vn(vec2(L.y*2.2,(L.x+L.z)*46.));a*=.86+.28*mix(.5,g,fine);gloss=.08;}
+    else if(big>4.)a*=.95+.07*vn(vP.xz*2.+vP.y*3.);
+    float o=1.;if(!flr){float e=min(vL.y,vZ.y-vL.y);o=mix(.66,1.,smoothstep(0.,vZ.y>2.5?.5:.12*vZ.y,e));}
+    float y=clamp((vP.y-floor(vP.y/200.)*200.)/6.,0.,1.);
+    vec2 lp=fract(vP.xz/vec2(4.2,5.2))-.5;float pool=exp(-dot(lp,lp)*5.);
+    float key=max(dot(n,normalize(vec3(.3,.86,.42))),0.),fill=max(dot(n,normalize(vec3(-.55,.25,-.6))),0.),up=max(-n.y,0.);
+    float eve=.45+.55*uLit;vec3 lamp=vec3(1.,.74,.46)*(.16+key*(.34+.5*pool)+fill*.16+up*.24)*eve;vec3 sky=(uAmb*(.42+.3*fill+.18*key)+uSunCol*.05)*(1.-.45*y*0.);
+    col=a*(lamp+sky)*o;
+    vec3 rf=reflect(V,n);float fr=gloss+(1.-gloss)*pow(1.-max(dot(-V,n),0.),5.);col+=fr*gloss*3.*(vec3(1.,.78,.52)*(.12+.5*pool)*eve+uHor*.25)*(flr?1.:.4);}
   else {
     vec3 a=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.74)*1.08;
     if(st>.5&&abs(n.y)<.5){
@@ -110,11 +120,14 @@ varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2
 const skyMat = () => mat(`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(position*5000.+cameraPosition,1.);gl_Position=p.xyww;}`, `
 varying vec3 vD;float fbm(vec2 p){return vn(p)*.5+vn(p*2.1+3.)*.27+vn(p*4.3+7.)*.15+vn(p*9.+1.)*.08;}
 void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
-  float s=max(dot(d,uSun),0.);col+=uSunCol*smoothstep(.99955,.9998,s)*5.*(1.-uRain);
+  float s=max(dot(d,uSun),0.);vec3 disc=uSunCol*smoothstep(.99955,.9998,s)*5.;
+  if(uNight>.5){float m=smoothstep(.99935,.99945,s);vec3 mr=normalize(cross(uSun,vec3(0.,1.,0.)));vec2 mp=vec2(dot(d,mr),dot(d,cross(mr,uSun)))*70.;disc=vec3(.95,.97,1.)*m*(.62+.4*vn(mp*1.4+3.))+vec3(.2,.26,.4)*pow(s,500.)*.7;}
+  col+=disc*(1.-uRain);
   if(d.y>.01){vec2 q=d.xz/(d.y+.12);
-    float st=step(.9972,h21(floor(d.xz/(1.+d.y)*340.)))*uStars*smoothstep(.05,.3,d.y);col+=st*.6;
+    vec2 sg=d.xz/(1.+d.y)*300.;vec2 sc=floor(sg);float sh1=h21(sc);vec2 so=fract(sg)-.5-(vec2(h21(sc+7.),h21(sc+13.))-.5)*.6;float st=step(.985,sh1)*smoothstep(.16*h11(sh1*99.)+.05,.0,length(so))*(.55+.45*sin(uTime*(1.+3.*h11(sh1*7.))+sh1*90.));
+    float mw=exp(-pow(dot(d,normalize(vec3(.6,.25,-.75)))*3.4,2.));col+=(st*(1.3+mw)*mix(vec3(.8,.9,1.),vec3(1.,.85,.7),h11(sh1*31.))+vec3(.05,.05,.075)*mw*(.4+.8*vn(d.xz*9.)))*uStars*smoothstep(.03,.28,d.y);
     float c=fbm(q*1.15+uTime*.006),c2=fbm(q*1.15+uTime*.006+uSun.xz*.12);float m=smoothstep(1.-uCloud*.9,1.25-uCloud*.6,c+.24)*smoothstep(.01,.16,d.y);
-    float l=clamp(.55+(c-c2)*4.,0.,1.);vec3 cc=mix(uHor*.62+uAmb*.25,uHor*.8+uSunCol*.24,l);col=mix(col,cc,m*.85);}
+    float l=clamp(.55+(c-c2)*4.,0.,1.);float ns=pow(max(dot(d,uSun),0.),3.);vec3 cc=mix(uHor*.62+uAmb*.25,uHor*.8+uSunCol*.24,l)+uGlow*(.25+.75*l)*(.35+ns);col=mix(col,cc,m*.85);}
   float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 
 const CARS = /* glsl */`
@@ -142,10 +155,13 @@ export class CityView {
       for (let i = 0; i < n; i++) { const s = arr[i * 4 + 3]; q.makeRotationY(i * 2.4).scale(new THREE.Vector3(s, s, s)); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); }
       im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, h / 2, c.z), CHUNK * .8 + h / 2); this.group.add(im); return im;
     };
+    const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uLit: U.uLit, uPx: { value: 600 } }, vertexShader: 'uniform float uLit,uPx;varying float a;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;float d=-p.z;gl_PointSize=min(uPx*4.6/max(d,1.),uPx*.5);a=smoothstep(.12,.75,uLit)*(1.-smoothstep(260.,420.,d));if(a<.01)gl_Position.z=-9.*gl_Position.w;}', fragmentShader: 'varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;float g=pow(max(0.,1.-r),2.6);gl_FragColor=vec4(vec3(1.,.66,.32)*g*a*.95,1.);}' }); this.haloM = hm;
+    const halos = (arr, c) => { if (!arr.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 6, c.z), CHUNK * .75); const m = new THREE.Points(g, hm); m.renderOrder = 8; this.group.add(m); return m; };
+    this.makeBoxes = make; this.rooms = new Map(); this.decorG = {}; this.decorM = {}; for (const [k, [g, p]] of Object.entries(DECOR)) { this.decorG[k] = g(); this.decorM[k] = litMaterial(p, [0, 0, 0, 2.6], { side: THREE.DoubleSide }); this.decorM[k].uniforms.uIn.value = .85; }
     const bikeG = bike(true), bikeM = [0xb5402c, 0x2c6a86, 0x2b2f31, 0xd9a03c].map(c => litMaterial([c, 0x15181a, 0xaab2b4, 0x3a2a1f, 0xe9dcb8, 0xe8e0c8, 0x9a2418])); let bn = 0;
     const parked = (arr, c) => { if (!arr.length) return null; const n = arr.length / 4, im = new THREE.InstancedMesh(bikeG, bikeM[bn++ % 4], n), q = new THREE.Matrix4(); for (let i = 0; i < n; i++) { q.makeRotationY(arr[i * 4 + 3]); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); } im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 1, c.z), CHUNK * .75); this.group.add(im); return im; };
     for (const c of city.chunks.values()) this.chunks.push({
-      x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, near: c.near.length ? make(c.near, c, c.top + 8) : null, trees: inst(c.trees, treeG, treeM, c, 14), tanks: inst(c.tanks, tankG, tankM, c, 60), bikes: parked(c.bikes, c),
+      x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, near: c.near.length ? make(c.near, c, c.top + 8) : null, trees: inst(c.trees, treeG, treeM, c, 14), tanks: inst(c.tanks, tankG, tankM, c, 60), bikes: parked(c.bikes, c), halo: halos(c.lamps, c),
     });
 
     // land, sea, sky
@@ -226,6 +242,10 @@ export class CityView {
     this.keep = new THREE.InstancedMesh(this.person, this.keepM, 24); this.keep.frustumCulled = false; this.group.add(this.keep); this.keepT = 0;
   }
 
+  #dress(q) {
+    const s = this.city.dress(q), out = [], m = this.makeBoxes(s.box, q, 8); m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(q.x, 3, q.z), q.r + 4); out.push(m); const M4 = new THREE.Matrix4();
+    for (const [k, a] of Object.entries(s.decor)) { const n = a.length / 4, im = new THREE.InstancedMesh(this.decorG[k], this.decorM[k], n); for (let i = 0; i < n; i++) { M4.makeRotationY(a[i * 4 + 3]); M4.setPosition(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); im.setMatrixAt(i, M4); } im.boundingSphere = m.geometry.boundingSphere; this.group.add(im); out.push(im); } this.rooms.set(q, out);
+  }
   // lighten the scene in steps if a headset cannot hold its frame rate
   trim(n) { this.trimmed = n; this.nearD = [330, 230, 150][n]; this.farD = [3200, 2300, 1600][n]; this.cars.children.forEach((m, i) => { m.geometry.instanceCount = Math.floor(this.carN[i] * [.42, .25, .15][n]); }); this.walkers.geometry.instanceCount = [220, 120, 60][n]; }
   quality(q) { this.trimmed = 0;   // 0 headset/phone, 1 balanced, 2 high
@@ -237,9 +257,12 @@ export class CityView {
     U.uCam.value.copy(p);
     for (const c of this.chunks) {
       const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - CHUNK / 2, near = d < this.nearD && p.y < 520;
-      if (c.main) c.main.visible = d < this.farD; if (c.near) c.near.visible = near; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < this.nearD * 2; if (c.trees) c.trees.visible = d < this.nearD * 1.7;
+      if (c.main) c.main.visible = d < this.farD; if (c.near) c.near.visible = near; if (c.halo) c.halo.visible = d < 380 && U.uLit.value > .12; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < this.nearD * 2; if (c.trees) c.trees.visible = d < this.nearD * 1.7;
     }
     const low = p.y < 260; this.cars.visible = p.y < 420; this.walkers.visible = low && p.y < 160;
+    // dress the nearest rooms, one per frame, and pack away the ones you leave
+    if ((this.roomT = (this.roomT || 0) - dt) < 0) { this.roomT = .4; const R = this.q ? 62 : 44; this.want = p.y > 60 ? [] : this.city.rooms.filter(q => Math.abs(q.x - p.x) < 90 && Math.abs(q.z - p.z) < 90).map(q => [Math.hypot(q.x - p.x, q.z - p.z) - q.r, q]).filter(q => q[0] < R).sort((a, b) => a[0] - b[0]).slice(0, this.q ? 12 : 7).map(q => q[1]); for (const [q, o] of this.rooms) if (!this.want.includes(q) && Math.hypot(q.x - p.x, q.z - p.z) > R + q.r + 25) { for (const m of o) { this.group.remove(m); m.isInstancedMesh ? m.dispose() : m.geometry.dispose(); } this.rooms.delete(q); } }
+    const next = this.want?.find(q => !this.rooms.has(q)); if (next) this.#dress(next);
     if ((this.keepT -= dt) < 0) {
       this.keepT = .7; const a = []; for (const q of this.city.people) { const d = (q[0] - p.x) ** 2 + (q[2] - p.z) ** 2; if (d < 19000) a.push([d, q]); }
       a.sort((x, y) => x[0] - y[0]); this.keep.count = Math.min(24, a.length); const m = new THREE.Matrix4();

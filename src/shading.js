@@ -1,24 +1,27 @@
 // Shared light, sky, fog and shadow code. Every material in the game uses this one model,
 // so the city, the hero and the water always agree about the time of day.
 import * as THREE from 'three';
+import { toHalf } from './shadow.js';
 
 export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(.5, .4, .6).normalize() }, uSunCol: { value: new THREE.Color() },
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
-  uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 },
+  uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 },
   uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
 };
 
 export const COMMON = /* glsl */`
-uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uCells;
+uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells;uniform float uShK,uNight;uniform vec3 uGlow;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 skyBase(vec3 d){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);
   vec3 c=mix(uHor,uTop,1.-pow(1.-y,2.6));
+  float az=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);c+=uGlow*exp(-y*5.5)*(.18+.82*az*az*az);        // the band of colour round a low sun
+  c+=vec3(.16,.1,.055)*uNight*exp(-y*7.)*.55;                                                                       // city light on the haze
   return c+uSunCol*(.10*pow(s,5.)+.22*pow(s,40.))*(1.-.7*uRain);}
 float sunLit(vec3 p,vec3 n){vec2 uv=(p.xz+n.xz*3.5-vec2(-1300.,-4200.))/vec2(5600.,8400.);
-  float s=texture2D(uShadow,uv).r;return smoothstep(-3.,1.,p.y+n.y*1.-s);}
+  float s=mix(texture2D(uShadow,uv).r,texture2D(uShadowB,uv).r,uShK);return smoothstep(-3.,1.,p.y+n.y*1.-s);}
 vec3 fogged(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;
   float h=exp(-max(p.y,0.)*.0022);float f=1.-exp(-pow(d*uFog,1.25)*(.45+.55*h));
   vec3 a=skyBase(normalize(vec3(v.x,max(v.y,.02)*.6+.02,v.z)));return mix(c,a,f);}
@@ -26,7 +29,7 @@ vec3 shade(vec3 alb,vec3 n,vec3 p,float sh){
   float ao=mix(.62,1.,smoothstep(0.,46.,p.y));
   vec3 amb=mix(uBounce,uAmb,n.y*.5+.5)*ao;
   float d=max(dot(n,uSun),0.);
-  vec3 lamp=vec3(1.,.62,.3)*uLit*.34*exp(-max(p.y,0.)*.13);
+  vec3 lamp=vec3(1.,.6,.29)*uLit*(.62*exp(-max(p.y,0.)*.15)+.07*exp(-max(p.y,0.)*.03));
   return alb*(amb+uSunCol*d*sh+lamp);}
 vec3 tone(vec3 c){c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
 vec4 cellAt(vec2 p){return texture2D(uCells,(floor(p/vec2(180.,90.))-vec2(-8.,-46.)+.5)/vec2(34.,93.));}
@@ -40,33 +43,46 @@ export function mat(vs, fs, o = {}) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...rest });
 }
 
-// ---- time of day
-const C = (r, g, b) => new THREE.Color(r, g, b);
-export const TIMES = {
-  dawn:  { sun: [.86, .23, -.42], sunCol: C(2.5, 1.45, .8), top: C(.16, .32, .52), hor: C(.95, .66, .47), amb: C(.42, .5, .62), bounce: C(.3, .24, .2), lit: .35, fog: .00034, cloud: .5, stars: 0, rain: 0 },
-  day:   { sun: [.45, .72, .5], sunCol: C(2.5, 2.25, 1.9), top: C(.09, .27, .58), hor: C(.55, .72, .82), amb: C(.44, .56, .7), bounce: C(.24, .23, .21), lit: .04, fog: .00026, cloud: .42, stars: 0, rain: 0 },
-  gold:  { sun: [-.8, .27, .46], sunCol: C(2.9, 1.55, .72), top: C(.13, .25, .44), hor: C(1.0, .6, .33), amb: C(.4, .44, .56), bounce: C(.32, .22, .16), lit: .45, fog: .00032, cloud: .52, stars: 0, rain: 0 },
-  night: { sun: [-.35, .6, -.6], sunCol: C(.2, .28, .42), top: C(.008, .016, .04), hor: C(.075, .085, .12), amb: C(.07, .09, .14), bounce: C(.06, .05, .045), lit: 1, fog: .0003, cloud: .4, stars: 1, rain: 0 },
-  storm: { sun: [.4, .55, .5], sunCol: C(.35, .42, .46), top: C(.09, .13, .15), hor: C(.25, .32, .33), amb: C(.3, .37, .4), bounce: C(.13, .14, .14), lit: .75, fog: .0008, cloud: .95, stars: 0, rain: 1 },
-};
+// ---- time of day. Colours are keyed by hour and blended; the sun and moon follow real arcs.
+//  hour  sun or moon light      zenith             horizon            sky light          bounce             glow              lamps haze    cloud stars
+const KEYS = [
+  [0,     .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1],
+  [4.7,   .34, .46, .68,         .014, .027, .07,   .09, .1, .16,      .12, .15, .23,     .085, .075, .072,   .02, .01, .02,    1,    .0003,  .42, .9],
+  [5.6,   .02, .02, .03,         .045, .075, .18,   .26, .2, .27,      .17, .18, .28,     .1, .09, .1,       .5, .16, .12,     .8,   .00033, .45, .35],
+  [6.3,   .75, .3, .13,          .09, .16, .32,     .68, .42, .38,     .28, .29, .38,     .18, .14, .13,     .75, .28, .1,     .55,  .00036, .5,  .05],
+  [7.4,   2.4, 1.35, .72,        .13, .29, .52,     .86, .64, .5,      .4, .47, .6,       .3, .24, .2,       .3, .13, .04,     .2,   .00034, .5,  0],
+  [9.5,   2.6, 2.1, 1.6,         .1, .28, .57,      .6, .73, .8,       .43, .54, .68,     .26, .24, .21,     0, 0, 0,          .05,  .00028, .45, 0],
+  [12.5,  2.5, 2.28, 1.95,       .085, .27, .59,    .54, .72, .83,     .44, .56, .7,      .24, .23, .21,     0, 0, 0,          .03,  .00025, .42, 0],
+  [16,    2.7, 2.1, 1.5,         .1, .27, .54,      .64, .7, .7,       .43, .52, .64,     .28, .24, .2,      .05, .02, 0,      .06,  .00028, .46, 0],
+  [18,    2.9, 1.5, .66,         .12, .24, .45,     .92, .6, .38,      .39, .42, .54,     .32, .22, .16,     .35, .14, .03,    .35,  .00032, .52, 0],
+  [18.9,  1.9, .66, .22,         .1, .14, .33,      .82, .42, .33,     .31, .29, .42,     .25, .16, .14,     .95, .3, .07,     .65,  .00034, .55, .03],
+  [19.5,  .03, .02, .03,         .06, .075, .22,    .44, .24, .33,     .22, .2, .33,      .14, .11, .13,     .85, .2, .13,     .88,  .00033, .52, .2],
+  [20.4,  .1, .14, .22,          .02, .034, .1,     .15, .12, .21,     .11, .12, .2,      .07, .06, .07,     .16, .04, .07,    1,    .0003,  .45, .7],
+  [21.6,  .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1],
+  [24,    .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1]];
+const NAMED = { dawn: 6.75, day: 12.3, gold: 18.1, night: 22.2, storm: 15 }, RISE = 5.85, SET = 19.45;
 export class Daylight {
   constructor(city) {
-    this.city = city; const r = city.raster();
-    this.buf = new Uint16Array(r.w * r.h);
-    this.tex = new THREE.DataTexture(this.buf, r.w, r.h, THREE.RedFormat, THREE.HalfFloatType);
-    this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; U.uShadow.value = this.tex;
-    const cd = new Uint8Array(city.cells.length * 4); city.cells.forEach((v, i) => { cd[i * 4] = v; cd[i * 4 + 3] = 255; });
-    U.uCells.value = new THREE.DataTexture(cd, 34, 93); U.uCells.value.needsUpdate = true;
+    this.city = city; const r = city.raster(), tex = () => { const t = new THREE.DataTexture(new Uint16Array(r.w * r.h), r.w, r.h, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; return t; };
+    this.tex = [tex(), tex()]; U.uShadow.value = this.tex[0]; U.uShadowB.value = this.tex[1]; this.side = 0; this.last = new THREE.Vector3(9, 9, 9); this.minutes = 24; this.wet = this.wetTo = 0;
+    const cd = new Uint8Array(city.cells.length * 4); city.cells.forEach((v, i) => { cd[i * 4] = v; cd[i * 4 + 3] = 255; }); U.uCells.value = new THREE.DataTexture(cd, 34, 93); U.uCells.value.needsUpdate = true;
+    try { this.worker = new Worker(new URL('./shadow-worker.js', import.meta.url), { type: 'module' }); this.worker.postMessage({ raster: { H: r.H, w: r.w, h: r.h, c: r.c } }); this.worker.onmessage = e => { this.busy = false; if (!this.void) this.#show(e.data); this.void = false; }; this.worker.onerror = () => { this.worker = null; this.busy = false; }; } catch { this.worker = null; }
     this.set('gold');
   }
-  set(name) {
-    if (this.name === name) return; this.name = name;
-    const t = TIMES[name]; U.uSun.value.set(...t.sun).normalize();
-    U.uSunCol.value.copy(t.sunCol); U.uTop.value.copy(t.top); U.uHor.value.copy(t.hor); U.uAmb.value.copy(t.amb); U.uBounce.value.copy(t.bounce);
-    U.uLit.value = t.lit; U.uFog.value = t.fog; U.uCloud.value = t.cloud; U.uStars.value = t.stars; U.uRain.value = t.rain;
-    const s = this.city.shadow(U.uSun.value.x, U.uSun.value.y, U.uSun.value.z), b = this.buf, half = THREE.DataUtils.toHalfFloat;
-    for (let i = 0; i < s.length; i++) b[i] = s[i] ? half(s[i]) : 0;
-    this.tex.needsUpdate = true;
+  get name() { return this.wetTo > .5 ? 'storm' : Object.keys(NAMED).slice(0, 4).reduce((a, b) => Math.abs(NAMED[b] - this.hour) < Math.abs(NAMED[a] - this.hour) ? b : a); }
+  get clock() { const m = Math.floor(this.hour * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60 / 5) * 5).padStart(2, '0')}`; }
+  set(name) { this.hour = NAMED[name]; this.wetTo = name === 'storm' ? 1 : 0; this.wet = this.wetTo; this.#paint(); this.void = this.busy; const t = toHalf(this.city.shadow(...this.dir.toArray())); for (const q of this.tex) { q.image.data.set(t); q.needsUpdate = true; } this.last.copy(this.dir); }
+  #show(half) { this.side ^= 1; const t = this.tex[this.side]; t.image.data.set(half); t.needsUpdate = true; }
+  #paint() {
+    const h = this.hour % 24; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++; const a = KEYS[i], b = KEYS[i + 1], f = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0]))), k = f * f * (3 - 2 * f), v = a.map((x, n) => x + (b[n] - x) * k), w = this.wet, tmp = this.tmp ||= new THREE.Color(), C = (u, n, wet) => u.value.setRGB(v[n], v[n + 1], v[n + 2]).lerp(tmp.setRGB(...wet).multiplyScalar(.15 + .85 * (1 - v[22])), w);
+    C(U.uSunCol, 1, [.35, .42, .46]); C(U.uTop, 4, [.09, .13, .15]); C(U.uHor, 7, [.25, .32, .33]); C(U.uAmb, 10, [.3, .37, .4]); C(U.uBounce, 13, [.13, .14, .14]); U.uGlow.value.setRGB(v[16], v[17], v[18]).multiplyScalar(1 - w);
+    U.uLit.value = v[19] + (.75 - v[19]) * w * (v[19] < .75 ? 1 : 0); U.uFog.value = v[20] + .0005 * w; U.uCloud.value = v[21] + (.95 - v[21]) * w; U.uStars.value = v[22] * (1 - w); U.uNight.value = v[22]; U.uRain.value = w;
+    const up = h > RISE && h < SET, t = up ? (h - RISE) / (SET - RISE) : ((h - SET + 24) % 24) / (24 - SET + RISE), q = t * Math.PI, d = U.uSun.value; d.set(Math.cos(q), Math.max(.075, Math.sin(q) * (up ? .92 : .8)), up ? .42 : -.5).normalize(); this.dir = d;
+  }
+  update(dt) {
+    if (this.minutes > 0) this.hour = (this.hour + dt * 24 / (this.minutes * 60)) % 24; this.wet += Math.sign(this.wetTo - this.wet) * Math.min(Math.abs(this.wetTo - this.wet), dt * .25); this.#paint();
+    const k = U.uShK; k.value += Math.sign(this.side - k.value) * Math.min(Math.abs(this.side - k.value), dt / 1.6);
+    if (!this.busy && Math.abs(this.side - k.value) < .01 && this.dir.angleTo(this.last) > (this.worker ? .02 : .12)) { this.last.copy(this.dir); if (this.worker) { this.busy = true; this.worker.postMessage({ sun: this.dir.toArray() }); } else this.#show(toHalf(this.city.shadow(...this.dir.toArray()))); }
   }
 }
 

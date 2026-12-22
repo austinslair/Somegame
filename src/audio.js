@@ -33,6 +33,8 @@ export class Sound {
     else if (k === 'wash') this.hiss(500, 2.2, .18, .8, 'bandpass', 1.8);
     else if (k === 'splash') this.hiss(700, .8, .35, .5, 'lowpass', .3);
     else if (k === 'sling') { this.tone(95, .5, 'sawtooth', .16, 4); this.tone(210, .35, 'triangle', .2, .4); this.hiss(700, .6, .22, .7, 'bandpass', 3); }
+    else if (k === 'clang') { this.tone(310, .22, 'square', Math.min(.12, .012 * x), .8); this.tone(733, .3, 'triangle', Math.min(.12, .012 * x), .97); this.hiss(1900, .08, Math.min(.2, .02 * x)); }
+    else if (k === 'bend') this.tone(240, .07, 'triangle', .06, .7);
     else if (k === 'mantle') this.hiss(500, .2, .12, .8, 'bandpass', 2);
     else if (k === 'window') { this.hiss(420, .32, .12, 3, 'bandpass', 1.6); this.tone(170, .1, 'triangle', .12, .6); }
     else if (k === 'maskOn') { this.hiss(900, .16, .14, 1); this.tone(520, .1, 'sine', .06, 1.5, this.c.currentTime + .1); this.tone(1040, .16, 'sine', .05, 0, this.c.currentTime + .2); }

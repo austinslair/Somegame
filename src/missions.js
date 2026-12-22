@@ -52,7 +52,7 @@ export const MISSIONS = [
     fight('Clear the roof', g => g.city.roofNear(120, 2830, 60, 200), [[3, 0], [2, 1], [3, 1]]), say([INE, 'They have rivets sorted by size in here. What are they building?'], [ALM, 'A WALL.']) ] },
   { id: 5, name: 'Runaway Load', brief: 'Catch forty tonnes of steel with no driver.', start: [-180, 0, -230], time: 'storm', steps: [
     say([BAS, "Nico! I'm on the bike behind a flatbed that just ran every light. There is nobody driving it. Nobody! Hit it or hook it, I'll keep people off the road!"]),
-    { text: 'Stop the truck: strike it or yank it', start(g) { this.k = new Truck(g.foes, -174, -180); g.foes.list.push(this.k); g.heat = 1; }, done(g) { g.mark([[this.k.pos.x, 3, this.k.pos.z]]); this.status = `${this.k.hp} hits left`; if (!this.k.alive) { g.heat = 0; return true; } if (this.k.pos.z > 3300) return 'fail'; } },
+    { text: 'Stop the truck: strike it or hook it', start(g) { this.k = new Truck(g.foes, -174, -180); g.foes.list.push(this.k); g.heat = 1; }, done(g) { g.mark([[this.k.pos.x, 3, this.k.pos.z]]); this.status = `${this.k.hp} hits left`; if (!this.k.alive) { g.heat = 0; return true; } if (this.k.pos.z > 3300) return 'fail'; } },
     say([BAS, 'I pedalled forty blocks. You owe me a sandwich and a winch.'], [INE, 'It was heading for the river, Bash. They all are.']) ] },
   { id: 6, name: 'The Long Span', brief: 'The bridge is losing its hangers. Hold it together.', start: [1040, 34, -352], time: 'storm', steps: [
     say([TEO, "They're unbolting the Crossing with people on it! Clamp the hangers, kid!"]),
@@ -104,7 +104,7 @@ export class Story {
   begin(m, side = false) { const g = this.g; g.foes.clear(); g.sea = -4; this.m = m; this.side = side; this.i = -1; if (m.time) g.day.set(m.time); g.ui.title(m.name, m.brief || ''); if (m.begin) { const p = m.begin(g); g.player.place(...p); } this.next(); }
   run(r) { this.begin({ name: r.name, brief: 'Clear every ring before time runs out.', run: r, steps: [rings('Line run', r.make, r.limit)] }, true); }
   next() { const g = this.g; this.cur?.stop?.(g); this.i++; const s = this.m.steps[this.i]; if (!s) return this.finish(); this.cur = Object.assign(Object.create(s), { status: '' }); g.mark([]); this.cur.start(g); g.checkpoint = { ...g.player.pos }; }
-  finish() { const g = this.g, m = this.m, side = this.side; this.m = this.cur = null; g.mark([]); g.heat = 0; g.ui.title(side ? 'Run cleared' : 'Mission complete', m.name); g.sound.play('done'); if (!side) g.completed(m.id); }
+  finish() { this.g.day.wetTo = 0; const g = this.g, m = this.m, side = this.side; this.m = this.cur = null; g.mark([]); g.heat = 0; g.ui.title(side ? 'Run cleared' : 'Mission complete', m.name); g.sound.play('done'); if (!side) g.completed(m.id); }
   stop() { this.cur?.stop?.(this.g); this.m = this.cur = null; this.g.foes.clear(); this.g.rings([], 0); this.g.mark([]); this.g.heat = 0; this.g.sea = -4; }
   retry() { const g = this.g; if (!this.m) return; const s = this.i; this.cur?.stop?.(g); g.foes.clear(); const c = g.checkpoint; g.player.place(c.x, c.y + .1, c.z); this.i = s - 1; this.cur = null; this.next(); }
   update(dt) {

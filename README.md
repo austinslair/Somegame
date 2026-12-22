@@ -28,6 +28,9 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
 - Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
 - A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
+- Lines with real behaviour: they wrap around corners, drape on the ground, stretch under load, and can drag, swing, throw or tie objects and machines. String one between two points and walk it
+- A moving sun and moon with dawn, dusk, night skies and street light; the length of a day is a setting
+- Cafes, diners, bookshops, florists, galleries, arcades, grocers and lobbies, dressed as you come near
 - Six polyester suits with a twill weave and sheen, five kinds of weather and light, sound and music generated in code
 
 ## Controls
@@ -41,7 +44,9 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Jump, glide | Space, hold | A, hold | A, hold |
 | Dive | C | RB | right stick down |
 | Strike | left mouse or J | X | punch |
-| Yank a machine | F | Y | trigger while aiming at it |
+| Grab a thing or machine | F, then click to throw | Y, then X | cast a line at it, or grip it in your hand |
+| Tie a line | T | D-pad left | press the stick with a line out |
+| Haul up a line | | | grip your line with the other hand |
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |
 | Use | R | D-pad up | X |
@@ -56,14 +61,15 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 - Every building is one instanced box. A 540 m chunk is one draw call, plus one more for street detail when you are close.
 - Windows, rooms behind the glass, roads and crossings are computed in shaders, so there are no textures to load.
-- Sun shadows for the whole city come from one height sweep that takes about 30 ms, then cost one texture read per pixel.
+- Sun and moon shadows for the whole city come from one height sweep, run in a worker as the sun moves, then cost two texture reads per pixel.
+- Shop interiors are laid out from a seed and only built for the few rooms nearest you.
 - Traffic and pedestrians are moved entirely on the GPU.
 - Collision and line casting use a flat grid over about 100,000 boxes; 100,000 rays take roughly 50 ms.
 - Flat screens lower their resolution, then detail, to hold the frame rate. VR uses the fast preset and fixed foveation.
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
 To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
 

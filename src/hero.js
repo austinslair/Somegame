@@ -48,7 +48,7 @@ export class Hero {
       this.arm.push(a); this.fore.push(f); this.leg.push(l); this.shin.push(h);
     }
     this.cur = new Float32Array(16); this.phase = 0; this.strikeT = 0; this.suit(SUITS[0]);
-    this.blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false })); scene.add(this.blob);
+    this.blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); scene.add(this.blob);
   }
   suit(s) { const u = this.mat.uniforms.pal.value; s.c.forEach((c, i) => u[i].set(c)); this.helmet = headGeo(s.head); this.current = s; this.mask(this.masked); }
   mask(on) { this.masked = on; this.headMesh.geometry = on ? this.helmet : this.bare; this.carry.geometry = this.helmet; this.carry.visible = !on; }
@@ -76,8 +76,15 @@ export class Hero {
     this.arm[0].rotation.set(q[2], 0, -q[3]); this.arm[1].rotation.set(q[4], 0, -q[5]); this.fore[0].rotation.x = q[6]; this.fore[1].rotation.x = q[7];
     this.leg[0].rotation.x = q[8]; this.leg[1].rotation.x = q[9]; this.shin[0].rotation.x = q[10]; this.shin[1].rotation.x = q[11];
     for (const f of this.fin) { f.visible = q[15] > .1; f.scale.set(q[15], 1, 1); }
+    // Feet: find the floor under each sole, bend the knee where it is higher, and set the hips so nothing sinks or floats
+    if (p.grounded || this.plant > .01) {
+      this.plant = (this.plant || 0) + ((p.grounded ? 1 : 0) - (this.plant || 0)) * Math.min(1, dt * 16); const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), sole = i => { const a = q[8 + i] + this.rp, b = a + q[10 + i], x = (i ? 1 : -1) * .095, y1 = -.43 * Math.cos(a), z1 = -.43 * Math.sin(a), at = (dy, dz) => [z1 + dy * Math.sin(b) + dz * Math.cos(b), y1 + dy * Math.cos(b) - dz * Math.sin(b)], h = at(-.49, -.085), t = at(-.49, .185); return { x, y: Math.min(h[1], t[1]) - .03 + this.body.position.y, z: (h[0] + t[0]) / 2 }; };
+      const S = [sole(0), sole(1)], G = S.map(o => { const wx = p.pos.x + o.x * cy + o.z * sy, wz = p.pos.z - o.x * sy + o.z * cy, f = city.floorBelow(wx, p.pos.y + .75, wz) - p.pos.y; return f > .62 || f < -.5 ? 0 : f; });
+      let drop = Math.min(...G.map((g, i) => S[i].y - g)); if (st !== 'idle') drop = Math.min(drop, 0) + Math.max(0, drop) * .55; this.sink = (this.sink || 0) + (drop - (this.sink || 0)) * Math.min(1, dt * 22); this.body.position.y -= this.sink * this.plant;
+      for (let i = 0; i < 2; i++) { const need = Math.max(0, Math.min(.5, G[i] - (S[i].y - this.sink))); this.lift ||= [0, 0]; this.lift[i] += (need - this.lift[i]) * Math.min(1, dt * 26); const u = this.lift[i] * this.plant; if (u > .003) { const e = Math.acos(Math.max(.2, 1 - u / .86)); this.leg[i].rotation.x -= e; this.shin[i].rotation.x += e * 2; } }
+    }
     const fl = Math.min(1.3, (Math.max(0, -v.y) * .03 + sp * .03)); this.tails.forEach((o, i) => { o.rotation.x += (.12 + fl * (st === 'dive' || st === 'glide' ? .2 : 1) + Math.sin(time * 9 + i * 2) * .06 * fl - o.rotation.x) * Math.min(1, dt * 8); });
-    const g = city.floorBelow(p.pos.x, p.pos.y + .5, p.pos.z), h = p.pos.y - g; this.blob.position.set(p.pos.x, g + .09, p.pos.z); this.blob.material.opacity = .38 * Math.max(0, 1 - h / 26); this.blob.scale.setScalar(1 + h * .05); this.blob.visible = this.root.visible && h < 26;
+    const g = city.floorBelow(p.pos.x, p.pos.y + .5, p.pos.z), h = p.pos.y - g; this.blob.position.set(p.pos.x, g + .025, p.pos.z); this.blob.material.opacity = .38 * Math.max(0, 1 - h / 26); this.blob.scale.setScalar(1 + h * .05); this.blob.visible = this.root.visible && h < 26;
   }
   hand(i, out) { return out.set(0, -.3, 0).applyMatrix4(this.fore[i].matrixWorld); }
 }

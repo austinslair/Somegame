@@ -1,3 +1,3 @@
 { "name": "longline", "version": "1.0.0", "private": true, "type": "module", "license": "MIT",
   "description": "An original open-world line-swinging game for the browser, with WebXR VR.",
-  "scripts": { "start": "node serve.mjs", "test": "node --test tests/city.test.mjs tests/vrswing.test.mjs" } }
+  "scripts": { "start": "node serve.mjs", "test": "node --test tests/city.test.mjs tests/vrswing.test.mjs tests/lines.test.mjs" } }
