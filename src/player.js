@@ -12,7 +12,7 @@ export class Player {
   }
   get speed() { return len3(this.vel.x, this.vel.y, this.vel.z); }
   get swinging() { return this.lines.some(l => l.on && !l.body); }
-  place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = null; }
+  place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
   drop() { for (const l of this.lines) l.on = l.vr = false; }
 
   // A swing needs something overhead. Sample a fan of rays ahead and score what they hit.
@@ -65,8 +65,10 @@ export class Player {
   wallNear(i, reach = 1.35) {
     const p = this.pos; let best = null, bs = 1e9; for (const y of [1, .3]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), h = this.city.ray(p.x, p.y + y, p.z, x, 0, z, reach); if (!h || h.ny) continue; const s = h.t - .45 * (x * (i.look3?.x ?? 0) + z * (i.look3?.z ?? 0)) + (y < 1 ? .3 : 0); if (s < bs) { bs = s; best = h; } } return best;
   }
-  stickTo(h) { this.drop(); this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
-  leave(vx, vy, vz) { const n = this.stick, p = this.pos; if (!n) return; p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  // drifting off a wall you keep facing the way you stood, until you land, stick, climb or cast
+  upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
+  stickTo(h) { this.drop(); this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
+  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; p.x += n.x * .95; p.y += n.y * .95 - .9; p.z += n.z * .95; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
   #onWall(dt, i) {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
@@ -85,7 +87,7 @@ export class Player {
         p.x += dx * left; p.y += dy * left; p.z += dz * left;
         const g = c.ray(p.x + n.x * .4, p.y + n.y * .4, p.z + n.z * .4, -n.x, -n.y, -n.z, .75); if (g) { Object.assign(p, { x: g.x, y: g.y, z: g.z }); continue; }
         // past an edge. Running takes you off it; walking takes you round it.
-        if (i.runOff && s > 10.4) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5); }
+        if (i.runOff && s > 6.5) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, true); }
         const e = c.ray(p.x - n.x * .22 + dx * .12, p.y - n.y * .22 + dy * .12, p.z - n.z * .22 + dz * .12, -dx, -dy, -dz, 1.1);
         if (e) { Object.assign(p, { x: e.x, y: e.y, z: e.z }); if (e.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x -= n.x * (R + .1); p.z -= n.z * (R + .1); Object.assign(this.vel, { x: -n.x * s * .7, y: 0, z: -n.z * s * .7 }); this.emit('unstick'); return; } Object.assign(w, { x: -n.x * s, y: -n.y * s, z: -n.z * s }); this.stick = { x: e.nx, y: e.ny, z: e.nz }; this.turnN++; }
         else { p.x -= dx * left; p.y -= dy * left; p.z -= dz * left; w.x = w.y = w.z = 0; }
@@ -98,6 +100,7 @@ export class Player {
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
     if (i.jump && !this.stick && !this.zip && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
+    if (this.keepN && (this.grounded || i.climb || this.zip || this.swinging)) this.upright();
     if (this.stick && !i.climb) return this.#onWall(dt, i); if (this.stick) this.leave(0, 0, 0);
     const v = this.vel, p = this.pos, mag = Math.hypot(i.mx, i.mz), W = mag > .1;
     if (i.hands) return this.#vr(dt, i, W);
@@ -150,13 +153,12 @@ export class Player {
     const p = this.pos, d = len3(p.x + hand.x - h.x, p.y + hand.y - h.y, p.z + hand.z - h.z);
     Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0 }); this.emit('line', i);
   }
-  letGo(i, assist = .6) {
-    const l = this.lines[i], v = this.vel; if (!l.on) return; l.on = l.vr = false; this.emit('release', i);
+  letGo(i) {   // you keep exactly the speed you had
+    const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; this.emit('release', i);
     if (this.sl) { if (this.swinging) { this.sl.wait = .3; return; } const q = this.sl; this.sl = null; if (this.grounded && q.c > .12) return this.sling(q.d, q.c); }
-    if (!this.swinging && !this.grounded && v.y > 1) { v.y += 1.6 * assist; const k = 1 + .035 * assist; if (this.speed < 50) { v.x *= k; v.z *= k; } }   // a nudge, not a launch: the speed is yours
   }
   #vr(dt, i, W) {
-    const v = this.vel, A = i.assist; this.hands = i.hands; this.arm = i.arm; this.zip = this.cling = null;
+    const v = this.vel; this.hands = i.hands; this.arm = i.arm; this.zip = this.cling = null;
     if (i.climb) { const m = this.climbing ? 1 : .3; v.x += (i.climb.x - v.x) * m; v.y += (i.climb.y - v.y) * m; v.z += (i.climb.z - v.z) * m; this.climbing = true; this.state = 'climb'; this.grounded = false; this.air = 1; return this.move(dt); }
     this.climbing = false; const sw = this.swinging;
     if (this.dodge > .28) { /* keep dash velocity */ }
@@ -166,11 +168,11 @@ export class Player {
     } else if (i.glide && !sw && this.air > .22) { this.air += dt; this.#glide(dt, i, W); }
     else {
       this.air += dt; this.state = sw ? 'swing' : i.dive ? 'dive' : 'air'; v.y -= (i.dive && !sw ? 27 : 16.5) * dt;
-      if (W) { const s = Math.hypot(v.x, v.z), cap = Math.max(12, s), a = sw ? 8 * Math.max(0, Math.min(1, (30 - s) / 10)) : 7; v.x += i.mx * a * dt; v.z += i.mz * a * dt; const n = Math.hypot(v.x, v.z); if (n > cap && !sw) { v.x *= cap / n; v.z *= cap / n; } }
-      const s = Math.hypot(v.x, v.z);
-      if (s > 5 && A > 0) { let d = Math.atan2(i.look.x, i.look.z) - Math.atan2(v.x, v.z); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.2) { const r = Math.max(-.5, Math.min(.5, d)) * A * dt * (sw ? 1.1 : .7), c = Math.cos(r), n = Math.sin(r), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } }   // drift toward where you look
-      if (sw && v.y < 0 && this.speed < 30) { const k = 1 + dt * .2 * A; v.x *= k; v.y *= k; v.z *= k; }
-      const sp = this.speed; if (sp > 32) { const k = 1 - Math.min(.5, (sp - 32) * .022 * dt); v.x *= k; v.y *= k; v.z *= k; }
+      if (W) { // the stick steers: it bends your path, builds a little speed, and brakes when held against you
+        const mag = Math.min(1, Math.hypot(i.mx, i.mz)), s = Math.hypot(v.x, v.z), dir = Math.atan2(i.mx, i.mz), along = s > .5 ? (v.x * i.mx + v.z * i.mz) / s : mag; if (s > 3) { let d = dir - Math.atan2(v.x, v.z); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) { const t = Math.sign(d) * Math.min(Math.abs(d), (sw ? .75 : 1.25) * mag * dt), c = Math.cos(t), n = Math.sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } }
+        const a = along < -.2 ? 9 : (sw ? 3.5 : 9) * Math.max(0, Math.min(1, ((sw ? 26 : 15) - s) / 8)); v.x += i.mx * a * dt; v.z += i.mz * a * dt;
+      }
+      const sp = this.speed; if (sp > 42) { const k = 1 - Math.min(.5, (sp - 42) * .02 * dt); v.x *= k; v.y *= k; v.z *= k; }
     }
     this.#draw(dt, i);
     for (let q = 0; q < 2; q++) {
@@ -178,8 +180,6 @@ export class Player {
       if (i.haul?.[q]) { l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7; v.y += dy / d * i.haul[q] * 9; v.z += dz / d * i.haul[q] * 7; }
       // a hard pull near the top of a wall carries you over the edge
       if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(33 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
-      // would this line drag you through the street? wind in a little, early and smoothly
-      if (A > 0 && !this.grounded && v.y < 0) { l.ft = (l.ft || 0) - dt; if (l.ft < 0) { l.ft = .12; l.floor = this.city.floorBelow(this.pos.x + v.x * .4, this.pos.y + 1, this.pos.z + v.z * .4); } const low = l.ay - l.len - h.y - l.floor; if (low < 4) l.len = Math.max(4, l.len - Math.min(20 * A + 3, (4 - low) * 3) * dt); }
     }
     this.move(dt);
   }
@@ -194,12 +194,16 @@ export class Player {
   #spring(l, q, h) {
     const f = this.hands[q], p = this.pos, v = this.vel; if (!f) return; const dx = p.x + f.x - l.ax, dy = p.y + f.y - l.ay, dz = p.z + f.z - l.az, d = len3(dx, dy, dz) || 1, nx = dx / d, ny = dy / d, nz = dz / d, ho = f.vx * nx + f.vy * ny + f.vz * nz; l.pull = ho;
     let r = v.x * nx + v.y * ny + v.z * nz; const add = a => { v.x += nx * a; v.y += ny * a; v.z += nz * a; r += a; };
-    if (this.onG && ho < .6 && l.t > .22) l.armed = true;   // on the ground, the flick of the cast is not a pull
-    if (!this.sl && (this.onG ? l.armed && ho > 1.7 : ho > .7 && l.t > .04)) { const want = -Math.min(6 + this.arm * 5, ho * this.arm); if (r > want) { add((want - r) * Math.min(1, h * 30)); if (this.onG && v.y > 1.2) { this.onG = false; p.y += .02; } } }   // arm strength
+    if (ho < .7 && l.t > .2) l.armed = true; l.hauled = Math.max(0, (l.hauled || 0) - h);   // the flick of the cast is not a pull
+    if (!this.sl && (this.onG ? l.armed && ho > 1.7 : l.armed && ho > 1.9)) {
+      l.hauled = .45;   // a deliberate yank, and the line winds in behind it
+      const want = -Math.min(6 + this.arm * 5, ho * this.arm); if (r > want) { add(Math.max(-(this.onG ? 200 : 25 + this.arm * 12) * h, (want - r) * Math.min(1, h * 10)));   // it builds over the stroke, so you feel the effort
+        if (this.onG && v.y > 1.2) { this.onG = false; p.y += .02; } } }   // arm strength
     if (this.onG) { l.len = d; if (!this.sl) l.tension = 0; return; }
-    if (d < l.len) { l.len = Math.max(d, l.len - 9 * h); l.tension = 0; return; }   // the winch quietly takes up slack
-    const e = d - l.len, K = 42, C = 5, cap = 72 * h, r0 = r, pullBack = Math.min(cap, K * e * h); add(-pullBack); if (r0 > 0) { const loss = Math.min(r0, C * r0 * h, cap - pullBack), t0 = Math.sqrt(Math.max(0, this.speed ** 2 - r * r)); add(-loss); if (t0 > 3) { const g = Math.min(1.05, Math.sqrt(1 + .75 * (r0 * r0 - (r0 - loss) ** 2) / (t0 * t0))), tx = v.x - nx * r, ty = v.y - ny * r, tz = v.z - nz * r; v.x = nx * r + tx * g; v.y = ny * r + ty * g; v.z = nz * r + tz * g; } }
-    const lim = 3 + l.len * .16; if (e > lim) { const o = e - lim; p.x -= nx * o; p.y -= ny * o; p.z -= nz * o; if (r > 0) add(-r); } l.tension = K * e;
+    if (d < l.len) { if (l.hauled > 0) l.len = Math.max(d, l.len - 24 * h); l.tension = l.stretch = 0; return; }   // slack is slack
+    // Elastic by length, like real cord: a long line gives metres, a short one bites. Lightly damped, so it stretches, holds, and gives the energy back.
+    const e = d - l.len, K = Math.max(8, Math.min(70, 560 / Math.max(6, l.len))), cap = 85 * h, back = Math.min(cap, K * e * h), r0 = r; add(-back); add(-Math.max(-cap, Math.min(cap - back, .42 * Math.sqrt(K) * r0 * h))); l.stretch = e / Math.max(6, l.len);
+    const lim = 4 + l.len * .2; if (e > lim) { const o = e - lim; p.x -= nx * o; p.y -= ny * o; p.z -= nz * o; if (r > 0) add(-r); } l.tension = K * e;   // metres per second squared: about 16 is your own weight
   }
   #swingForces(dt, i, W) {
     const v = this.vel, s = this.speed; this.state = 'swing'; v.y -= G * (v.y < 0 ? 1.18 : .92) * dt;

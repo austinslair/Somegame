@@ -7,6 +7,7 @@ export class Sound {
     const c = this.c; this.on = true; this.out = c.createGain(); this.out.gain.value = this.vol; const lim = c.createDynamicsCompressor(); this.out.connect(lim).connect(c.destination);
     const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
     const w = c.createBufferSource(); w.buffer = n; w.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.Q.value = .7; this.wg = c.createGain(); this.wg.gain.value = 0; w.connect(this.wf).connect(this.wg).connect(this.out); w.start();
+    const sn = c.createBufferSource(); sn.buffer = n; sn.loop = true; sn.playbackRate.value = .5; this.sf = c.createBiquadFilter(); this.sf.type = 'bandpass'; this.sf.Q.value = 7; this.sg = c.createGain(); this.sg.gain.value = 0; sn.connect(this.sf).connect(this.sg).connect(this.out); sn.start();   // cord under load
     this.mg = c.createGain(); this.mg.gain.value = this.music * .3; this.mg.connect(this.out); const dl = c.createDelay(1), fb = c.createGain(); dl.delayTime.value = .42; fb.gain.value = .38; this.echo = c.createGain(); this.echo.gain.value = .5; this.echo.connect(dl).connect(fb).connect(dl); dl.connect(this.mg);
     this.bar = 0; this.next = c.currentTime + .3;
   }
@@ -42,9 +43,10 @@ export class Sound {
     else if (k === 'maskOff') { this.hiss(1500, .3, .13, .8, 'bandpass', .35); this.tone(700, .16, 'sine', .05, .5); }
     else if (k === 'lift') { this.tone(520, .3, 'sine', .1); this.tone(660, .4, 'sine', .1, 0, this.c.currentTime + .18); }
   }
-  update(speed, air) {
+  update(speed, air, load = 0) {
     if (!this.on) return; const c = this.c, t = c.currentTime; this.out.gain.setTargetAtTime(this.vol, t, .1); this.mg.gain.setTargetAtTime(this.music * .55, t, .3);
     this.wg.gain.setTargetAtTime(Math.min(.32, (speed / 62) ** 2 * .42) + (air ? .015 : .004), t, .15); this.wf.frequency.setTargetAtTime(260 + speed * 19, t, .12);
+    { const k = Math.min(1, load / 70); this.sg.gain.setTargetAtTime(k * k * .5, t, .06); this.sf.frequency.setTargetAtTime(170 + k * 420, t, .05); }
     while (this.next < t + .4) this.#bar();
   }
   #bar() {   // two-second bars over a slow, original four-chord drone in D

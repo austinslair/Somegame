@@ -20,7 +20,7 @@ const phone = matchMedia('(pointer:coarse)').matches;
 
 class Game {
   constructor() {
-    const s = store.get(); this.set = { quality: phone ? 0 : 1, sens: 1, volume: .8, music: .5, comfort: true, smooth: false, vrAssist: .6, vrZip: 4.5, vrTilt: true, vrBody: true, vrCast: 0, vrDrones: true, dayMin: 24, vrHeight: 0, invert: false, vrScale: 1, ...s.set };
+    const s = store.get(); this.set = { quality: phone ? 0 : 1, sens: 1, volume: .8, music: .5, comfort: true, smooth: false, vrAssist: .6, vrZip: 4.5, vrTilt: true, vrHand: 22, vrBody: true, vrCast: 0, vrDrones: true, dayMin: 24, vrHeight: 0, invert: false, vrScale: 1, ...s.set };
     this.save = { mission: 1, suit: 'gannet', buoys: [], runs: {}, ...s.save }; this.grime = s.save?.grime ?? .55;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !phone, powerPreference: 'high-performance' }); r.xr.enabled = true; r.info.autoReset = true;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(68, 1, .12, 9000); this.scene.add(this.camera);
@@ -133,7 +133,7 @@ class Game {
     if (!this.playing) { const a = this.time * .035 + 2.2; this.camera.position.set(270 + Math.cos(a) * 520, 190 + Math.sin(a * .7) * 40, 260 + Math.sin(a) * 620); this.camera.lookAt(300, 150, 200); if (innerWidth > 800) this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * .16, 0, innerWidth, innerHeight); this.hero.root.visible = this.hero.blob.visible = false; this.view.update(this.camera.position, dt); return; }
     const [lx, ly] = this.inp.poll(dt); if (this.inp.take('pause')) { if (this.paused) this.menu(null); else this.menu('pause'); } if (this.inp.take('map')) this.menu(this.open === 'map' ? null : 'map');
     if (!this.paused || this.vr.on) this.#play(this.slow > 0 ? (this.slow -= dt, dt * .35) : dt, lx, ly, dt); else this.inp.flush();
-    this.sound.heat = this.heat || (this.foes.alive ? .7 : 0); this.sound.update(this.paused ? 0 : p.speed, !p.grounded); this.view.update(this.vr.on ? p.pos : this.camera.position, dt);
+    this.sound.heat = this.heat || (this.foes.alive ? .7 : 0); this.sound.update(this.paused ? 0 : p.speed, !p.grounded, this.paused ? 0 : Math.max(...p.lines.map(l => l.on ? (l.tension || 0) : 0))); this.view.update(this.vr.on ? p.pos : this.camera.position, dt);
   }
   #play(dt, lx, ly, real) {
     const p = this.player, I = this.inp, D = I.down; this.hitCool -= dt; this.yankT -= dt;
@@ -187,11 +187,11 @@ class Game {
     c.lookAt(c.position.x + v.x, c.position.y + v.y, c.position.z + v.z); const fov = (innerHeight > innerWidth ? 78 : 66) + Math.min(18, s * .32); if (Math.abs(c.fov - fov) > .1) { c.fov += (fov - c.fov) * Math.min(1, dt * 4); c.updateProjectionMatrix(); } this.hero.root.visible = this.camD > 1.1;
   }
   #ropes(dt) {
-    const p = this.player, A = V(), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.c.getWorldPosition(A); } return this.hero.hand(i, A); };
+    const p = this.player, A = V(), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.gl.localToWorld(A.set(0, .0315, .073)); } return this.hero.hand(i, A); };
     for (let i = 0; i < 2; i++) {
       const l = p.lines[i], D = this.drape[i]; if (!l.on) { l.age = 0; D.live = false; this.rope[i].visible = this.lift[i].visible = this.hook[i].visible = false; continue; } const a = hand(i).clone(), P = l.pts || [], e = P.length ? P[P.length - 1] : l, far = Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z); if (!l.age) D.start(a); l.age = (l.age || 0) + dt;
       const k = Math.min(1, l.age * 230 / Math.max(20, far) + .08), end = V(e.x, e.y, e.z).lerp(a, 1 - k), full = end.distanceTo(a), len = k < 1 ? full * 1.05 : l.loose || p.grounded && !p.sl && !l.body ? full * 1.035 + .2 : Math.max(full, Math.min(l.len, full * 1.6)), tight = len < full * 1.004 ? Math.min(1, (l.age - .15) * 3) : 0;
-      const N = D.step(a, end, len, dt, len > full * 1.02 && k >= 1 ? this.city : null, Math.max(0, tight)); this.#poly(this.rope[i], k < 1 ? N : [...N, ...[...P].reverse().slice(1), ...(P.length ? [l] : [])]);
+      const N = D.step(a, end, len, dt, len > full * 1.02 && k >= 1 ? this.city : null, Math.max(0, tight)); this.#poly(this.rope[i], k < 1 ? N : [...N, ...[...P].reverse().slice(1), ...(P.length ? [l] : [])], 1 / Math.sqrt(1 + (l.stretch || 0) * 5));
       this.lift[i].visible = !!l.drone; this.hook[i].visible = !l.drone; if (l.drone) { this.lift[i].position.set(l.x, l.y - Math.min(.5, (l.tension || 0) * .008), l.z); this.lift[i].rotation.y = this.time * .5; } else this.hook[i].position.copy(k < 1 ? end : l);
     }
     const r = this.rope[2]; r.visible = false; const line = (a, b) => { const n = 8, q = []; for (let i = 0; i <= n; i++) { const f = i / n; q.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - .25 * f * (1 - f), z: a.z + (b.z - a.z) * f }); } this.#poly(r, q); };
@@ -199,8 +199,8 @@ class Game {
     const C = this.bodies.cables; for (let i = 0; i < 12; i++) { const m = this.rope[3 + i], c = C[i]; m.visible = !!c; if (!c) continue; const a = this.bodies.end(c.a), b = this.bodies.end(c.b), d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), ride = p.wire === c, sag = c.sag || Math.sqrt(Math.max(0, c.len - d) * d * .375), q = []; const L = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, u = ride ? ((p.pos.x - a.x) * (b.x - a.x) + (p.pos.z - a.z) * (b.z - a.z)) / L : -1; for (let k = 0; k <= 18; k++) { const f = k / 18; q.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - sag * 4 * f * (1 - f) - (ride ? .06 * Math.max(0, 1 - Math.abs(f - u) * 9) : 0), z: a.z + (b.z - a.z) * f }); } this.#poly(m, q); }
   }
   // skin a run of points as a five-sided rope with a twist you can see up close
-  #poly(m, pts) {
-    m.visible = true; const w = this.vr.on ? .008 : .024, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal, n = pts.length, c = this.camera.getWorldPosition(this.cw ||= V()), d = this.rd ||= V(), s = this.rs ||= V(), u = this.ru ||= V();
+  #poly(m, pts, thin = 1) {
+    m.visible = true; const w = (this.vr.on ? .0065 : .024) * thin, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal, n = pts.length, c = this.camera.getWorldPosition(this.cw ||= V()), d = this.rd ||= V(), s = this.rs ||= V(), u = this.ru ||= V();
     for (let i = 0; i <= 24; i++) { const j = Math.min(i, n - 1), a = pts[j], b = pts[Math.min(j + 1, n - 1)], o = pts[Math.max(0, j - 1)]; d.set(b.x - o.x, b.y - o.y, b.z - o.z); s.set(-d.z, 0, d.x); if (s.lengthSq() < 1e-6) s.set(1, 0, 0); s.normalize(); u.crossVectors(s, d).normalize(); const g = w * (1 + Math.min(4, Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) * .03)); for (let k = 0; k < 5; k++) { const t = k * 1.2566 + j * .9, x = Math.cos(t), y = Math.sin(t), v = i * 5 + k; Q.setXYZ(v, s.x * x + u.x * y, s.y * x + u.y * y, s.z * x + u.z * y); P.setXYZ(v, a.x + Q.getX(v) * g, a.y + Q.getY(v) * g, a.z + Q.getZ(v) * g); } }
     P.needsUpdate = Q.needsUpdate = true;
   }
@@ -245,7 +245,7 @@ class Game {
     on('tomap', () => this.menu('map')); for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => { this.back = this.open || (this.playing ? 'pause' : 'home'); this.menu(b.dataset.open); }); for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { if (this.open === 'suits') { this.used.suits = (this.used.suits || 0) + 1; this.menu(null); } else if (this.open === 'map') this.menu(null); else this.menu(this.playing ? 'pause' : 'home'); });
     on('b-mask', () => this.setMask(!this.mask)); on('b-place', () => this.placeMask()); on('b-pause', () => this.menu('pause')); on('mini', () => this.menu('map')); on('say', () => this.ui.skip());
     const S = this.set, bind = (id, k, f) => { const e = $(id); if (e.type === 'checkbox') e.checked = S[k]; else e.value = S[k]; e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : +e.value; f?.(S[k]); this.persist(); }); };
-    bind('s-q', 'quality', q => this.view.quality(q)); bind('s-sens', 'sens', v => { this.inp.sens = v; }); bind('s-vol', 'volume', v => { this.sound.vol = v; }); bind('s-mus', 'music', v => { this.sound.music = v; }); bind('s-inv', 'invert'); bind('s-com', 'comfort'); bind('s-smo', 'smooth'); bind('s-day', 'dayMin', v => { this.day.minutes = v; }); bind('s-vr', 'vrScale'); bind('s-ht', 'vrHeight'); bind('s-as', 'vrAssist'); bind('s-zip', 'vrZip'); bind('s-tilt', 'vrTilt'); bind('s-body', 'vrBody'); bind('s-cb', 'vrCast'); bind('s-dr', 'vrDrones'); this.inp.sens = S.sens;
+    bind('s-q', 'quality', q => this.view.quality(q)); bind('s-sens', 'sens', v => { this.inp.sens = v; }); bind('s-vol', 'volume', v => { this.sound.vol = v; }); bind('s-mus', 'music', v => { this.sound.music = v; }); bind('s-inv', 'invert'); bind('s-com', 'comfort'); bind('s-smo', 'smooth'); bind('s-day', 'dayMin', v => { this.day.minutes = v; }); bind('s-vr', 'vrScale'); bind('s-ht', 'vrHeight'); bind('s-as', 'vrAssist'); bind('s-zip', 'vrZip'); bind('s-tilt', 'vrTilt'); bind('s-hand', 'vrHand'); bind('s-body', 'vrBody'); bind('s-cb', 'vrCast'); bind('s-dr', 'vrDrones'); this.inp.sens = S.sens;
     const ok = await this.vr.supported(); for (const id of ['vr1', 'vr2']) { const b = $(id); b.disabled = !ok; b.textContent = ok ? 'Enter VR' : 'VR needs a headset browser'; b.addEventListener('click', async () => { try { const go = this.vr.enter(); if (!this.playing) this.play(false); this.menu(null); await go; } catch (e) { this.menu('pause'); this.ui.toast('The headset did not start: ' + e.message); } }); }
   }
   #suits() {
