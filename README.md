@@ -35,8 +35,9 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | | Keyboard and mouse | Gamepad | VR |
 |---|---|---|---|
 | Swing | hold Shift or right mouse | right trigger | trigger, one line per hand |
-| Reel in | | | grip while a line is out |
-| Zip to a point | E | left trigger | grip with no line out |
+| Pull yourself | | | pull your arm while a line is out |
+| Zip or reel in | E | left trigger | add grip while a line is out |
+| Climb | run at a wall | run at a wall | grip the wall, hand over hand |
 | Jump, glide | Space, hold | A, hold | A, hold |
 | Dive | C | RB | right stick down |
 | Strike | left mouse or J | X | punch |
@@ -47,7 +48,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |
 
-Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning and a comfort vignette in Settings.
+Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap or smooth turning, swing assist, arm strength, a choice of cast button and a comfort vignette in Settings.
 
 ## How it stays fast
 

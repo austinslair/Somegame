@@ -1,4 +1,5 @@
-// WebXR: each hand fires its own line. Trigger casts, grip reels in, a fast fist hits, both arms pull you along.
+// WebXR. Point and squeeze to cast from either hand, pull with your arm, add grip to reel, let go to fly.
+// Grip a wall to climb it hand over hand. The physics lives in player.js (#vr and #spring).
 import * as THREE from 'three';
 import { gloveGeo, headGeo } from './hero.js';
 import { Panel } from './ui.js';
@@ -24,34 +25,47 @@ export class VR {
     s.addEventListener('end', () => { this.on = false; g.scene.add(g.camera); g.view.quality(this.oldQ); g.hero.root.visible = true; this.hud.visible = this.tag.mesh.visible = this.vig.visible = this.lid.visible = false; this.held = null; this.rig.position.set(0, 0, 0); this.rig.rotation.y = 0; g.yaw = this.turn + Math.PI; this.hands.forEach(h => { h.aim.visible = false; }); g.resize(); g.paused = true; g.menu('pause'); });
   }
   haptic(side, s, ms) { const h = this.hands.find(h => h.side === side); try { h?.src?.gamepad?.hapticActuators?.[0]?.pulse(s, ms); } catch { /* optional */ } }
-  cast(h) {   // ray from the hand, widening upward if it misses
-    const g = this.g; h.c.getWorldPosition(a); h.c.getWorldQuaternion(q); d.set(0, -.25, -1).normalize().applyQuaternion(q); const e = g.foes.target(a, d, 45, .13); if (e) return { foe: e };
-    for (const [x, y] of [[0, 0], [0, .06], [.07, .03], [-.07, .03], [0, .14], [.14, .1], [-.14, .1], [0, .24]]) { b.set(x, -.25 + y, -1).normalize().applyQuaternion(q); const r = g.city.ray(a.x, a.y, a.z, b.x, b.y, b.z, 130); if (r && r.t > 1.5) return r; } return null;
+  // exactly along the pointer, lightly steadied, with aim assist only when the shot would miss
+  cast(h) {
+    const g = this.g; h.c.getWorldPosition(a); h.c.getWorldQuaternion(q); d.set(0, 0, -1).applyQuaternion(q); h.dir = h.dir || d.clone(); h.dir.lerp(d, h.dir.angleTo(d) > .25 ? 1 : .45).normalize();
+    const e = g.foes.target(a, h.dir, 45, .1); if (e) return { foe: e }; return g.player.aim(a, h.dir, g.set.vrAssist, 170, g.set.vrDrones);
   }
+  // the hand relative to the body, in world directions, and how fast it is moving
+  #track(h, dt) {
+    const c = this.g.camera.position, L = this.lastHead || c, k = 1 / Math.max(dt, .004); a.copy(h.c.position).sub(h.p); a.x -= c.x - L.x; a.z -= c.z - L.z; a.multiplyScalar(k); if (a.length() > 9) a.set(0, 0, 0); a.applyAxisAngle(b.set(0, 1, 0), this.turn); h.raw = (h.raw || V()).copy(a); h.w = h.w || V(); h.w.lerp(a, .6); h.p.copy(h.c.position);
+    b.set(h.p.x - c.x, 0, h.p.z - c.z).applyAxisAngle(d.set(0, 1, 0), this.turn); h.off = { x: b.x, y: h.p.y, z: b.z, vx: h.w.x, vy: h.w.y, vz: h.w.z }; h.v.copy(h.w);
+  }
+  #touching(h) { const p = this.g.player.pos, o = h.off, R = .24; let n = 0; const x = p.x + o.x, y = p.y + o.y, z = p.z + o.z; this.g.city.query(x - R, y - R, z - R, x + R, y + R, z + R, () => n++); return n > 0; }
   update(dt, inp) {
-    const g = this.g, p = g.player, cam = g.camera; let mx = 0, my = 0; const reel = [0, 0], fwd = cam.getWorldDirection(V()); inp.useHeld = false;
+    const g = this.g, p = g.player, cam = g.camera; let mx = 0, my = 0; const reel = [0, 0], hs = [null, null], fwd = cam.getWorldDirection(V()); inp.useHeld = false; let climb = null; const swap = g.set.vrCast === 1;
     for (const h of this.hands) {
       const gp = h.src?.gamepad; if (!gp) continue; const B = i => !!gp.buttons[i]?.pressed, E = (k, v) => { const o = h.b[k]; h.b[k] = v; return v && !o; }, ax = gp.axes.length > 2 ? gp.axes[2] : gp.axes[0] || 0, ay = gp.axes.length > 2 ? gp.axes[3] : gp.axes[1] || 0, i = h.side;
-      const trig = B(0), rawGrip = B(1), T = E('t', trig), Gr = E('g', rawGrip); this.#helmet(h, rawGrip, Gr); const grip = rawGrip && !h.grab, Gp = Gr && !h.grab; h.v.lerp(a.copy(h.c.position).sub(h.p).divideScalar(Math.max(dt, .004)), .5); h.p.copy(h.c.position); h.hitT -= dt;
+      const trigger = B(0), rawGrip = B(1), Gr = E('g', rawGrip); this.#helmet(h, rawGrip, Gr); const grip = rawGrip && !h.grab; this.#track(h, dt); hs[i] = h.off; h.hitT -= dt;
+      if (Gr && !h.grab && !p.lines[i].on && this.#touching(h)) { h.climb = true; this.haptic(i, .7, 50); g.sound.play('bite'); } if (!rawGrip && h.climb) { h.climb = false; if (!this.hands.some(o => o.climb)) { p.vel.x *= 1.35; p.vel.y *= 1.35; p.vel.z *= 1.35; } }
+      const cast = (swap ? grip : trigger) && !h.climb, pullIn = swap ? trigger : grip, T = E('t', cast);
       if (i === 0) { mx = ax; my = ay; if (B(4)) inp.useHeld = true; if (E('x', B(4))) inp.use = true; if (E('y', B(5))) inp.dodge = true; if (E('ls', B(3))) g.setMask(!g.mask); }
       else { if (Math.abs(ax) > .7) { if (!this.snap) { this.snap = 1; this.turn -= Math.sign(ax) * (g.set.smooth ? 0 : Math.PI / 6); } if (g.set.smooth) this.turn -= ax * 2.2 * dt; } else this.snap = 0; if (ay > .7) inp.dive = true; if (E('a', B(4))) inp.jump = true; if (B(4)) inp.glide = true; if (E('b', B(5))) inp.pulse = true; }
-      const r = this.cast(h); h.aim.visible = !p.lines[i].on && !!r; if (r) { const o = r.foe ? r.foe.pos : r; h.aim.position.set(o.x, o.y, o.z); h.c.getWorldPosition(a); h.aim.scale.setScalar(Math.max(1, h.aim.position.distanceTo(a) * .9)); h.aim.material.color.set(r.foe ? 0xff5a30 : 0xffc24a); }
-      if (T) h.want = true; if (!trig) h.want = false;
-      if (h.want && r && !p.lines[i].on) { h.want = false; if (r.foe) g.yank(r.foe, i); else { p.attach(i, r); g.anchorFx(i, r); this.haptic(i, .6, 40); } } if (!trig && p.lines[i].on) { p.release(i); this.haptic(i, .25, 25); }
-      if (grip) { if (p.lines[i].on) reel[i] = 1; else if (Gp && r) { p.startZip(r.foe ? { ...r.foe.pos } : r, r.foe || null); g.zipHand = i; } }
-      if (p.lines[i].on) { a.copy(h.v).applyAxisAngle(b.set(0, 1, 0), this.turn); const l = p.lines[i]; b.set(l.x - p.pos.x, l.y - p.pos.y, l.z - p.pos.z).normalize(); const pull = -a.dot(b); if (pull > 1.4) { p.vel.x += b.x * pull * dt * 26; p.vel.y += b.y * pull * dt * 26; p.vel.z += b.z * pull * dt * 26; } }
+      const r = this.cast(h); h.aim.visible = !p.lines[i].on && !!r; if (r) { const o = r.foe ? r.foe.pos : r; h.aim.position.set(o.x, o.y, o.z); h.c.getWorldPosition(a); h.aim.scale.setScalar(Math.max(1, h.aim.position.distanceTo(a) * .9)); h.aim.material.color.set(r.foe ? 0xff5a30 : r.drone ? 0x7fe0d0 : 0xffc24a); }
+      if (T) h.want = .45; h.want = cast ? Math.max(0, (h.want || 0) - dt) : 0;
+      if (h.want && r && !p.lines[i].on) { h.want = 0; if (r.foe) g.yank(r.foe, i); else { p.cast(i, r, h.off); g.anchorFx(i, r); this.haptic(i, .8, 45); } }
+      const l = p.lines[i]; if (!cast && l.on) { p.letGo(i, g.set.vrAssist); this.haptic(i, .3, 30); }
+      if (l.on) { if (pullIn) reel[i] = 1; if ((h.buzz = (h.buzz || 0) - dt) < 0 && l.tension > 4) { h.buzz = .05; this.haptic(i, Math.min(.55, .05 + l.tension * .006 + (pullIn ? .12 : 0)), 55); } }   // feel the weight on the line
+      if (h.climb) climb = h;
       if (h.hitT < 0 && h.v.length() > 1.7) { h.c.getWorldPosition(a); for (const e of g.foes.list) if (e.alive && e.pos.distanceTo(a) < e.r + .75) { e.hit(h.v.length() > 3 ? 2 : 1, b.copy(e.pos).sub(a).normalize()); h.hitT = .28; this.haptic(i, 1, 90); g.charge(9); break; } }
     }
-    fwd.y = 0; fwd.normalize(); const dz = v => Math.abs(v) < .15 ? 0 : v; mx = dz(mx); my = dz(my); inp.mx = fwd.x * -my - fwd.z * mx; inp.mz = fwd.z * -my + fwd.x * mx; inp.reel = reel;
+    fwd.y = 0; fwd.normalize(); const dz = v => Math.abs(v) < .15 ? 0 : v; mx = dz(mx); my = dz(my); inp.mx = fwd.x * -my - fwd.z * mx; inp.mz = fwd.z * -my + fwd.x * mx; inp.reel = reel; inp.hands = hs; inp.climb = climb ? { x: -climb.raw.x, y: -climb.raw.y, z: -climb.raw.z } : null; inp.look = fwd; inp.assist = g.set.vrAssist; inp.arm = g.set.vrArm;
     // physical steps move the player, so walls still stop you
     a.copy(cam.position); if (this.lastHead) { b.set(a.x - this.lastHead.x, 0, a.z - this.lastHead.z).applyAxisAngle(d.set(0, 1, 0), this.turn); if (b.length() < .5) { p.pos.x += b.x; p.pos.z += b.z; } } this.lastHead = (this.lastHead || V()).copy(a);
   }
   after(dt) {
-    const g = this.g, p = g.player, c = g.camera; a.set(c.position.x, 0, c.position.z).applyAxisAngle(b.set(0, 1, 0), this.turn); this.rig.rotation.y = this.turn; this.rig.position.set(p.pos.x - a.x, p.pos.y, p.pos.z - a.z); this.rig.updateMatrixWorld(true); g.yaw = Math.atan2(c.getWorldDirection(a).x, a.z);
-    const want = g.set.comfort ? Math.min(1, Math.max(0, (p.speed - 9) / 26)) : 0, k = this.vig.material.uniforms.k; k.value += (want - k.value) * Math.min(1, dt * 5);
+    const g = this.g, p = g.player, c = g.camera; a.set(c.position.x, 0, c.position.z).applyAxisAngle(b.set(0, 1, 0), this.turn); this.rig.rotation.y = this.turn; p.step = Math.min(1, p.step || 0) * Math.exp(-dt * 11); this.rig.position.set(p.pos.x - a.x, p.pos.y - p.step, p.pos.z - a.z);   // steps and kerbs glide instead of jolting
+    this.rig.updateMatrixWorld(true); g.yaw = Math.atan2(c.getWorldDirection(a).x, a.z);
+    const want = g.set.comfort ? Math.min(1, Math.max(0, (p.speed - 18) / 40)) * .7 : 0, k = this.vig.material.uniforms.k; k.value += (want - k.value) * Math.min(1, dt * 5);
     this.boot = Math.max(0, Math.min(1, this.boot + (g.mask ? dt * 2.6 : -dt * 6))); const e = this.boot; this.hud.visible = e > .01; this.hud.scale.set(1.3, 1.3 * (.25 + .75 * Math.min(1, e * 1.4)), 1); const f = e < 1 && Math.sin(e * 60) < -.4 ? .35 : e; this.info.mesh.material.opacity = this.radar.mesh.material.opacity = f; this.rim.material.uniforms.k.value = e; this.tag.mesh.visible = !g.mask && (g.ui.prOn || !!g.ui.cur?.[2]);
-    if ((this.mt = (this.mt || 0) - dt) < 0 && g.mask) { this.mt = .1; this.#map(); }
-    if ((this.ut = (this.ut || 0) - dt) < 0 || g.ui.dirty) { this.ut = .25; g.ui.dirty = false; this.draw(); }
+    if ((this.mt = (this.mt || 0) - dt) < 0 && g.mask) { this.mt = .2; this.#map(); }
+    // repaint the display only when something on it changed: texture uploads cost frames
+    if ((this.ut = (this.ut || 0) - dt) < 0) { this.ut = .25; const u = g.ui, m = g.marks[0], key = [g.mask, u.obj, u.stat, m && Math.round(Math.hypot(m[0] - p.pos.x, m[2] - p.pos.z) / 10), Math.round(p.speed / 2), Math.round(p.hp / 4), Math.round(p.charge / 4), Math.round(g.grime * 25), g.boss?.frac, u.cur?.[1], u.vrTitle, u.vrToast, u.prOn && u.pr].join('|'); if (key !== this.key) { this.key = key; this.draw(); } }
+    if (g.ui.wantHint === 'swing' && !this.hinted) { this.hinted = true; g.ui.say('Teo Marsh', `Point up at a building and hold ${g.set.vrCast ? 'grip' : 'trigger'}. Pull your arm down hard. Let go as you start to rise, then cast with the other hand.`); }
   }
   // Squeeze grip beside your face to lift the helmet off. Bring it back up and let go, or squeeze there again, to wear it.
   #helmet(h, grip, pressed) {

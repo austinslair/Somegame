@@ -223,7 +223,9 @@ export class CityView {
     this.keep = new THREE.InstancedMesh(this.person, this.keepM, 24); this.keep.frustumCulled = false; this.group.add(this.keep); this.keepT = 0;
   }
 
-  quality(q) {   // 0 headset/phone, 1 balanced, 2 high
+  // lighten the scene in steps if a headset cannot hold its frame rate
+  trim(n) { this.trimmed = n; this.nearD = [330, 230, 150][n]; this.farD = [3200, 2300, 1600][n]; this.cars.children.forEach((m, i) => { m.geometry.instanceCount = Math.floor(this.carN[i] * [.42, .25, .15][n]); }); this.walkers.geometry.instanceCount = [220, 120, 60][n]; }
+  quality(q) { this.trimmed = 0;   // 0 headset/phone, 1 balanced, 2 high
     this.q = q; this.nearD = [330, 480, 760][q]; this.farD = [3200, 5200, 9000][q];
     const hq = q > 0; if (!!this.matB.defines.HQ !== hq) { if (hq) this.matB.defines.HQ = 1; else delete this.matB.defines.HQ; this.matB.needsUpdate = true; }
     this.cars.children.forEach((m, i) => { m.geometry = q ? m.userData.full : m.userData.lite; m.geometry.instanceCount = Math.floor(this.carN[i] * [.42, .75, 1][q]); }); this.walkers.geometry.instanceCount = [220, 380, 520][q];

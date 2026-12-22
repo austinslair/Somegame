@@ -1,0 +1,32 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { City } from '../src/city.js'; import { Player } from '../src/player.js';
+const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0, vx = 0, vy = 0, vz = 0) => ({ x, y, z, vx, vy, vz });
+const inp = o => ({ mx: 0, mz: 0, jump: false, glide: false, dive: false, hands: [H(-.25), H(.25)], reel: [0, 0], climb: null, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
+const sky = () => { const p = new Player(city); p.place(1400, 320, 1500); p.grounded = false; return p; };
+
+test('a swing keeps its energy: drop in, come up nearly as high', () => {
+  const p = sky(); p.cast(1, { x: 1400.25, y: 341, z: 1470, ny: 0, top: 999 }, H(.25)); const y0 = p.pos.y; let low = 1e9, high = -1e9, down = true, vmax = 0;
+  for (let t = 0; t < 9; t += DT) { p.update(DT, inp({})); low = Math.min(low, p.pos.y); vmax = Math.max(vmax, p.speed); if (p.vel.y > 0) down = false; if (!down) high = Math.max(high, p.pos.y); }
+  assert.ok(vmax > 18, `top speed ${vmax}`); assert.ok((high - low) / (y0 - low) > .72, `rose ${(high - low) / (y0 - low)}`); assert.ok(high < y0 + 3, `free energy ${high - y0}`);
+});
+test('pulling an arm moves the body, and a harder pull moves it more', () => {
+  const pull = speed => { const p = sky(); p.vel.y = 0; p.cast(1, { x: 1400.25, y: 350, z: 1480, ny: 0, top: 999 }, H(.25)); for (let t = 0; t < .1; t += DT) p.update(DT, inp({})); let y = 1.7; const v0 = p.vel.y; for (let t = 0; t < .22; t += DT) { y -= speed * DT; p.update(DT, inp({ hands: [H(-.25), H(.25, y, 0, 0, -speed, 0)] })); } return p.vel.y - v0; };
+  const none = pull(0), soft = pull(1.5), hard = pull(4); assert.ok(soft > none + 1, `${none} ${soft}`); assert.ok(hard > soft + 2.5, `${soft} ${hard}`);
+});
+test('letting go keeps your speed', () => { const p = sky(); p.cast(0, { x: 1400, y: 350, z: 1480, ny: 0, top: 999 }, H(-.25)); for (let t = 0; t < 1.6; t += DT) p.update(DT, inp({})); const s = p.speed; p.letGo(0, .6); assert.ok(p.speed >= s && p.speed < s + 2.5); });
+test('climbing is one to one with the hand', () => { const p = sky(), y = p.pos.y; for (let t = 0; t < .5 - 1e-6; t += DT) p.update(DT, inp({ climb: { x: 0, y: 1, z: 0 } })); assert.ok(Math.abs(p.pos.y - y - .5) < .06, `${p.pos.y - y}`); });
+
+export function fly(x, z, y, secs, assist = .6) {
+  const p = new Player(city); p.place(x, y, z); p.grounded = false; p.vel.z = -10; let side = 1, held = 0, cool = 0, casts = 0, worst = 0, ground = 0, pullT = 9, pv = { ...p.vel }; const z0 = z, sp = [];
+  for (let t = 0; t < secs; t += DT) {
+    const hs = [H(-.25, 1.5, -.35), H(.25, 1.5, -.35)]; cool -= DT;
+    if (p.lines[side].on) { held += DT; if (held < .25) { hs[side].y -= held * 2.5; hs[side].vy = -2.5; } else hs[side].y = .9; const l = p.lines[side]; if (held > .5 && p.vel.y > 7 || held > 3.2 || p.grounded) { p.letGo(side, assist); side ^= 1; cool = p.vel.y > 6 ? .45 : .12; held = 0; } }
+    else if (cool < 0 && p.vel.y < 5) { const yaw = Math.atan2(x - p.pos.x, 70) + (side ? .42 : -.42), c = Math.cos(.62), d = { x: Math.sin(yaw) * c, y: Math.sin(.62), z: -Math.cos(yaw) * c }, o = { x: p.pos.x + hs[side].x, y: p.pos.y + 1.5, z: p.pos.z - .35 }, h = p.aim(o, d, assist, 170, true); if (h && h.y > p.pos.y + 6) { p.cast(side, h, hs[side]); casts++; held = 0; } else { side ^= 1; cool = .1; } }
+    { const dx = x - p.pos.x, n = Math.hypot(dx, 70); p.update(DT, inp({ hands: hs, assist, mx: dx / n, mz: -70 / n, look: { x: dx / n, z: -70 / n } })); } const a = Math.hypot(p.vel.x - pv.x, p.vel.y - pv.y, p.vel.z - pv.z) / DT; if (p.wallT < 0 && !p.grounded) worst = Math.max(worst, a); if (p.grounded) ground += DT; pv = { ...p.vel }; sp.push(p.speed);
+  }
+  return { metres: Math.round(z0 - p.pos.z), casts, worst: Math.round(worst), ground: +ground.toFixed(1), avg: +(sp.reduce((a, b) => a + b) / sp.length).toFixed(1), max: Math.round(Math.max(...sp)) };
+}
+test('a player swinging hand over hand flies down the avenues', () => {
+  const r = [fly(180, 1500, 70, 25), fly(540, 900, 60, 20), fly(-180, 3300, 70, 20), fly(0, -700, 45, 20), fly(2880, 900, 30, 20)]; console.log(JSON.stringify(r));
+  assert.ok(r[0].metres > 420 && r[1].metres > 380 && r.every(q => q.ground < 2), JSON.stringify(r)); for (const q of r) { assert.ok(q.worst < 150, `jolt ${q.worst}`); assert.ok(q.max < 62); }
+});

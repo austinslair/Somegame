@@ -32,6 +32,7 @@ export class Sound {
     else if (k === 'radio') { this.hiss(2100, .07, .06, 4); this.tone(1050, .05, 'square', .02); }
     else if (k === 'wash') this.hiss(500, 2.2, .18, .8, 'bandpass', 1.8);
     else if (k === 'splash') this.hiss(700, .8, .35, .5, 'lowpass', .3);
+    else if (k === 'mantle') this.hiss(500, .2, .12, .8, 'bandpass', 2);
     else if (k === 'window') { this.hiss(420, .32, .12, 3, 'bandpass', 1.6); this.tone(170, .1, 'triangle', .12, .6); }
     else if (k === 'maskOn') { this.hiss(900, .16, .14, 1); this.tone(520, .1, 'sine', .06, 1.5, this.c.currentTime + .1); this.tone(1040, .16, 'sine', .05, 0, this.c.currentTime + .2); }
     else if (k === 'maskOff') { this.hiss(1500, .3, .13, .8, 'bandpass', .35); this.tone(700, .16, 'sine', .05, .5); }
