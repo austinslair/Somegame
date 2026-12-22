@@ -7,11 +7,12 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(.5, .4, .6).normalize() }, uSunCol: { value: new THREE.Color() },
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
   uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 },
+  uPL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color(1, .62, .3)) }, uExp: { value: 1 },
   uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
 };
 
 export const COMMON = /* glsl */`
-uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells;uniform float uShK,uNight;uniform vec3 uGlow;
+uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells;uniform float uShK,uNight;uniform vec3 uGlow;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -25,14 +26,23 @@ float sunLit(vec3 p,vec3 n){vec2 uv=(p.xz+n.xz*3.5-vec2(-1300.,-4200.))/vec2(560
 vec3 fogged(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;
   float h=exp(-max(p.y,0.)*.0022);float f=1.-exp(-pow(d*uFog,1.25)*(.45+.55*h));
   vec3 a=skyBase(normalize(vec3(v.x,max(v.y,.02)*.6+.02,v.z)));return mix(c,a,f);}
-vec3 shade(vec3 alb,vec3 n,vec3 p,float sh){
-  float ao=mix(.62,1.,smoothstep(0.,46.,p.y));
-  vec3 amb=mix(uBounce,uAmb,n.y*.5+.5)*ao;
-  float d=max(dot(n,uSun),0.);
-  vec3 lamp=vec3(1.,.6,.29)*uLit*(.62*exp(-max(p.y,0.)*.15)+.07*exp(-max(p.y,0.)*.03));
-  alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,.86);return alb*(amb+uSunCol*d*sh+lamp);}
-vec3 tone(vec3 c){float l=dot(c,vec3(.25,.62,.13));c=max(mix(vec3(l),c,.82),0.)*1.12;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
 vec4 cellAt(vec2 p){return texture2D(uCells,(floor(p/vec2(180.,90.))-vec2(-8.,-46.)+.5)/vec2(34.,93.));}
+// Street lamps stand on a fixed grid, so any surface can work out its nearest ones: two across the street, two across the avenue.
+vec3 lampS(vec3 p){float X=floor(p.x/180.)*180.;return vec3(X+27.+clamp(floor((p.x-X-27.)/42.+.5),0.,3.)*42.,6.,floor(p.z/90.+.5)*90.);}
+vec3 lampA(vec3 p){float Z=floor(p.z/90.)*90.;return vec3(floor(p.x/180.+.5)*180.,6.,Z+(p.z-Z<45.?27.:63.));}
+float lampOn(vec3 p,vec3 n,vec3 L){vec3 d=L-p;float r=dot(d,d);d*=inversesqrt(r);return max(dot(n,d)*.9+.1,0.)*smoothstep(.05,.7,d.y)*22./(14.+r);}
+vec3 lamplight(vec3 p,vec3 n){vec3 c=vec3(0.);if(uLit>.02){
+    if(p.y<14.&&cellAt(p.xz).r*255.<1.5&&cellAt(p.xz).r*255.>.5){vec3 s=lampS(p),a=lampA(p);float l=lampOn(p,n,s+vec3(0.,0.,7.9))+lampOn(p,n,s-vec3(0.,0.,7.9))+lampOn(p,n,a+vec3(13.9,0.,0.))+lampOn(p,n,a-vec3(13.9,0.,0.));c+=vec3(1.,.63,.32)*l*2.7*uLit;}
+    c+=vec3(1.,.62,.36)*.11*uLit*exp(-max(p.y,0.)*.05);}                                   // what the whole lit city throws back
+  for(int i=0;i<4;i++){vec3 d=uPL[i].xyz-p;float r=dot(d,d);if(r<200.)c+=uPC[i]*uPL[i].w*max(dot(n,d*inversesqrt(r))*.8+.2,0.)*(1.-r/200.)/(.35+r)*1.6;}
+  return c;}
+vec3 shadeO(vec3 alb,vec3 n,vec3 p,float sh,float open){
+  float up=n.y*.5+.5;vec3 amb=mix(uBounce,uAmb,up)*open;vec2 sd=normalize(uSun.xz+1e-4);
+  amb+=(uHor*.16+uGlow*.3)*(.35+.65*max(dot(n.xz,sd),0.))*(1.-abs(n.y)*.7)*open;             // the bright side of the sky
+  return alb*(amb+uSunCol*max(dot(n,uSun),0.)*sh+lamplight(p,n));}
+vec3 shade(vec3 alb,vec3 n,vec3 p,float sh){
+  return shadeO(alb,n,p,sh,mix(.5,1.,smoothstep(0.,42.,p.y)));}
+vec3 tone(vec3 c){c*=uExp;c=max(c-.0035,0.);float l=dot(c,vec3(.25,.62,.13));c=max(mix(vec3(l),c,.86),0.);c=mix(c,c*l/(l+.1)*1.12,.3);c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
 float cellId(vec2 p){return floor(cellAt(p).r*255.+.5);}
 `;
 // tone() works in linear light; three's helper then encodes for whatever target is bound (canvas or headset)
@@ -46,20 +56,20 @@ export function mat(vs, fs, o = {}) {
 // ---- time of day. Colours are keyed by hour and blended; the sun and moon follow real arcs.
 //  hour  sun or moon light      zenith             horizon            sky light          bounce             glow              lamps haze    cloud stars
 const KEYS = [
-  [0,     .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1],
-  [4.7,   .34, .46, .68,         .014, .027, .07,   .09, .1, .16,      .12, .15, .23,     .085, .075, .072,   .02, .01, .02,    1,    .0003,  .42, .9],
-  [5.6,   .02, .02, .03,         .045, .075, .18,   .26, .2, .27,      .17, .18, .28,     .1, .09, .1,       .5, .16, .12,     .8,   .00033, .45, .35],
-  [6.3,   .75, .3, .13,          .09, .16, .32,     .68, .42, .38,     .28, .29, .38,     .18, .14, .13,     .75, .28, .1,     .55,  .00036, .5,  .05],
-  [7.4,   2.4, 1.35, .72,        .13, .29, .52,     .86, .64, .5,      .4, .47, .6,       .3, .24, .2,       .3, .13, .04,     .2,   .00034, .5,  0],
-  [9.5,   2.6, 2.1, 1.6,         .1, .28, .57,      .6, .73, .8,       .43, .54, .68,     .26, .24, .21,     0, 0, 0,          .05,  .00028, .45, 0],
-  [12.5,  2.5, 2.28, 1.95,       .085, .27, .59,    .54, .72, .83,     .44, .56, .7,      .24, .23, .21,     0, 0, 0,          .03,  .00025, .42, 0],
-  [16,    2.7, 2.1, 1.5,         .1, .27, .54,      .64, .7, .7,       .43, .52, .64,     .28, .24, .2,      .05, .02, 0,      .06,  .00028, .46, 0],
-  [18,    2.9, 1.5, .66,         .12, .24, .45,     .92, .6, .38,      .39, .42, .54,     .32, .22, .16,     .35, .14, .03,    .35,  .00032, .52, 0],
-  [18.9,  1.9, .66, .22,         .1, .14, .33,      .82, .42, .33,     .31, .29, .42,     .25, .16, .14,     .95, .3, .07,     .65,  .00034, .55, .03],
-  [19.5,  .03, .02, .03,         .06, .075, .22,    .44, .24, .33,     .22, .2, .33,      .14, .11, .13,     .85, .2, .13,     .88,  .00033, .52, .2],
-  [20.4,  .1, .14, .22,          .02, .034, .1,     .15, .12, .21,     .11, .12, .2,      .07, .06, .07,     .16, .04, .07,    1,    .0003,  .45, .7],
-  [21.6,  .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1],
-  [24,    .34, .46, .68,         .012, .024, .062,  .075, .092, .15,  .115, .145, .225,  .085, .075, .072,   0, 0, 0,          1,    .0003,  .42, 1]];
+  [0,     .13, .18, .3,          .006, .011, .03,   .03, .036, .066,  .042, .056, .098,  .03, .028, .032,    0, 0, 0,          1,    .00026, .42, 1],
+  [4.7,   .13, .18, .3,          .007, .012, .034,  .036, .04, .07,   .044, .058, .1,    .03, .028, .032,    .02, .01, .02,    1,    .00026, .42, .9],
+  [5.6,   .02, .02, .03,         .03, .045, .13,    .19, .12, .19,    .09, .09, .17,     .05, .045, .055,    .42, .13, .1,     .85,  .0003,  .45, .35],
+  [6.3,   .9, .34, .13,          .07, .12, .27,     .6, .33, .27,     .17, .17, .26,     .1, .08, .08,       .7, .24, .08,     .45,  .00032, .5,  .05],
+  [7.4,   3., 1.6, .8,           .1, .23, .46,      .8, .56, .4,      .29, .34, .45,     .21, .17, .14,      .3, .12, .04,     .08,  .0003,  .5,  0],
+  [9.5,   3.6, 2.85, 2.1,        .07, .22, .52,     .5, .64, .74,     .35, .45, .59,     .25, .23, .2,      0, 0, 0,          0,    .00022, .45, 0],
+  [12.5,  3.7, 3.3, 2.75,        .055, .2, .54,     .43, .62, .77,    .37, .48, .63,     .26, .245, .22,      0, 0, 0,          0,    .0002,  .42, 0],
+  [16,    3.7, 2.75, 1.85,       .065, .2, .48,     .54, .61, .64,    .34, .42, .54,     .26, .225, .19,       .06, .025, 0,     0,    .00022, .46, 0],
+  [18,    3.5, 1.6, .6,          .075, .15, .33,    .85, .47, .24,    .22, .24, .34,     .17, .115, .085,    .5, .17, .03,     .2,   .00028, .52, 0],
+  [18.8,  1.5, .52, .19,         .055, .08, .2,     .56, .27, .2,     .13, .13, .215,    .09, .06, .06,      .85, .22, .06,    .6,   .0003,  .55, .05],
+  [19.3,  .05, .02, .03,         .03, .034, .105,   .24, .125, .19,   .088, .086, .16,    .055, .047, .056,   .5, .14, .11,     .92,  .0003,  .54, .2],
+  [20.2,  .03, .035, .06,        .01, .014, .05,    .075, .052, .11,   .048, .055, .108,   .034, .028, .038,   .14, .03, .07,    1,    .00028, .46, .65],
+  [21.6,  .13, .18, .3,          .006, .011, .03,   .03, .036, .066,  .042, .056, .098,  .03, .028, .032,    0, 0, 0,          1,    .00026, .42, 1],
+  [24,    .13, .18, .3,          .006, .011, .03,   .03, .036, .066,  .042, .056, .098,  .03, .028, .032,    0, 0, 0,          1,    .00026, .42, 1]];
 const NAMED = { dawn: 6.75, day: 12.3, gold: 18.1, night: 22.2, storm: 15 }, RISE = 5.85, SET = 19.45;
 export class Daylight {
   constructor(city) {
@@ -76,7 +86,7 @@ export class Daylight {
   #paint() {
     const h = this.hour % 24; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++; const a = KEYS[i], b = KEYS[i + 1], f = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0]))), k = f * f * (3 - 2 * f), v = a.map((x, n) => x + (b[n] - x) * k), w = this.wet, tmp = this.tmp ||= new THREE.Color(), C = (u, n, wet) => u.value.setRGB(v[n], v[n + 1], v[n + 2]).lerp(tmp.setRGB(...wet).multiplyScalar(.15 + .85 * (1 - v[22])), w);
     C(U.uSunCol, 1, [.35, .42, .46]); C(U.uTop, 4, [.09, .13, .15]); C(U.uHor, 7, [.25, .32, .33]); C(U.uAmb, 10, [.3, .37, .4]); C(U.uBounce, 13, [.13, .14, .14]); U.uGlow.value.setRGB(v[16], v[17], v[18]).multiplyScalar(1 - w);
-    U.uLit.value = v[19] + (.75 - v[19]) * w * (v[19] < .75 ? 1 : 0); U.uFog.value = v[20] + .0005 * w; U.uCloud.value = v[21] + (.95 - v[21]) * w; U.uStars.value = v[22] * (1 - w); U.uNight.value = v[22]; U.uRain.value = w;
+    U.uLit.value = v[19] + (.75 - v[19]) * w * (v[19] < .75 ? 1 : 0); U.uFog.value = v[20] + .0005 * w; U.uCloud.value = v[21] + (.95 - v[21]) * w; U.uStars.value = v[22] * (1 - w); U.uNight.value = v[22]; U.uRain.value = w; U.uExp.value = 1.02 + .75 * Math.min(1, v[19]);
     const up = h > RISE && h < SET, t = up ? (h - RISE) / (SET - RISE) : ((h - SET + 24) % 24) / (24 - SET + RISE), q = t * Math.PI, d = U.uSun.value; d.set(Math.cos(q), Math.max(.075, Math.sin(q) * (up ? .92 : .8)), up ? .42 : -.5).normalize(); this.dir = d;
   }
   update(dt) {
@@ -121,7 +131,7 @@ export function litMaterial(colors, glow = [], extra = {}) {
         float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.035*sin(tw)*(1.-smoothstep(.6,1.8,ta));
         }
       float sh=sunLit(vP,vec3(0.,1.,0.));
-      vec3 col=shade(a,n,vP+vec3(0,18.,0),sh);col+=a*uIn*vec3(1.,.82,.6)*.55;
+      vec3 col=shadeO(a,n,vP,sh,.95);col+=a*uIn*vec3(1.,.82,.6)*.55;
       float r=pow(1.-max(dot(n,v),0.),5.);col+=r*skyBase(reflect(-v,n))*.16*(1.-gr);
       col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.1*sh*(1.-gr);if(uFabric>.5&&cloth<.5){vec3 rr=reflect(-v,n);float hard=k==4?1.:k==5?.55:.12;col+=hard*(.05+.95*pow(1.-max(dot(n,v),0.),5.))*mix(vec3(.06)+uBounce*.4,skyBase(vec3(rr.x,abs(rr.y),rr.z)),smoothstep(-.1,.3,rr.y))*1.5;col+=hard*pow(max(dot(rr,uSun),0.),90.)*uSunCol*2.*sh;}
       if(cloth>.5){float nv=max(dot(n,v),0.);vec3 hv=normalize(v+uSun);float sp=pow(max(dot(n,hv),0.),18.);

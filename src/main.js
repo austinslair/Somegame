@@ -11,6 +11,8 @@ import { Sound } from './audio.js';
 import { carGeo } from './cars.js';
 import { Bodies, Drape, Cord } from './bodies.js';
 import { Web } from './web.js';
+import { roofs } from './street.js';
+import { Phone } from './phone.js';
 import { Props, LOOSE } from './props.js';
 import { UI } from './ui.js';
 import { VR } from './vr.js';
@@ -28,7 +30,7 @@ class Game {
     this.city = new City(); this.day = new Daylight(this.city); this.view = new CityView(this.scene, this.city, this.set.quality);
     this.player = new Player(this.city); this.bodies = new Bodies(this.city); this.day.minutes = this.set.dayMin; this.hero = new Hero(this.scene); this.foes = new Machines(this.scene, this.city); this.sound = new Sound(); this.ui = new UI(); this.ui.bake(this.city); this.inp = new Input($('view'), { onUnlock: () => { if (this.playing && !this.vr.on) this.menu('pause'); } });
     this.story = new Story(this); this.marks = []; this.used = {}; this.yaw = 0; this.pitch = .12; this.time = 0; this.heat = 0; this.sea = -4; this.playing = false; this.paused = true; this.fade = 0; this.mask = true; this.maskAt = 'on'; this.camD = 5; this.pr = Math.min(devicePixelRatio, phone ? 1.3 : 1.75); this.slow = 0; this.shake = 0; this.callT = 50;
-    this.#props(); this.vr = new VR(this); this.#events(); this.#menus(); this.wear(this.save.suit); this.resize(); addEventListener('resize', () => this.resize()); this.#next();
+    this.#props(); this.vr = new VR(this); this.phone = new Phone(this); this.#events(); this.#menus(); this.wear(this.save.suit); this.resize(); addEventListener('resize', () => this.resize()); this.#next();
     this.player.place(...this.city.roofNear(505, 600, 60, 170)); this.clock = performance.now(); r.setAnimationLoop(t => this.frame(t));
   }
   resize() { if (this.renderer.xr.isPresenting) return; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
@@ -54,8 +56,7 @@ class Game {
     this.win = this.city.windows.map(q => { const w = (q.x1 - q.x0) / 2, wh = q.y1 - q.y0, leaf = [1, -1].map(d => { const h = new THREE.Group(); h.position.set(d > 0 ? q.x0 : q.x1, q.y0, q.z); const bars = [[w / 2, .07, w, .14], [w / 2, wh - .07, w, .14], [w / 2, wh * .36, w, .06], [w / 2, wh * .68, w, .06]].map(([x, y, a, b]) => ({ g: bx(a, b, .08), m: M(x * d, y, 0), s: 0 })); bars.push(...[.05, w / 2, w - .05].map((x, i) => ({ g: bx(i === 1 ? .05 : .1, wh, .08), m: M(x * d, wh / 2, 0), s: 0 })), { g: bx(.05, .24, .16), m: M((w - .06) * d, 1.15, 0), s: 1 }); h.add(new THREE.Mesh(merge(bars), wm)); const g = new THREE.Mesh(new THREE.PlaneGeometry(w, wh), glass); g.position.set(w / 2 * d, wh / 2, 0); h.add(g); S.add(h); return h; }); return { open: false, a: 0, leaf }; });
     const panes = [...this.city.panes, ...[[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]].map(([a, b]) => ['z', LOFT.z1 - .25, a, b, 7, 9.2])].map(([ax, p, a, b, lo, hi]) => ({ g: new THREE.PlaneGeometry(b - a, hi - lo), m: ax === 'z' ? M((a + b) / 2, (lo + hi) / 2, p) : M(p, (lo + hi) / 2, (a + b) / 2, 0, Math.PI / 2) })); S.add(new THREE.Mesh(merge(panes), glass));
     // pitched roofs on the home block, one mesh for the lot
-    { const v = [], k = [], cols = []; for (const [a, b, c, d, y, h, col] of this.city.gables) { let n = cols.indexOf(col); if (n < 0) n = cols.push(col) - 1; const m = (c + d) / 2, t = y + h, tri = (...p) => { for (const q of p) v.push(...q); for (let i = 0; i < p.length; i++) k.push(n); }, quad = (p, q, r, s) => tri(p, q, r, p, r, s); quad([a, y, d], [b, y, d], [b, t, m], [a, t, m]); quad([b, y, c], [a, y, c], [a, t, m], [b, t, m]); tri([b, y, d], [b, y, c], [b, t, m]); tri([a, y, c], [a, y, d], [a, t, m]); quad([a, y, c], [b, y, c], [b, y, d], [a, y, d]); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(k, 1)); g.computeVertexNormals(); S.add(new THREE.Mesh(g, litMaterial(cols, [], { side: THREE.DoubleSide }))); }
+    S.add(roofs(this.city.roofs));
     { const m = new THREE.Mesh(carGeo('suv'), litMaterial([0x2f5f66, 0x10181b, 0x0c0d0e, 0xf6ecd2, 0xa81d10, 0xa9adad], [0, 0, 0, .8, .7])); m.position.set(2415.8, .04, -112); S.add(m); }   // the family car
     this.props = new Props(S, this.city.furniture);
     this.maskM = new THREE.Mesh(this.hero.helmet, this.hero.mat); this.maskM.visible = false; this.maskM.frustumCulled = false; S.add(this.maskM); this.maskV = V();
@@ -132,10 +133,12 @@ class Game {
     const p = this.player; this.time += dt; U.uTime.value = this.time; U.uSea.value += (this.sea - U.uSea.value) * Math.min(1, dt * .25); p.sea = U.uSea.value;
     this.day.update(dt); this.view.haloM.uniforms.uPx.value = this.vr.on ? 1500 : this.renderer.domElement.height * .9;
     if (!this.playing) { const a = this.time * .035 + 2.2; this.camera.position.set(270 + Math.cos(a) * 520, 190 + Math.sin(a * .7) * 40, 260 + Math.sin(a) * 620); this.camera.lookAt(300, 150, 200); if (innerWidth > 800) this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * .16, 0, innerWidth, innerHeight); this.hero.root.visible = this.hero.blob.visible = false; this.view.update(this.camera.position, dt); return; }
-    const [lx, ly] = this.inp.poll(dt); if (this.inp.take('pause')) { if (this.paused) this.menu(null); else this.menu('pause'); } if (this.inp.take('map')) this.menu(this.open === 'map' ? null : 'map');
+    const [lx, ly] = this.inp.poll(dt); if (this.inp.take('pause')) { if (this.paused) this.menu(null); else this.menu('pause'); } if (this.inp.take('map')) this.menu(this.open === 'map' ? null : 'map'); if (this.inp.take('phone')) this.menu(this.open === 'phone' ? null : 'phone'); this.phone.update(dt, this.open === 'phone' || !!this.phone.hand); this.#torch();
     if (!this.paused || this.vr.on) this.#play(this.slow > 0 ? (this.slow -= dt, dt * .35) : dt, lx, ly, dt); else this.inp.flush();
     this.sound.heat = this.heat || (this.foes.alive ? .7 : 0); this.sound.update(this.paused ? 0 : p.speed, !p.grounded, this.paused ? 0 : Math.max(...p.lines.map(l => l.on ? (l.tension || 0) : 0))); this.view.update(this.vr.on ? p.pos : this.camera.position, dt);
   }
+  // the phone's lamp: a real light just ahead of whichever way it, or you, are pointing
+  #torch() { const v = this.view, f = this.phone; if (!f.torch || !this.playing) { v.torch = null; return; } const d = this.tv ||= V(), o = this.to ||= V(); if (f.hand) { f.mesh.getWorldPosition(o); d.set(0, 0, -1).applyQuaternion(f.mesh.getWorldQuaternion(this.tq ||= new THREE.Quaternion())); } else { const p = this.player.pos; o.set(p.x, p.y + 1, p.z); d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); } const h = this.city.ray(o.x, o.y, o.z, d.x, d.y, d.z, 3.2), t = Math.max(.3, (h ? h.t : 3.2) - .9); v.torch = [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, 1.5]; }
   #play(dt, lx, ly, real) {
     const p = this.player, I = this.inp, D = I.down; this.hitCool -= dt; this.yankT -= dt;
     this.yaw -= lx; this.pitch = Math.max(-1.25, Math.min(1.35, this.pitch + (this.set.invert ? -ly : ly)));
@@ -233,8 +236,8 @@ class Game {
 
   // ---- menus
   menu(name) {
-    this.open = name; for (const id of ['home', 'pause', 'suits', 'map', 'help', 'settings']) $(id).classList.toggle('on', id === name); this.paused = !!name; this.inp.enabled = !name; document.body.classList.toggle('playing', this.playing && !name); if (name && document.exitPointerLock) { this.inp.locked = false; document.exitPointerLock(); }
-    if (name === 'suits') this.#suits(); if (name === 'map') this.ui.big(this); if (name === 'pause') { $('pm').textContent = this.story.active ? this.story.m.name : this.nextMission ? `Next mission: ${this.nextMission.name}` : 'Story complete'; $('quitm').hidden = $('retry').hidden = !this.story.active; } this.persist();
+    this.open = name; for (const id of ['home', 'pause', 'suits', 'map', 'help', 'settings', 'phone']) $(id).classList.toggle('on', id === name); this.paused = !!name; this.inp.enabled = !name; document.body.classList.toggle('playing', this.playing && !name); if (name && document.exitPointerLock) { this.inp.locked = false; document.exitPointerLock(); }
+    if (name === 'suits') this.#suits(); if (name === 'map') this.ui.big(this); if (name === 'phone') this.phone.open('home'); if (name === 'pause') { $('pm').textContent = this.story.active ? this.story.m.name : this.nextMission ? `Next mission: ${this.nextMission.name}` : 'Story complete'; $('quitm').hidden = $('retry').hidden = !this.story.active; } this.persist();
   }
   play(fresh) {
     this.sound.vol = this.set.volume; this.sound.music = this.set.music; this.sound.start(); this.playing = true; this.camera.clearViewOffset(); this.hero.root.visible = true; if (fresh) { this.save = { ...this.save, mission: 1, runs: {} }; this.grime = .55; this.#next(); } this.menu(null); this.setMask(true, true); if (this.started && !fresh) return; this.started = true;
@@ -244,8 +247,8 @@ class Game {
   async #menus() {
     const on = (id, f) => $(id).addEventListener('click', f); on('go', () => this.play(false)); on('fresh', () => this.play(true)); $('fresh').hidden = this.save.mission === 1; $('go').textContent = this.save.mission === 1 ? 'Play' : 'Continue';
     on('resume', () => this.menu(null)); on('retry', () => { this.menu(null); this.story.retry(); }); on('quitm', () => { this.story.stop(); this.menu(null); }); on('homeward', () => { this.story.stop(); this.player.place(HOUSE.door.x, .05, HOUSE.door.z); this.menu(null); });
-    on('tomap', () => this.menu('map')); for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => { this.back = this.open || (this.playing ? 'pause' : 'home'); this.menu(b.dataset.open); }); for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { if (this.open === 'suits') { this.used.suits = (this.used.suits || 0) + 1; this.menu(null); } else if (this.open === 'map') this.menu(null); else this.menu(this.playing ? 'pause' : 'home'); });
-    on('b-mask', () => this.setMask(!this.mask)); on('b-place', () => this.placeMask()); on('b-pause', () => this.menu('pause')); on('mini', () => this.menu('map')); on('say', () => this.ui.skip());
+    on('tomap', () => this.menu('map')); for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => { this.back = this.open || (this.playing ? 'pause' : 'home'); this.menu(b.dataset.open); }); for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { if (this.open === 'suits') { this.used.suits = (this.used.suits || 0) + 1; this.menu(null); } else if (this.open === 'map' || this.open === 'phone') this.menu(null); else this.menu(this.playing ? 'pause' : 'home'); });
+    on('b-mask', () => this.setMask(!this.mask)); on('b-place', () => this.placeMask()); on('b-pause', () => this.menu('pause')); on('b-phone', () => this.menu('phone')); $('ph').append(this.phone.c); this.phone.c.addEventListener('click', e => { const q = e.currentTarget.getBoundingClientRect(); this.phone.tap((e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height); }); on('mini', () => this.menu('map')); on('say', () => this.ui.skip());
     const S = this.set, bind = (id, k, f) => { const e = $(id); if (e.type === 'checkbox') e.checked = S[k]; else e.value = S[k]; e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : +e.value; f?.(S[k]); this.persist(); }); };
     bind('s-q', 'quality', q => this.view.quality(q)); bind('s-sens', 'sens', v => { this.inp.sens = v; }); bind('s-vol', 'volume', v => { this.sound.vol = v; }); bind('s-mus', 'music', v => { this.sound.music = v; }); bind('s-inv', 'invert'); bind('s-com', 'comfort'); bind('s-smo', 'smooth'); bind('s-day', 'dayMin', v => { this.day.minutes = v; }); bind('s-vr', 'vrScale'); bind('s-ht', 'vrHeight'); bind('s-as', 'vrAssist'); bind('s-zip', 'vrZip'); bind('s-tilt', 'vrTilt'); bind('s-hand', 'vrHand'); bind('s-body', 'vrBody'); bind('s-cb', 'vrCast'); bind('s-dr', 'vrDrones'); this.inp.sens = S.sens;
     const ok = await this.vr.supported(); for (const id of ['vr1', 'vr2']) { const b = $(id); b.disabled = !ok; b.textContent = ok ? 'Enter VR' : 'VR needs a headset browser'; b.addEventListener('click', async () => { try { const go = this.vr.enter(); if (!this.playing) this.play(false); this.menu(null); await go; } catch (e) { this.menu('pause'); this.ui.toast('The headset did not start: ' + e.message); } }); }

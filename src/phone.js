@@ -1,0 +1,61 @@
+// Nico's phone. One canvas is the screen everywhere: on the handset in VR, and in a panel on a flat display.
+// draw() lays out the current app and records what can be touched; tap(u, v) presses it.
+import * as THREE from 'three';
+import { HOUSE } from './city.js';
+import { loft } from './shapes.js';
+import { litMaterial, merge, M } from './shading.js';
+const W = 360, H = 740, F = '"Saira Condensed","Arial Narrow",sans-serif', INK = '#f3efe4', DIM = '#a9bcbb', AMB = '#ffc24a';
+const CALLS = {
+  Dalia: { role: 'Sister, ferry pilot', c: '#8d4b55', say: g => g.story.active ? 'I can see the job on your tracker. Finish it, then come and eat.' : g.grime > .7 ? 'You smell like the river from here. Wash that suit before you sit on anything.' : 'Kettle is on. The bedroom window is open if you are coming in the usual way.' },
+  Bash: { role: 'Friend, cargo-bike courier', c: '#b5632f', say: g => g.save.mission > 1 ? 'Bet you a coffee you cannot beat me across the bridge. The runs are on your map.' : 'Two winches and no brakes. You are going to need a better plan than me.' },
+  Teo: { role: 'Retired tug captain', c: '#3c6480', say: () => 'Let the line do the lifting. Pull at the bottom of the swing, let go while you are still rising.' },
+  Priya: { role: 'Harbour radio', c: '#2f6b5e', say: g => g.nextMission ? `Next job on the board is ${g.nextMission.name}. Follow the amber light.` : 'Board is clear tonight. Enjoy it.' },
+};
+export class Phone {
+  constructor(g) {
+    this.g = g; this.c = document.createElement('canvas'); this.c.width = W; this.c.height = H; this.x = this.c.getContext('2d'); this.app = 'home'; this.hot = []; this.log = []; this.unread = 0; this.torch = false; this.zoom = 3; this.t = 0; this.hand = null;
+    this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    // the handset: rounded slab, glass, lenses, keys. Screen faces +z, top is +y.
+    const w = .0405, h = .083, slab = loft([[0, 0, -.0052, w - .002, h - .002, .84], [0, 0, -.004, w, h, .84], [0, 0, .004, w, h, .84], [0, 0, .0052, w - .002, h - .002, .84]], { seg: 48, axis: 'z' }), cyl = (r, d) => new THREE.CylinderGeometry(r, r, d, 18);
+    const body = merge([{ g: slab, s: 0 }, { g: new THREE.BoxGeometry(.026, .028, .003), m: M(-.021, .06, -.0064), s: 1 }, { g: cyl(.0052, .003), m: M(-.027, .067, -.0082, Math.PI / 2), s: 1 }, { g: cyl(.0052, .003), m: M(-.027, .053, -.0082, Math.PI / 2), s: 1 }, { g: cyl(.0025, .002), m: M(-.014, .06, -.008, Math.PI / 2), s: 2 }, { g: new THREE.BoxGeometry(.0016, .016, .003), m: M(w, .03, 0), s: 1 }, { g: new THREE.BoxGeometry(.0016, .026, .003), m: M(-w, .035, 0), s: 1 }]);
+    const mat = this.bodyM = litMaterial([0x23424a, 0x0b0d0e, 0xf4efe0], [], { side: THREE.DoubleSide }); mat.uniforms.uFabric.value = 0;
+    this.mesh = new THREE.Group(); const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 2 - .005, h * 2 - .006), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false })); scr.position.z = .0056; const b = new THREE.Mesh(body, mat); b.frustumCulled = scr.frustumCulled = false; this.mesh.add(b, scr); this.mesh.visible = false; g.scene.add(this.mesh); this.half = [w - .0025, h - .003];
+    this.spare = new THREE.Mesh(body, mat); this.spare.frustumCulled = false; this.spare.position.set(-.168, .03, .055); this.spare.rotation.set(.1, -Math.PI / 2 - .25, .12); g.hero.hips.add(this.spare);   // tucked in the right hip pocket
+    const say = g.ui.say.bind(g.ui); g.ui.say = (who, text, face) => { this.log.unshift([who, text, g.day.clock]); this.log.length = Math.min(this.log.length, 12); this.unread++; say(who, text, face); };
+  }
+  open(a) { this.app = a; if (a === 'messages') this.unread = 0; this.draw(); }
+  tap(u, v) { const x = u * W, y = v * H, q = [...this.hot].reverse().find(q => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3]); if (!q) return false; q[4](); this.g.sound.play('bite'); this.draw(); return true; }
+  update(dt, on) { this.spare.visible = !this.hand && this.g.hero.root.visible; if (on && (this.t -= dt) < 0) { this.t = this.app === 'map' ? .15 : .4; this.draw(); } }
+  // ---- drawing
+  box(x, y, w, h, r, c) { const k = this.x; k.fillStyle = c; k.beginPath(); k.roundRect(x, y, w, h, r); k.fill(); }
+  text(t, x, y, s, c = INK, w = 600, a = 'left') { const k = this.x; k.font = `${w} ${s}px ${F}`; k.fillStyle = c; k.textAlign = a; k.fillText(t, x, y); }
+  wrap(t, x, y, w, s, c) { const k = this.x; k.font = `500 ${s}px ${F}`; k.fillStyle = c; k.textAlign = 'left'; let l = ''; for (const q of t.split(' ')) { if (k.measureText(l + q).width > w && l) { k.fillText(l, x, y); y += s * 1.2; l = ''; } l += q + ' '; } k.fillText(l, x, y); return y + s * 1.2; }
+  press(x, y, w, h, f) { this.hot.push([x, y, w, h, f]); }
+  row(label, note, y, f, on) { this.box(18, y, W - 36, 74, 16, on ? '#2c5a5c' : '#16282c'); this.text(label, 36, y + 34, 27); if (note) this.text(note, 36, y + 60, 20, DIM, 500); this.press(18, y, W - 36, 74, f); }
+  head(t) { this.text(t, 24, 98, 38, INK, 700); this.box(W - 74, 64, 50, 44, 12, '#1d3439'); this.text('×', W - 49, 98, 40, INK, 500, 'center'); this.press(W - 96, 44, 96, 84, () => this.open('home')); }
+  draw() {
+    const g = this.g, k = this.x; this.hot = []; const bg = k.createLinearGradient(0, 0, 0, H); if (this.app === 'home') { bg.addColorStop(0, '#2b2a4f'); bg.addColorStop(.55, '#7a4a63'); bg.addColorStop(1, '#1b2130'); } else { bg.addColorStop(0, '#0e1b1f'); bg.addColorStop(1, '#0b1417'); } k.fillStyle = bg; k.fillRect(0, 0, W, H);
+    this.text(g.day.clock, 24, 34, 22); this.text('LTE', W - 66, 34, 17, INK, 600, 'right'); this.box(W - 56, 19, 30, 15, 4, 'rgba(243,239,228,.35)'); this.box(W - 54, 21, 20, 11, 3, INK); this[this.app](g, k); this.box(W / 2 - 55, H - 14, 110, 5, 3, 'rgba(243,239,228,.7)'); this.press(W / 2 - 90, H - 34, 180, 34, () => this.open('home')); this.tex.needsUpdate = true;
+  }
+  home(g, k) {
+    this.text(g.day.clock, W / 2, 142, 92, INK, 700, 'center'); this.text(g.day.name === 'storm' ? 'Storm over the harbour' : `${g.player.pos.x > 1500 ? 'Queens' : 'Manhattan'}, clear`, W / 2, 172, 22, '#e5d9e0', 500, 'center');
+    const m = g.marks[0], p = g.player.pos, t = g.story.active ? g.story.text : g.nextMission ? g.nextMission.name : 'The city is yours'; this.box(20, 196, W - 40, 104, 18, 'rgba(12,22,28,.62)'); this.text(g.story.active ? 'Current job' : 'Next job', 38, 224, 19, AMB); k.save(); k.beginPath(); k.rect(30, 226, W - 60, 72); k.clip(); const y = this.wrap(t, 38, 251, W - 76, 25, INK); if (m && y < 292) this.text(`${Math.round(Math.hypot(m[0] - p.x, m[2] - p.z))} m away`, 38, y, 20, '#9fd8cf', 500); k.restore(); this.press(20, 196, W - 40, 104, () => this.open('map'));
+    [['Map', '#2f6b5e', 'map', () => this.open('map')], ['Calls', '#3b7d4a', 'call', () => this.open('calls')], ['Messages', '#3c6480', 'msg', () => this.open('messages')], ['Torch', this.torch ? '#d99a2a' : '#4a4f55', 'torch', () => { this.torch = !this.torch; }], ['Music', '#8d3f5a', 'music', () => this.open('music')], ['Time', '#5a4a8a', 'time', () => this.open('time')]].forEach(([n, c, i, f], q) => { const x = 30 + (q % 3) * 106, y = 334 + Math.floor(q / 3) * 146; this.box(x, y, 88, 88, 22, c); this.icon(i, x + 44, y + 44); this.text(n, x + 44, y + 114, 21, INK, 600, 'center'); if (i === 'msg' && this.unread) { this.box(x + 64, y - 10, 34, 30, 15, '#d8452f'); this.text(String(this.unread), x + 81, y + 13, 21, INK, 700, 'center'); } this.press(x - 8, y - 8, 104, 134, f); });
+    this.box(20, 640, W - 40, 62, 18, 'rgba(12,22,28,.62)'); this.text(g.mask ? 'Mask off' : 'Mask on', W / 2, 680, 26, INK, 600, 'center'); this.press(20, 640, W - 40, 62, () => g.setMask(!g.mask));
+  }
+  icon(i, x, y) {
+    const k = this.x; k.save(); k.translate(x, y); k.strokeStyle = k.fillStyle = INK; k.lineWidth = 5; k.lineCap = k.lineJoin = 'round'; const L = (...p) => { k.beginPath(); p.forEach(([a, b], n) => n ? k.lineTo(a, b) : k.moveTo(a, b)); k.stroke(); }, C = (a, b, r, f) => { k.beginPath(); k.arc(a, b, r, 0, 6.3); f ? k.fill() : k.stroke(); };
+    if (i === 'map') { C(0, -6, 13); L([-10, 3], [0, 24], [10, 3]); C(0, -6, 3, true); } else if (i === 'call') { k.beginPath(); k.arc(16, -16, 34, 1.75, 2.95); k.lineWidth = 9; k.stroke(); C(-17, -12, 6, true); C(11, 18, 6, true); } else if (i === 'msg') { k.beginPath(); k.roundRect(-23, -19, 46, 32, 8); k.stroke(); L([-9, 13], [-13, 24], [3, 13]); } else if (i === 'torch') { L([-9, -22], [9, -22], [5, -6], [5, 22], [-5, 22], [-5, -6], [-9, -22]); } else if (i === 'music') { L([-9, 15], [-9, -18], [15, -22], [15, 10]); C(-15, 15, 6, true); C(9, 10, 6, true); } else { C(0, 0, 22); L([0, -12], [0, 0], [9, 5]); } k.restore();
+  }
+  map(g, k) {
+    this.head('Map'); const U = g.ui, z = this.zoom, X = 18, Y = 124, w = W - 36, h = 500, cx = X + w / 2, cy = Y + h / 2, [px, pz] = U.px(g.player.pos.x, g.player.pos.z), at = (x, y) => { const [a, b] = U.px(x, y); return [cx + (a - px) * z, cy + (b - pz) * z]; }; k.save(); k.beginPath(); k.roundRect(X, Y, w, h, 18); k.clip(); k.fillStyle = '#1c4a50'; k.fillRect(X, Y, w, h); k.imageSmoothingEnabled = z < 3; k.drawImage(U.map, cx - px * z, cy - pz * z, U.map.width * z, U.map.height * z);
+    const dot = (x, y, c, r) => { let [a, b] = at(x, y); a = Math.max(X + 14, Math.min(X + w - 14, a)); b = Math.max(Y + 14, Math.min(Y + h - 14, b)); k.fillStyle = c; k.strokeStyle = '#10282b'; k.lineWidth = 3; k.beginPath(); k.arc(a, b, r, 0, 6.3); k.fill(); k.stroke(); return [a, b]; };
+    for (const m of [...g.marks].reverse()) dot(m[0], m[2], AMB, 9); { let [a, b] = at(HOUSE.door.x, -133); a = Math.max(X + 20, Math.min(X + w - 20, a)); b = Math.max(Y + 20, Math.min(Y + h - 20, b)); U.house(k, a, b, 14); }
+    k.translate(cx, cy); k.rotate(Math.PI - g.yaw); k.fillStyle = '#fff8e6'; k.strokeStyle = '#10282b'; k.lineWidth = 3; k.beginPath(); k.moveTo(0, -14); k.lineTo(10, 11); k.lineTo(0, 5); k.lineTo(-10, 11); k.closePath(); k.fill(); k.stroke(); k.restore();
+    for (const [t, x, d] of [['−', 18, .6], ['+', W / 2 + 6, 1.6]]) { this.box(x, 638, W / 2 - 24, 58, 16, '#1d3439'); this.text(t, x + W / 4 - 12, 680, 40, INK, 600, 'center'); this.press(x, 632, W / 2 - 24, 68, () => { this.zoom = Math.max(.8, Math.min(9, this.zoom * d)); }); }
+  }
+  calls(g) { this.head('Calls'); Object.entries(CALLS).forEach(([n, q], i) => { const y = 130 + i * 92; this.row('', '', y, () => { g.ui.say(n === 'Teo' ? 'Teo Marsh' : n === 'Bash' ? 'Bash Okafor' : n === 'Priya' ? 'Priya Okonkwo' : 'Dalia', q.say(g), true); this.unread = 0; this.ring = n; }, this.ring === n); this.box(32, y + 12, 50, 50, 25, q.c); this.text(n[0], 57, y + 47, 30, INK, 700, 'center'); this.text(n, 98, y + 34, 28); this.text(q.role, 98, y + 60, 19, DIM, 500); }); if (this.ring && g.ui.cur?.[2]) this.wrap(g.ui.cur[1], 28, 540, W - 56, 24, INK); }
+  messages(g, k) { this.head('Messages'); let y = 142; k.save(); k.beginPath(); k.rect(0, 116, W, H - 146); k.clip(); if (!this.log.length) this.wrap('Nothing yet. Radio calls and chats are kept here.', 28, 150, W - 56, 24, DIM); for (const [who, t, c] of this.log) { if (y > H - 40) break; this.text(who, 26, y, 23, AMB); this.text(c, W - 26, y, 18, DIM, 500, 'right'); y = this.wrap(t, 26, y + 27, W - 52, 23, INK) + 16; } k.restore(); }
+  music(g) { this.head('Music'); const v = g.set.music; this.text(v > .02 ? 'City score' : 'Quiet', W / 2, 210, 36, INK, 700, 'center'); this.text(`Volume ${Math.round(v * 100)}%`, W / 2, 244, 22, DIM, 500, 'center'); this.box(40, 280, W - 80, 12, 6, '#1d3439'); this.box(40, 280, Math.max(12, (W - 80) * v), 12, 6, AMB); const set = q => { g.set.music = Math.max(0, Math.min(1, q)); g.sound.music = g.set.music; g.persist(); }; this.row('Louder', '', 330, () => set(v + .1)); this.row('Softer', '', 416, () => set(v - .1)); this.row(v > .02 ? 'Off' : 'On', '', 502, () => set(v > .02 ? 0 : .5)); }
+  time(g) { this.head('Time'); this.text(g.day.clock, W / 2, 182, 68, INK, 700, 'center'); [['Sunrise', 6.6], ['Midday', 12.5], ['Sunset', 18.4], ['Dusk', 19.35], ['Night', 22.3]].forEach(([n, h], i) => this.row(n, '', 212 + i * 84, () => { g.day.hour = h; }, Math.abs(g.day.hour - h) < .6)); }
+}

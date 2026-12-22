@@ -32,7 +32,7 @@ varying vec3 vN,vQ;varying vec3 vT;
 void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vQ);
   float ph=vT.y*3.+vT.x*260.,f=1.-smoothstep(.8,2.2,fwidth(vT.x*260.)),tw=sin(ph)*f;           // spun fibres, seen only up close
   vec3 a=vec3(.80,.82,.80)*(1.-.16*(.5-.5*tw));a=mix(a,vec3(.93,.86,.68),vT.z<.5?.35:.08);
-  float sh=sunLit(vQ,vec3(0.,1.,0.));vec3 col=shade(a,normalize(n+vec3(0.,tw*.25,0.)),vQ+vec3(0.,18.,0.),sh);
+  float sh=sunLit(vQ,vec3(0.,1.,0.));vec3 col=shadeO(a,normalize(n+vec3(0.,tw*.25,0.)),vQ,sh,.95);
   float back=pow(max(dot(-v,uSun),0.),6.);col+=uSunCol*sh*back*.35;                                 // light shining through
   col+=uSunCol*sh*pow(max(dot(reflect(-v,n),uSun),0.),40.)*.7;col+=skyBase(reflect(-v,n))*pow(1.-max(dot(n,v),0.),3.)*.35;
   col+=a*(.03+.09*uNight);col=fogged(col,vQ);float alpha=1.;${END}}`;
