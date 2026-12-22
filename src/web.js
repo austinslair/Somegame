@@ -26,7 +26,7 @@ void main(){float t=position.x,an=position.y,k=position.z;vec3 p,T;float L,r;
   if(k<.5)r=w*.62;
   else if(k<2.5){float ph=5.5*log(1.+L*1.7)+k*3.1416+uTime*uLoose*.4,near=smoothstep(0.,.3,L);p+=(S*cos(ph)+B*sin(ph))*w*(.72+uLoose*(1.1+.9*sin(ph*.31+k*2.)))*near;r=w*.36;}
   else r=uSpray>.001?w*mix(.5,.26,t):0.;
-  vec3 n=S*cos(an)+B*sin(an);p+=n*r;vN=n;vQ=p;vT=vec3(L,an,k);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+  vec3 n=S*cos(an)+B*sin(an);p+=n*r;vN=n;vQ=p;vT=vec3(L,an,k);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);}`;
 const FS = /* glsl */`
 varying vec3 vN,vQ;varying vec3 vT;
 void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vQ);

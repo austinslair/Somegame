@@ -118,7 +118,7 @@ export function litMaterial(colors, glow = [], extra = {}) {
     #ifdef USE_INSTANCING
       p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
     #endif
-    p=modelMatrix*p;vP=p.xyz;vN=mat3(modelMatrix)*n;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    p=modelMatrix*p;vP=p.xyz;vN=mat3(modelMatrix)*n;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p.xyz-cameraPosition),1.);}`,
   `uniform vec3 pal[8];uniform float glow[8];uniform float uGrime,uFlash,uIn,uFabric;varying vec3 vN,vP,vL;varying float vS;
     void main(){int k=int(vS+.5);vec3 a=pal[0];float g=glow[0];
       for(int i=1;i<8;i++)if(i==k){a=pal[i];g=glow[i];}

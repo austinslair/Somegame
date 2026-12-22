@@ -20,11 +20,11 @@ export class Player {
   get tilted() { return this.body.u.y < .985; }
   // u: which way the body's head points. L: how tall it stands. In the air you turn about your middle; on the floor the floor holds you up.
   tilt(u, L) {
-    const b = this.body, p = this.pos, o = b.u, d = (L - b.L) / 2, y0 = this.reachOf(o.y), was = this.tilted, turned = Math.abs(o.x - u.x) + Math.abs(o.y - u.y) + Math.abs(o.z - u.z) > 1e-5; b.L = L;
+    const b = this.body, p = this.pos, o = b.u, c0 = this.#mid(), d = (L - b.L) / 2, y0 = this.reachOf(o.y), was = this.tilted, turned = Math.abs(o.x - u.x) + Math.abs(o.y - u.y) + Math.abs(o.z - u.z) > 1e-5; b.L = L;
     if (!this.stick) { p.x += o.x * d; p.z += o.z * d; if (!this.grounded) p.y += y0 + o.y * d - this.reachOf(u.y); }
-    b.u = { x: u.x, y: u.y, z: u.z }; if (!this.stick && turned && (was || this.tilted)) { const g = this.grounded; this.#limbs(g); this.grounded ||= g; }
+    b.u = { x: u.x, y: u.y, z: u.z }; if (!this.stick && turned && (was || this.tilted)) { const g = this.grounded; this.#limbs(g); this.#whole(c0, null); this.grounded ||= g; }
   }
-  // Low and moving: hardly any grip, and the stick only leans you round. Drop into it off a fall and some of the fall becomes speed.
+  // Only while you are free-flipping: hardly any grip, and the stick only leans you round. Drop into it off a fall and some of the fall becomes speed.
   #slide(dt, i, W) {
     const v = this.vel; let s = Math.hypot(v.x, v.z); if (!this.sliding) { this.sliding = true; const add = Math.min(9, Math.max(0, this.fell || 0) * .4) + (s > 2 && s < 9 ? 3 : 0); if (s > .8) { const k = (s + add) / s; v.x *= k; v.z *= k; s += add; } }
     if (W && s > 1) { let d = Math.atan2(i.mx, i.mz) - Math.atan2(v.x, v.z); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) { const t = Math.sign(d) * Math.min(Math.abs(d), 1.3 * dt), c = Math.cos(t), n = Math.sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } }
@@ -102,12 +102,13 @@ export class Player {
 
   // ---- standing on walls. `stick` is the surface normal; pos is where the feet touch.
   wallNear(i, reach = 1.35) {
-    const p = this.pos; let best = null, bs = 1e9; for (const y of [1, .3]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), h = this.city.ray(p.x, p.y + y, p.z, x, 0, z, reach); if (!h || h.ny) continue; const s = h.t - .45 * (x * (i.look3?.x ?? 0) + z * (i.look3?.z ?? 0)) + (y < 1 ? .3 : 0); if (s < bs) { bs = s; best = h; } } return best;
+    const p = this.pos; if (this.city.ray(p.x, p.y + 1, p.z, 0, 1, 0, 4.2)) return null;   // under a ceiling, jump is just jump: no standing on the furniture or the living-room wall
+    let best = null, bs = 1e9; for (const y of [1, .3]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), h = this.city.ray(p.x, p.y + y, p.z, x, 0, z, reach); if (!h || h.ny || h.top < p.y + 2.4) continue; const s = h.t - .45 * (x * (i.look3?.x ?? 0) + z * (i.look3?.z ?? 0)) + (y < 1 ? .3 : 0); if (s < bs) { bs = s; best = h; } } return best;
   }
   // drifting off a wall you keep facing the way you stood, until you land, stick somewhere else or right yourself
   upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
   stickTo(h) { this.drop(); this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
-  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; const q = this.body.L / 2; p.x += n.x * q; p.y += n.y * q - this.reachOf(this.body.u.y); p.z += n.z * q; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; const q = this.body.L / 2; p.x += n.x * q; p.y += n.y * q - this.reachOf(this.body.u.y); p.z += n.z * q; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); { const f = this.city.floorBelow(p.x, p.y + .2, p.z); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; if (p.y < f && f < p.y + 1) p.y = f; } this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
   #onWall(dt, i) {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
@@ -155,9 +156,8 @@ export class Player {
       else { v.x = -n.x * 2 + (n.x ? 0 : i.mx * 5); v.z = -n.z * 2 + (n.z ? 0 : i.mz * 5); v.y = into > .3 ? 8 : 0; this.state = 'cling'; this.move(dt); if (this.wallT < -.05 || this.grounded) { if (v.y > 1) v.y = 6; this.cling = null; } return; }
     }
     if (this.dodge > .28) { /* keep dash velocity */ }
-    else if (this.grounded && i.dive && !i.jump && Math.hypot(v.x, v.z) > 2) { if (this.body.L > 1.1) this.tilt(UP, 1.05); this.#slide(dt, i, W); }
     else if (this.grounded) {
-      this.sliding = false; if (this.body.L < 1.7 && !this.crawling) this.tilt(UP, H); const top = 15 * mag, k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * 15 - v.x) * k; v.z += (i.mz * 15 - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
+      this.sliding = false; if (this.body.L < 1.7 && !this.crawling) this.tilt(UP, H); const top = 15 * mag * (this.stair ? .45 : 1), k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * (this.stair ? 6.8 : 15) - v.x) * k; v.z += (i.mz * (this.stair ? 6.8 : 15) - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
       if (i.jump) { v.y = 12.2; this.grounded = false; this.emit('jump'); }
     } else {
       this.air += dt;
@@ -207,9 +207,9 @@ export class Player {
     this.climbing = false; const sw = this.swinging; if (!this.grounded) this.sliding = false;
     if (this.over) { const o = this.over; o.t -= dt; if (this.pos.y > o.top + .02) { v.x = -o.n.x * 3.4; v.z = -o.n.z * 3.4; this.over = null; } else { v.x = -o.n.x * 1.5; v.z = -o.n.z * 1.5; if (o.t < 0) this.over = null; } }
     if (this.dodge > .28) { /* keep dash velocity */ }
-    else if (this.grounded && !i.jump && (i.slide || this.body.u.y < .6)) this.#slide(dt, i, W);
+    else if (this.grounded && !i.jump && i.flip && (this.body.u.y < .85 || i.slide)) this.#slide(dt, i, W);
     else if (this.grounded) {
-      this.sliding = false; const s = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * (s > 9 ? 1.5 : W ? 9 : 12)); v.x += (i.mx * 6.5 - v.x) * k; v.z += (i.mz * 6.5 - v.z) * k; this.state = W ? 'run' : 'idle'; // fast landings slide
+      this.sliding = false; const s = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * (s > 9 ? 1.5 : W ? 9 : 12)); const go = this.stair ? 3.6 : 6.5; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; this.state = W ? 'run' : 'idle'; // fast landings slide
       if (i.jump) { v.y = 9.5; this.grounded = false; this.emit('jump'); }
     } else if (i.glide && !sw && this.air > .22) { this.air += dt; this.#glide(dt, i, W); }
     else {
@@ -287,24 +287,33 @@ export class Player {
   }
 
   move(dt) {
-    const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / .32)), h = dt / n, was = this.grounded;
+    const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / (this.tilted ? .13 : .3))), h = dt / n, was = this.grounded;
     this.rad = this.tilted || this.climbing ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
     this.grounded = false; this.onG = was && v.y <= 1.2; let fall = v.y;
-    for (let k = 0; k < n; k++) {
-      p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
+    this.stair = Math.max(0, (this.stair || 0) - dt); for (let k = 0; k < n; k++) {
+      const c0 = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
       for (let q = 0; q < 2; q++) { const l = this.lines[q]; if (l.on && l.vr && !l.body) this.#spring(l, q, h); }
       for (const l of this.lines) if (l.on && !l.vr) {
         if (l.loose) { if (this.onG) { l.len = len3(p.x - l.x, p.y + 1.4 - l.y, p.z - l.z); continue; } l.loose = false; l.t = 0; l.min = Math.max(6, l.len * .86); }
         const dx = p.x - l.ax, dy = p.y + 1.4 - l.ay, dz = p.z - l.az, d = len3(dx, dy, dz);
         if (d > l.len) { const nx = dx / d, ny = dy / d, nz = dz / d, e = d - l.len; p.x -= nx * e; p.y -= ny * e; p.z -= nz * e; const o = v.x * nx + v.y * ny + v.z * nz; if (o > 0) { const s0 = this.speed; v.x -= nx * o; v.y -= ny * o; v.z -= nz * o; const s1 = this.speed; if (s1 > 1) { const f = Math.min(s0 / s1, 1 + .9 * h); v.x *= f; v.y *= f; v.z *= f; } } }
       }
-      fall = Math.min(fall, v.y); this.#collide(was);
+      fall = Math.min(fall, v.y); this.#collide(was); this.#whole(c0, at);
     }
     if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const y = p.y; p.y -= .06; this.#collide(was); if (!this.grounded) p.y = y; }   // still lying on it?
-    if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { p.y = g.y; this.grounded = true; v.y = 0; } }
+    if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { const d = p.y - g.y; if (d > .02) this.step = Math.max(-.3, (this.step || 0) - d); p.y = g.y; this.grounded = true; v.y = 0; } }
     if (this.grounded) { if (!was) { this.fell = -fall; this.emit('land', -fall); this.air = 0; } if (p.y > -1) { this.safeT = (this.safeT || 0) + dt; if (this.safeT > 1) { this.safeT = 0; Object.assign(this.safe, p); } } }
     if (p.y < this.sea - .6) { this.emit('splash'); const s = this.safe; this.place(s.x, s.y + .1, s.z); }
   }
+  // the middle of you
+  #mid() { const p = this.pos; return { x: p.x, y: p.y + (this.tilted ? this.reachOf(this.body.u.y) : this.body.L / 2), z: p.z }; }
+  // Whatever the push-out decided, your middle may never end up on the far side of something solid: not a floor, not a wall.
+  #whole(a, at) {
+    const b = this.#mid(), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = len3(dx, dy, dz); if (d < 1e-4) return; const h = this.city.ray(a.x, a.y, a.z, dx / d, dy / d, dz / d, d); if (!h || h.t >= d - 1e-4 || h.t < 1e-4) return;
+    if (at) Object.assign(this.pos, at); else { this.pos.x += a.x - b.x; this.pos.y += a.y - b.y; this.pos.z += a.z - b.z; } const v = this.vel, r = v.x * h.nx + v.y * h.ny + v.z * h.nz; if (r < 0) { v.x -= h.nx * r; v.y -= h.ny * r; v.z -= h.nz * r; } if (h.ny > .6) this.grounded = true;
+  }
+  // a real step across your room, taken in small pieces so that it stops at walls
+  nudge(x, y, z) { const p = this.pos, L = len3(x, y, z), n = Math.ceil(L / .1), was = this.grounded; for (let k = 0; k < n; k++) { const c = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.x += x / n; p.y += y / n; p.z += z / n; this.#collide(was); this.#whole(c, at); } this.grounded ||= was; }
   #collide(was) {
     const p = this.pos, v = this.vel, b = this.city.cb, R = this.rad, H = this.body.L;
     if (this.tilted) this.#limbs(was); else for (let it = 0; it < 3; it++) {
@@ -313,8 +322,8 @@ export class Player {
         const l = p.x + R - b[o], r = b[o + 3] - p.x + R, f = p.z + R - b[o + 2], k = b[o + 5] - p.z + R, up = b[o + 4] - p.y, dn = p.y + H - b[o + 1];
         if (l <= 0 || r <= 0 || f <= 0 || k <= 0 || up <= 0 || dn <= 0) return; hit = true;
         const mx = Math.min(l, r), mz = Math.min(f, k), m = Math.min(mx, mz);
-        if (v.y <= .5 && (up <= (this.crawling ? .95 : was || this.grounded ? STEP : .4) || up < m)) { if (was && up > .02) this.step = Math.min(.4, (this.step || 0) + up); p.y = b[o + 4]; if (v.y < 0) v.y = 0; this.grounded = true; return; }
-        if (dn < m && dn < .8) { p.y = b[o + 1] - H - .001; if (v.y > 0) v.y = 0; return; }
+        if (v.y <= .5 && (up <= (this.crawling ? .95 : was || this.grounded ? STEP : .4) || up < m)) { if (was && up > .02) { this.step = Math.min(.3, (this.step || 0) + up); const q = this.trod ||= { x: 1e9, z: 0 }; if (up > .12 && Math.hypot(p.x - q.x, p.z - q.z) < .75) this.stair = .3; q.x = p.x; q.z = p.z; } p.y = b[o + 4]; if (v.y < 0) v.y = 0; this.grounded = true; return; }
+        if (dn < m && dn < .8 && b[o + 1] - H > this.city.floorBelow(p.x, p.y + .3, p.z) - .02) { p.y = b[o + 1] - H - .001; if (v.y > 0) v.y = 0; return; }
         const w = { x: 0, z: 0 };
         if (mx < mz) { w.x = l < r ? -1 : 1; p.x += w.x * (mx + 1e-4); if (v.x * w.x < 0) v.x = 0; } else { w.z = f < k ? -1 : 1; p.z += w.z * (mz + 1e-4); if (v.z * w.z < 0) v.z = 0; }
         if (up > 1.2) { this.wall = w; this.wallT = .12; }

@@ -86,14 +86,14 @@ export class VR {
       if (!h.pressed) { h.pressed = true; this.haptic(h.side, .5, 35); } if (!p.crawling) (inp.press ||= []).push({ n: { x: c.nx, y: c.ny, z: c.nz }, deep, vx: h.raw.x, vy: h.raw.y, vz: h.raw.z }); const w = -(h.raw.x * c.nx + h.raw.y * c.ny + h.raw.z * c.nz); if (w > 1.2 && (h.buzz = (h.buzz || 0) - dt) < 0) { h.buzz = .06; this.haptic(h.side, Math.min(.9, w * .18), 45); } }
     // hanging from an edge: once your chest is up to it, over you go
     const hung = this.hands.filter(h => h.climb && h.pin?.k?.kind === 'ledge'); if (hung.length) { const k = hung[0].pin.k, up = cam.getWorldPosition(V()).y - k.top; if (up > .42 && (p.vel.y > .5 || up > .8)) { for (const h of this.hands) { h.climb = false; h.used = true; h.pin = null; } inp.climb = null; p.keepN = null; p.stick = null; p.vault({ x: k.n.x, z: k.n.z }, k.top); this.haptic(0, .8, 80); this.haptic(1, .8, 80); } }
-    // slide: stick down on the ground, or really crouch while you are moving
-    this.tall = Math.max(this.tall || 1.4, cam.position.y); inp.slide = p.grounded && !this.flip && (inp.dive || cam.position.y < this.tall * .66 && Math.hypot(p.vel.x, p.vel.z) > 4); this.duck = (this.duck || 0) + ((inp.slide && cam.position.y > this.tall * .66 ? 1 : 0) - (this.duck || 0)) * Math.min(1, dt * 8);
+    // sliding belongs to flipping alone: sit, crouch or stand as you like and you still walk
+    inp.flip = this.flip; inp.slide = this.flip && p.grounded; this.duck = 0;
     for (const h of this.hands) { const gp = h.src?.gamepad; if (!gp) continue; const u = g.hero.gloveM[h.side].uniforms.uCurl.value, tr = gp.buttons[0]?.value || 0, gr = gp.buttons[1]?.value || 0, th = gp.buttons.slice(3, 6).some(b => b?.touched || b?.pressed) ? .55 : .12, w = [.1 + tr * .78, .12 + gr * .78, .15 + gr * .76, .18 + gr * .74, Math.max(th, gr * .62)]; for (let k = 0; k < 5; k++) u[k] += ((h.hold ? .5 + .2 * (k > 2) : w[k]) - u[k]) * Math.min(1, dt * 24); }
     // physical steps move the player, so walls still stop you
-    a.copy(cam.position); if (this.lastHead) { b.set(a.x - this.lastHead.x, 0, a.z - this.lastHead.z).applyQuaternion(this.q); if (b.length() < .5) { p.pos.x += b.x; p.pos.y += b.y; p.pos.z += b.z; } } this.lastHead = (this.lastHead || V()).copy(a);
+    a.copy(cam.position); if (this.lastHead) { b.set(a.x - this.lastHead.x, 0, a.z - this.lastHead.z).applyQuaternion(this.q); if (b.length() < .5) { if (p.stick) { p.pos.x += b.x; p.pos.y += b.y; p.pos.z += b.z; } else p.nudge(b.x, b.y, b.z); } } this.lastHead = (this.lastHead || V()).copy(a);
   }
   after(dt) {
-    const g = this.g, p = g.player, c = g.camera, n = p.stick || p.keepN, tilt = n && g.set.vrTilt, flip = this.flip; p.step = Math.min(.4, p.step || 0) * Math.exp(-dt * 11);
+    const g = this.g, p = g.player, c = g.camera, n = p.stick || p.keepN, tilt = n && g.set.vrTilt, flip = this.flip; p.step = Math.max(-.3, Math.min(.3, p.step || 0)) * Math.exp(-dt * 15);
     // Which way is up? On a wall the surface becomes the floor, and the view glides there instead of snapping.
     if (tilt) { b.set(0, 1, 0).applyQuaternion(this.wallQ); a.set(n.x, n.y, n.z); q.setFromUnitVectors(b, a).multiply(this.wallQ); } else q.identity(); const fresh = (p.turnN || 0) !== this.stood; this.stood = p.turnN || 0; if (fresh) c.getWorldPosition(this.eye);
     if (flip) { // turn about your own middle, on the axes you are looking along
@@ -111,7 +111,7 @@ export class VR {
     for (const h of this.hands) if (h.src) this.#pose(h, dt);
     this.#phone();
     // your own body
-    const H = g.hero, show = g.set.vrBody; H.root.visible = show; if (show) { H.root.position.copy(this.rig.position).add(a.set(c.position.x, 0, c.position.z).applyQuaternion(this.q)); const W = this.hands.reduce((o, h) => { if (h.src) o[h.side] = { p: h.gl.localToWorld(V().set(0, .001, .062)), q: h.gl.quaternion }; return o; }, [null, null]); H.first(p, c.getWorldPosition(V()), c.getWorldQuaternion(new THREE.Quaternion()), this.wallQ, W, dt, this.spin.length()); }
+    const H = g.hero, show = g.set.vrBody; H.root.visible = show; if (show) { H.root.position.copy(this.rig.position); H.root.position.y += p.step; H.root.position.add(a.set(c.position.x, 0, c.position.z).applyQuaternion(this.q)); const W = this.hands.reduce((o, h) => { if (h.src) o[h.side] = { p: h.gl.localToWorld(V().set(0, .001, .062)), q: h.gl.quaternion }; return o; }, [null, null]); H.first(p, c.getWorldPosition(V()), c.getWorldQuaternion(new THREE.Quaternion()), this.wallQ, W, dt, this.spin.length()); }
     this.#cuffs(show);
     const want = g.set.comfort ? Math.min(1, Math.max(0, (p.speed - 18) / 40)) * .7 : 0, k = this.vig.material.uniforms.k; k.value += (want - k.value) * Math.min(1, dt * 5);
     this.boot = Math.max(0, Math.min(1, this.boot + (g.mask ? dt * 2.6 : -dt * 6))); const e = this.boot; this.hud.visible = e > .01 && !g.phone.hand; this.hud.scale.set(1.3, 1.3 * (.25 + .75 * Math.min(1, e * 1.4)), 1); const f = e < 1 && Math.sin(e * 60) < -.4 ? .35 : e; this.info.mesh.material.opacity = this.radar.mesh.material.opacity = f; this.rim.material.uniforms.k.value = e; this.tag.mesh.visible = !g.mask && (g.ui.prOn || !!g.ui.cur?.[2]);

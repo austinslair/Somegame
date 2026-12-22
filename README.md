@@ -46,7 +46,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold | A, hold | A, hold |
 | Dive | C | RB | right stick down |
-| Slide on the ground | C | RB | right stick down, or crouch while moving |
+| Slide on the ground | | | only while flipping: press the right stick, lie down on the move |
 | Climb over a roof edge | | | grip the edge, pull yourself up |
 | Push off the floor | | | flipped or lying down, push with your hands |
 | Strike | left mouse or J | X | punch |

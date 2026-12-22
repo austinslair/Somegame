@@ -16,6 +16,7 @@ import { Phone } from './phone.js';
 import { Squall } from './social.js';
 import { figure } from './people.js';
 import { Props, LOOSE } from './props.js';
+import { buildHome } from './home.js';
 import { UI } from './ui.js';
 import { VR } from './vr.js';
 
@@ -66,10 +67,10 @@ class Game {
     { const m = new THREE.Mesh(carGeo('suv'), litMaterial([0x2f5f66, 0x10181b, 0x0c0d0e, 0xf6ecd2, 0xa81d10, 0xa9adad], [0, 0, 0, .8, .7])); m.position.set(2415.8, .04, -112); S.add(m); }   // the family car
     { // the front door: four panels, an oval light, brass, and hinges on the left
       const d = this.city.door, w = d.x1 - d.x0 - .1, h = d.y1 - .33 - .02, o = this.doorM = new THREE.Group(), p = [{ g: bx(w, h, .05), m: M(w / 2, h / 2, 0), s: 0 }], E = (rx, ry, z, s, t) => ({ g: new THREE.CylinderGeometry(1, 1, t, 40), m: M(w / 2, 1.5, z, Math.PI / 2, 0, 0, rx, 1, ry), s }); for (const s of [-1, 1]) { p.push(E(.27, .53, s * .034, 1, .03), E(.215, .475, s * .045, 3, .03)); for (const x of [.42, w - .42]) p.push({ g: bx(.56, .56, .03), m: M(x, .45, s * .031), s: 1 }, { g: bx(.42, .42, .03), m: M(x, .45, s * .043), s: 0 }); p.push({ g: new THREE.SphereGeometry(.036, 14, 10), m: M(w - .09, .98, s * .1), s: 2 }, { g: new THREE.CylinderGeometry(.013, .013, .08, 8), m: M(w - .09, .98, s * .06, Math.PI / 2), s: 2 }, { g: bx(.07, .2, .02), m: M(w - .09, .99, s * .032), s: 2 }); } p.push({ g: bx(.3, .055, .024), m: M(w / 2, .84, .034), s: 2 }); const m = litMaterial([0x7d2f2a, 0x642320, 0xb9a26a, 0xffd9a0], [0, 0, 0, .7]); o.add(new THREE.Mesh(merge(p), m)); o.position.set(d.x0 + .05, .33, d.z); S.add(o); this.doorA = 0; }
-    this.props = new Props(S, this.city.furniture);
+    this.props = new Props(S, this.city.furniture); this.home = buildHome(S);
     this.maskM = new THREE.Mesh(this.hero.helmet, this.hero.mat); this.maskM.visible = false; this.maskM.frustumCulled = false; S.add(this.maskM); this.maskV = V();
     const folk = (c, o, x, y, z, a, sx, sy, inside = 1) => { const m = litMaterial(c); m.uniforms.uIn.value = inside; const f = new THREE.Mesh(figure(o), m); f.position.set(x, y, z); f.scale.set(sx, sy, sx); f.rotation.y = a; S.add(f); return f; };
-    folk([0x243b5a, 0x22252b, 0xb07a52, 0x4a2418, 0x1c1a19, 0x7b3650, 0x14100e, 0x9a5348], { long: true }, 2413.9, .05, -138, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
+    folk([0x243b5a, 0x22252b, 0xb07a52, 0x4a2418, 0x1c1a19, 0x7b3650, 0x14100e, 0x9a5348], { long: true }, 2413.9, .05, -138.45, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
     folk([0xb5552a, 0x3f4434, 0x5d3a26, 0x15110f, 0xb9b3a2, 0x2b3134, 0x0e0b0a, 0x7a4436], { bag: true, cap: true }, 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike
     this.teo = folk([0x2f4a5c, 0x3b352c, 0xb07a56, 0xb9b6ac, 0x2a211a, 0x1d2a38, 0x14100e, 0x9a5b4c], { cap: true, coat: true }, 2009, .06, LOFT.z0 + 15.6, .5, 1.12, .98);
   }
@@ -159,11 +160,11 @@ class Game {
     const p = this.player, I = this.inp, D = I.down; this.hitCool -= dt; this.yankT -= dt;
     this.yaw -= lx; this.pitch = Math.max(-1.25, Math.min(1.35, this.pitch + (this.set.invert ? -ly : ly)));
     const f = [Math.sin(this.yaw), Math.cos(this.yaw)], i = { mx: -f[0] * I.y - f[1] * I.x, mz: -f[1] * I.y + f[0] * I.x, jump: I.take('jump'), glide: D.jump, dive: D.dive, use: I.take('use'), dodge: I.take('dodge'), pulse: I.take('pulse'), haul: null, look3: this.look(V()), sx: I.x, sy: -I.y, runOff: false };
-    I.useHeld = D.use; if (this.vr.on) { this.vr.update(dt, Object.assign(I, { mx: 0, mz: 0, jump: false, glide: false, dive: false, use: false, dodge: false, pulse: false })); Object.assign(i, { mx: I.mx, mz: I.mz, jump: I.jump, glide: I.glide, dive: I.dive, use: I.use, dodge: I.dodge, pulse: I.pulse, haul: I.haul, look3: I.look3, up3: I.up3, sx: I.sx, sy: I.sy, runOff: I.runOff, hands: I.hands, climb: I.climb, press: I.press, slide: I.slide, look: I.look, assist: I.assist, arm: I.arm }); }
+    I.useHeld = D.use; if (this.vr.on) { this.vr.update(dt, Object.assign(I, { mx: 0, mz: 0, jump: false, glide: false, dive: false, use: false, dodge: false, pulse: false })); Object.assign(i, { mx: I.mx, mz: I.mz, jump: I.jump, glide: I.glide, dive: I.dive, use: I.use, dodge: I.dodge, pulse: I.pulse, haul: I.haul, look3: I.look3, up3: I.up3, sx: I.sx, sy: I.sy, runOff: I.runOff, hands: I.hands, climb: I.climb, press: I.press, slide: I.slide, flip: I.flip, look: I.look, assist: I.assist, arm: I.arm }); }
     else this.#lines(dt, i, D.swing);
     if (this.busy) i.mx = i.mz = 0; if (i.jump && p.swinging && !p.grounded && !p.stick && !p.wallNear(i)) { p.release(0); p.release(1); I.down.swing = false; i.jump = false; }
     if (i.dodge && p.dodge <= 0) { const m = Math.hypot(i.mx, i.mz), a = m > .1 ? [i.mx / m, i.mz / m] : [-f[0], -f[1]]; p.drop(); p.cling = null; p.dodge = .5; p.vel.x = a[0] * 25; p.vel.z = a[1] * 25; if (!p.grounded) p.vel.y = Math.max(p.vel.y, 2); this.sound.play('jump'); if (this.foes.bolts.some(b => b.p.distanceTo(V(p.pos.x, p.pos.y + 1, p.pos.z)) < 6) || this.foes.list.some(e => e.alive && (e.lunge > 0 || e.wind > 0 && e.wind < .3) && e.pos.distanceTo(p.pos) < 9)) { this.slow = .55; this.charge(10); this.ui.toast('Clean dodge'); } }
-    if (i.pulse) this.pulse(); if (I.take('mask')) this.setMask(!this.mask); if (I.take('place')) this.placeMask(); this.#maskPhysics(dt); this.props.update(p.pos);
+    if (i.pulse) this.pulse(); if (I.take('mask')) this.setMask(!this.mask); if (I.take('place')) this.placeMask(); this.#maskPhysics(dt); this.props.update(p.pos); this.home.userData.see(p.pos);
     if (I.take('strike')) { if (this.tow) this.throwTow(); else this.strike(); } if (I.take('yank')) this.toggleTow(); if (I.take('tie') && !this.vr.on) this.tieUp();
     if (this.lunge) { const L = this.lunge, d = L.e.pos.clone().sub(V(p.pos.x, p.pos.y + 1, p.pos.z)), n = d.length(); L.t += dt; if (!L.e.alive || L.t > .5) this.lunge = null; else if (n < L.e.r + 1.5) { this.combo = this.time - (this.comboT || 0) < 1.6 ? (this.combo || 0) + 1 : 1; this.comboT = this.time; const big = this.combo % 4 === 0; d.normalize(); L.e.hit(big ? 3 : 1, d); this.charge(big ? 12 : 7); this.shake = big ? .35 : .14; if (big) this.slow = .16; p.vel.x = -d.x * 2; p.vel.z = -d.z * 2; p.vel.y = p.grounded ? 0 : 5; this.lunge = null; } else { d.multiplyScalar(1 / n); const s = Math.min(46, n / .11); p.vel.x = d.x * s; p.vel.y = d.y * s; p.vel.z = d.z * s; p.grounded = false; p.dodge = Math.max(p.dodge, .3); } }
     p.update(dt, i); this.#tethers(dt); this.grime = Math.min(1, this.grime + dt * (.0009 + p.speed * .00004)); this.hero.mat.uniforms.uGrime.value = this.grime * .95; if (p.speed > 20) this.charge(dt * 1.6);

@@ -5,7 +5,7 @@ import { mat, END } from './shading.js';
 
 export const buildingMat = () => mat(`
 attribute vec3 iPos,iSize,iCol;attribute vec2 iSty;varying vec3 vP,vN,vL;flat varying vec3 vC,vZ;flat varying vec2 vS;
-void main(){vZ=iSize;vL=(position+.5)*iSize;vP=iPos+position*iSize;vN=normal;vC=iCol;vS=iSty;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+void main(){vZ=iSize;vL=(position+.5)*iSize;vP=iPos+position*iSize;vN=normal;vC=iCol;vS=iSty;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
 varying vec3 vP,vN,vL;flat varying vec3 vC,vZ;flat varying vec2 vS;
 uniform float uSee;   // how far away you can still look into rooms
 float bar(float x,float w,float a){a=max(a,1e-4);return clamp((w*.5-abs(x-.5))/a+.5,0.,1.);}
@@ -20,7 +20,7 @@ void main(){
   if(st>8.5){col=vC*(.9+1.9*uLit);}
   else if(st>7.5){ // indoors: timber, plaster, tile and cloth, lit by warm lamps and a little of the sky outside
     vec3 a=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.84);float big=max(vZ.x,max(vZ.y,vZ.z)),px=max(fwidth(vP.x)+fwidth(vP.z),fwidth(vP.y));float fine=1.-smoothstep(.004,.03,px);
-    bool flr=n.y>.5&&vZ.y<.2&&vZ.x>3.&&vZ.z>3.;float brown=smoothstep(.45,.75,(a.r-a.b)/max(a.r,.01))*step(a.g,a.r)*step(a.b,a.g);float gloss=.04;
+    bool flr=n.y>.5&&(vZ.y<.2&&vZ.x>3.&&vZ.z>3.||vZ.y<.014&&min(vZ.x,vZ.z)>1.2);float brown=smoothstep(.45,.75,(a.r-a.b)/max(a.r,.01))*step(a.g,a.r)*step(a.b,a.g);float gloss=.04;
     if(flr){ if(brown>.4){float row=floor(vP.x/.19);vec2 q=vec2(vP.x/.19,vP.z/1.7+h11(row)*7.);float id=h21(vec2(row,floor(q.y)));float gr=vn(vec2(vP.x*60.,vP.z*2.6+id*40.));a*=.72+.42*id+.16*gr*fine;vec2 e=abs(fract(q)-.5);a*=1.-.5*max(step(.475,e.x),step(.497,e.y))*fine;gloss=.16;}
       else{vec2 q=vP.xz/.62;float ck=mod(floor(q.x)+floor(q.y),2.);a*=mix(.78,1.12,ck)*(.94+.12*vn(vP.xz*3.));vec2 e=abs(fract(q)-.5);a*=1.-.35*step(.484,max(e.x,e.y))*fine;gloss=.2;} }
     else if(brown>.4){vec3 L=vL;float g=vZ.x>vZ.y&&vZ.x>vZ.z?vn(vec2(L.x*2.2,(L.y+L.z)*46.)):vZ.z>vZ.y?vn(vec2(L.z*2.2,(L.y+L.x)*46.)):vn(vec2(L.y*2.2,(L.x+L.z)*46.));a*=.86+.28*mix(.5,g,fine);gloss=.08;}
@@ -129,7 +129,7 @@ void main(){
   }
   col=fogged(col,vP);${END}}`, { uniforms: { uSee: { value: 46 } } });
 
-export const groundMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
+export const groundMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
 varying vec3 vP;
 float ln(float x,float c,float w,float a){return clamp((w-abs(x-c))/a+.5,0.,1.);}
 float box(vec2 p,vec2 c,vec2 h,float a){vec2 d=h-abs(p-c);return clamp(min(d.x,d.y)/a+.5,0.,1.);}
@@ -184,7 +184,7 @@ void main(){
   col=fogged(col,vP);float alpha=1.;${END}}`);
 
 // Pitched roofs: shingles, painted boards in the gable, white barge boards
-export const roofMat = () => mat('attribute vec3 col;attribute float kind;varying vec3 vP,vN,vC;varying float vK;void main(){vP=position;vN=normal;vC=col;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', `
+export const roofMat = () => mat('attribute vec3 col;attribute float kind;varying vec3 vP,vN,vC;varying float vK;void main(){vP=position;vN=normal;vC=col;vK=kind;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}', `
 varying vec3 vP,vN,vC;varying float vK;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(dot(n,V)>0.)n=-n;vec3 a=vC;float u=abs(n.x)>abs(n.z)?vP.z:vP.x;
   if(vK<.5){float rw=vP.y/.115,f=fract(rw),A=fwidth(rw),k=1.-smoothstep(.35,1.1,A);vec2 id=vec2(floor(u/.3+.5*mod(floor(rw),2.)),floor(rw));float g=fract(u/.3+.5*mod(floor(rw),2.));a*=mix(1.,.66+.6*h21(id),k);a*=1.-.5*k*(1.-smoothstep(0.,.18,f));a*=1.-.4*k*step(g,.06);a*=.8+.4*vn(vec2(u*.5,vP.y*.8));n=normalize(n+vec3(0.,(f-.5)*.25*k,0.));}
   else if(vK<1.5){float q=vP.y/.17,f=fract(q),k=1.-smoothstep(.35,1.1,fwidth(q));a*=.92+.14*vn(vec2(u*.8,vP.y*.5));a*=1.-.62*k*smoothstep(.8,.95,f);n=normalize(n+vec3(0.,-.34*k*(1.-f),0.));}
