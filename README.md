@@ -84,3 +84,7 @@ To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step help
 ## Licence
 
 MIT. [three.js](https://threejs.org) is included in `vendor/` under its own MIT licence.
+
+## Playing together
+
+On its Claude page the game uses the live room: people the owner has invited, signed in and pressing Play, share one city. You see each other's bodies, hands and lines; the doors, windows and clock are shared; the Friends app lists who is here, takes you to them and starts a game of tag. Story missions, machines, cars and passers-by are your own. Anywhere else the game falls back to linking tabs of one browser, which is only good for trying it out. Everything received is checked in `src/wire.js` before it is used.

@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readPose, newer } from '../src/wire.js';
+const good = () => ({ t: 1000, p: [2409, .05, -118], q: [0, 0, 0, 1], v: [1, 0, 0], y: 1, s: 'swing', on: 0, k: 2, u: 3, m: 1, l: [[2400, 40, -100], 0], r: { b: [0, .9, 0], h: [0, 0, 0, 1], w: [[.2, 1.2, .3, 0, 0, 0, 1], 0] } });
+test('a good pose comes through whole', () => { const o = readPose(good()); assert.deepEqual(o.l, [[2400, 40, -100], null]); assert.equal(o.s, 'swing'); assert.equal(o.u, 3); assert.equal(o.r.w[1], null); assert.ok(readPose(JSON.parse(JSON.stringify(good())))); });
+test('rubbish is refused or cleaned, never passed on', () => {
+  for (const bad of [null, 5, 'x', {}, [], { ...good(), p: [1, 2] }, { ...good(), p: [NaN, 0, 0] }, { ...good(), p: [1e9, 0, 0] }, { ...good(), q: [0, 0, 0, 0] }, { ...good(), v: ['1', 0, 0] }, { ...good(), t: Infinity }]) assert.equal(readPose(bad), null);
+  const o = readPose({ ...good(), s: '<b>', u: 99, y: 'x', l: 'no', r: { b: [9, 9, 9], h: 1 } }); assert.equal(o.s, 'idle'); assert.equal(o.u, 0); assert.equal(o.y, 0); assert.deepEqual(o.l, [null, null]); assert.equal(o.r, undefined);
+  const junk = [null, NaN, -1, 1e99, 'a', [], {}, [[]], true, [1, 2, 3], [0, 0, 0, 1]]; let a = 7; const r = n => (a = a * 16807 % 2147483647) % n; for (let k = 0; k < 4000; k++) { const g = good(), K = Object.keys(g); g[K[r(K.length)]] = junk[r(junk.length)]; if (r(2)) g.r = { b: junk[r(11)], h: junk[r(11)], w: junk[r(11)] }; const q = readPose(g); if (q) assert.ok([...q.p, ...q.q, ...q.v, q.y, q.u, q.k].every(Number.isFinite)); }
+});
+test('everyone picks the same winner when two people touch a door at once', () => { assert.ok(newer(3, 'a', 2, 'z')); assert.ok(newer(2, 'b', 2, 'a')); assert.ok(!newer(2, 'a', 2, 'b')); assert.ok(!newer(1, 'z', 2, 'a')); });
