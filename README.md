@@ -24,7 +24,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
 - Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
 - Eight story missions with a final boss, four timed line runs, street calls, and thirty harbour lights to relight
-- Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a bedroom window you can climb through from the porch roof, and a bed that changes the time of day
+- Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door that opens, a small sliding bedroom window you crawl through from the porch roof, and a bed that changes the time of day
 - People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
 - Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
 - A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
@@ -50,7 +50,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Push off the floor | | | flipped or lying down, push with your hands |
 | Strike | left mouse or J | X | punch |
 | Grab a thing or machine | F, then click to throw | Y, then X | cast a line at it, or grip it in your hand |
-| Flip | | | press right stick, push it any way; press again to come upright. Your whole body collides, so you can lie or stand on your head |
+| Flip | | | press right stick, push it any way; press again to come upright. Your whole body collides, so you can lie or stand on your head. Phone > Settings swaps the directions |
 | Phone | B | | grip at your hip; touch it with the other hand, let go to put it away |
 | Tie a line | T | D-pad left | press the left stick with a line out |
 | Haul up a line | | | grip your line with the other hand |

@@ -51,7 +51,7 @@ const frac = p => { p *= .1031; p -= Math.floor(p); p *= p + 33.33; p *= p + p; 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 // facade styles understood by the building shader
-export const S = { FLAT: 0, PUNCHED: 1, GLASS: 2, RIBBON: 3, WALKUP: 4, CLAP: 5, PANE: 6, INSIDE: 8, GLOW: 9 };
+export const S = { FLAT: 0, PUNCHED: 1, GLASS: 2, RIBBON: 3, WALKUP: 4, CLAP: 5, PANE: 6, GRASS: 7, INSIDE: 8, GLOW: 9 };
 
 const BRICK = [0x7a4a3c, 0x8a5a48, 0x674539, 0xa5835f, 0x8d7460, 0x5d4a43, 0x94705c];
 const STONE = [0xb9ab93, 0xa79c8b, 0xc7bba6, 0x8f8a82, 0xd0c6b4];
@@ -83,7 +83,7 @@ export class City {
   chunk(x, z) {
     const k = Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
     let c = this.chunks.get(k);
-    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], bikes: [], lamps: [], posts: [], hydrants: [], mail: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
+    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], bikes: [], lamps: [], posts: [], hydrants: [], mail: [], signals: [], hvac: [], sky: [], vent: [], dish: [], head: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
     return c;
   }
   box(x0, y0, z0, x1, y1, z1, color, style = 0, o = {}) {
@@ -138,7 +138,7 @@ export class City {
 
   #block(X0, Z0, X1, Z1, r, cx, cz, i, j) {
     this.#street(X0, Z0, X1, Z1, r, cx);
-    const x0 = X0 + 4, z0 = Z0 + 4, x1 = X1 - 4, z1 = Z1 - 4;
+    const x0 = X0 + 4, z0 = Z0 + 4, x1 = X1 - 4, z1 = Z1 - 4; this.lot = [x0, x1];
     if (i === 13 && j === -2) return this.#homeBlock(z0, r);
     if (i === 11 && j === -2) return this.#loftBlock(x0, z0, x1, z1, r);
     const d = this.density(cx, cz), queens = cx > 1500;
@@ -198,16 +198,16 @@ export class City {
         this.#breezeway(a, b, c, e, gapY, 7, color, r);
         this.box(a, gapY + 7, b, c, t, e, color, style, { seed });
       } else this.box(a, y, b, c, t, e, color, style, { seed });
-      if (style !== S.GLASS && style !== S.RIBBON) for (const [lo, hi, k] of [[-1.4, -1.2, .12], [-.8, -.3, .28], [-.3, .12, .6]]) this.box(a - k, t + lo, b - k, c + k, t + hi, e + k, color, 0, { near: true, solid: k > .5 });
-      for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b, a + .3, e], [c - .3, b, c, e]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true });
+      if (style !== S.GLASS && style !== S.RIBBON) for (const [lo, hi, k] of [[-1.4, -1.2, .12], [-.8, -.3, .28], [-.3, .12, .6]]) { const L = a <= this.lot[0] + .1 || ins > k + .2 ? k : -.02, R = c >= this.lot[1] - .1 || ins > k + .2 ? k : -.02; this.box(a - L, t + lo, b - k, c + R, t + hi, e + k, color, 0, { near: true, solid: k > .5 }); }
+      for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b + .3, a + .3, e - .3], [c - .3, b + .3, c, e - .3]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true });
       y = t; top = t; inset = ins;
     }
     this.#roof(x0 + inset, z0 + inset, x1 - inset, z1 - inset, top, r, tall, color);
     this.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, h: top, open });
     const flats = style === S.WALKUP && frac(seed * 2.9) < .3;
-    if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, color); if (!open && !flats) this.box(x0 - .22, 4.3, z0 - .22, x1 + .22, 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
+    if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, color); if (!open && !flats) this.box(x0 + (x0 <= this.lot[0] + .1 ? -.22 : .02), 4.3, z0 - .22, x1 + (x1 >= this.lot[1] - .1 ? .22 : -.02), 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
     if (style === S.WALKUP || style === S.PUNCHED) { // air conditioners in a few windows
-      const r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0]) this.prop(x0 + (c + .5) * w / nx, f * 3.8 + sill, zf + side * .16, .62, .4, .55, 0x9c9d97); } }
+      const done = new Set(), r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0] && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) this.prop(x0 + (c + .5) * w / nx, f * 3.8 + sill, zf + side * .16, .62, .4, .55, 0x9c9d97); } }
     if (style === S.WALKUP && h > 14 && h < 40 && r() < .45) this.#escape((x0 + x1) / 2, side > 0 ? z1 : z0, side, h);
   }
 
@@ -227,18 +227,20 @@ export class City {
     }
   }
   #roof(x0, z0, x1, z1, y, r, tall, color) {
-    const w = x1 - x0, d = z1 - z0;
+    const w = x1 - x0, d = z1 - z0, C = this.chunk((x0 + x1) / 2, (z0 + z1) / 2);
     if (w < 8 || d < 8) return;
-    // stair head, vents, and either a water tank or a mast
-    this.box(x0 + w * .2, y, z0 + d * .3, x0 + w * .2 + 4, y + 3, z0 + d * .3 + 4, color, 0, { near: true });
-    for (let k = 0; k < 3; k++) this.prop(x0 + 3 + r() * (w - 6), y, z0 + 3 + r() * (d - 6), 1.5 + r() * 2, 1.1, 1.5 + r(), 0x8a8f90, 0, true);
-    if (!tall && r() < .4) { const X = x0 + w * .72, Z = z0 + d * .65, k = .9 + r() * .35; this.chunk(x0, z0).tanks.push(X, y, Z, k); this.solid(X - 1.7 * k, y + 2.6 * k, Z - 1.7 * k, X + 1.7 * k, y + 6.6 * k, Z + 1.7 * k); for (const a of [-1.2, 1.2]) for (const b of [-1.2, 1.2]) this.solid(X + a * k - .15, y, Z + b * k - .15, X + a * k + .15, y + 2.6 * k, Z + b * k + .15); }
+    // a stair head, a tank or a mast, and between them the machinery every roof collects, each in a square of its own
+    const used = [], sx = x0 + w * .2 + 2, sz = z0 + d * .3 + 2; this.box(sx - 2, y, sz - 2, sx + 2, y + 2.8, sz + 2, color, 0, { near: true }); this.box(sx - 2.2, y + 2.8, sz - 2.2, sx + 2.2, y + 3, sz + 2.2, 0x4a4b49, 0, { near: true }); C.head.push(sx, y, sz + 2, 0); used.push([sx, sz + .6, 3.4]); for (let k = 0; k < 12; k++) r();
+    if (!tall && r() < .4) { const X = x0 + w * .72, Z = z0 + d * .65, k = .9 + r() * .35; C.tanks.push(X, y, Z, k); used.push([X, Z, 2.6 * k]); this.solid(X - 1.7 * k, y + 2.6 * k, Z - 1.7 * k, X + 1.7 * k, y + 6.6 * k, Z + 1.7 * k); for (const a of [-1.2, 1.2]) for (const b of [-1.2, 1.2]) this.solid(X + a * k - .15, y, Z + b * k - .15, X + a * k + .15, y + 2.6 * k, Z + b * k + .15); }
     if (y > 170 && r() < .6) {
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, m = 18 + r() * 34;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, m = 18 + r() * 34; used.push([cx, cz, 5]);
       this.box(cx - 3, y, cz - 3, cx + 3, y + m * .3, cz + 3, 0x6e7a80, 0);
       this.box(cx - .5, y + m * .3, cz - .5, cx + .5, y + m, cz + .5, 0xb8bdbd, 0);
       this.prop(cx, y + m, cz, .9, .9, .9, 0xff4a2a, S.GLOW);
     }
+    const u = rng(Math.floor(x0 * 7 + z0 * 13 + y) + 11), n = Math.min(9, 2 + Math.floor(w * d / 90)); for (let k = 0; k < n; k++) for (let q = 0; q < 8; q++) {
+      const t = u(), [kind, R, H, hx, hz] = t < .3 ? ['hvac', 1.7, 1.45, 1.25, .8] : t < .48 ? ['sky', 1.5, .5, 1, .7] : t < .84 ? ['vent', .7, .95, .2, .2] : ['dish', .9, .3, .35, .35], X = x0 + 1.3 + R + u() * (w - 2.6 - 2 * R), Z = z0 + 1.3 + R + u() * (d - 2.6 - 2 * R); if (w < 2.6 + 2 * R || d < 2.6 + 2 * R || used.some(([a, b, c]) => Math.hypot(a - X, b - Z) < c + R)) continue; used.push([X, Z, R]); C[kind].push(X, y, Z, u() < .5 ? 0 : Math.PI); this.solid(X - hx, y, Z - hz, X + hx, y + H, Z + hz); break; }
+    if (w > 14 && u() < .5) { const zz = z0 + d * .86; if (!used.some(([, b, c]) => Math.abs(b - zz) < c + .4)) { this.box(x0 + 1.5, y + .18, zz - .22, x1 - 1.5, y + .62, zz + .22, 0x8b9091, 0, { near: true }); for (let x = x0 + 2.5; x < x1 - 2; x += 3) this.prop(x, y, zz, .1, .18, .5, 0x4c5152); } }
   }
 
   // open floor high in a tower: columns, desks, no glass, so you can swing through
@@ -268,7 +270,7 @@ export class City {
     const t = .5, h = 6, I = S.INSIDE, zf = side > 0 ? z1 : z0, zb = side > 0 ? z0 : z1;
     const wall = pick(r, [0xcfc3a8, 0x9fb3a6, 0xd8b98e, 0xa9b6bd, 0xc79a86]);
     const F = (a, b, y0, y1, c = color, s = 0) => this.box(a, y0, Math.min(zf, zf - side * t), b, y1, Math.max(zf, zf - side * t), c, s);
-    this.box(x0, 0, z0, x0 + t, h, z1, wall, I); this.box(x1 - t, 0, z0, x1, h, z1, wall, I);
+    { const a = side > 0 ? z0 + t : z0 + t, b = z1 - t; this.box(x0, 0, a, x0 + t, h, b, wall, I); this.box(x1 - t, 0, a, x1, h, b, wall, I); }
     this.box(x0, 0, Math.min(zb, zb + side * t), x1, h, Math.max(zb, zb + side * t), wall, I);
     const cx = (x0 + x1) / 2, dw = 2.2;
     F(x0, x1, 4.2, h); F(x0, cx - dw, 0, .7); F(cx + dw, x1, 0, .7);
@@ -304,7 +306,7 @@ export class City {
       const W = Math.min(w * .6, 8), x = cx + w * .1; counter(x, F(.24), W); P(x + W * .1, y + 1.07, F(.24), .8, .5, .5, 0xb9bfc0, I); P(x + W * .1, y + 1.57, F(.24), .86, .06, .56, brass, I); for (const s of [-1, 1]) P(x + W * .1 + s * .2, y + 1.2, F(.24) + side * .27, .06, .2, .06, 0x2b3134, I); P(x + W * .36, y + 1.07, F(.24), .9, .36, .55, 0xbfd6d6, I); for (let k = 0; k < 5; k++) P(x + W * .36 - .32 + k * .16, y + 1.1, F(.24) + side * .29, .12, .1, .03, pick(r, [0xc98f4a, 0x8a4f2a, 0xe9c98a]), I);
       shelfOf(x, zb - side * .28, W, 3, r => [.1 + r() * .05, .16 + r() * .26, .14, pick(r, [0x2f6b5e, 0xb9a26a, 0xe9dfc8, 0x7b3650, 0x37597a]), .05]); P(x, y + 2.5, zb - side * .5, W * .8, 1.5, .08, 0x1d2a28, I); for (let k = 0; k < 6; k++) P(x - W * .3 + (k % 3) * W * .3, y + 3.5 - Math.floor(k / 3) * .55, zb - side * .44, W * .2, .07, .02, cream, I); for (let k = 0; k < Math.floor(W / 1.1); k++) D('stool', x - W / 2 + .6 + k * 1.1, y, F(.24) + side * .95, 0);
       if (kind === 'diner') for (let k = 0; k < Math.floor(d / 3); k++) { const z = z0 + 1.6 + k * 3; if (Math.abs(z - F(.24)) < 1.8) continue; const a = x0 + .9; P(a, y, z - 1.05, 1.5, .48, .6, tint, I, true); P(a, y + .48, z - 1.3, 1.5, .75, .16, tint, I); P(a, y, z + 1.05, 1.5, .48, .6, tint, I, true); P(a, y + .48, z + 1.3, 1.5, .75, .16, tint, I); P(a, y + .74, z, 1.4, .06, .8, cream, I, true); P(a + .3, y, z, .1, .74, .1, 0x9aa3a5, I); P(a - .5, y + .8, z, .1, .18, .1, 0xc4502f, I); P(a - .5, y + .8, z + .14, .08, .15, .08, 0xe0a436, I); }
-      const n = Math.max(3, Math.floor(w * d / 38)); for (let k = 0; k < n; k++) { const a = x0 + (kind === 'diner' ? 3.6 : 1.4) + r() * (w - (kind === 'diner' ? 5 : 2.8)), b = F(.48 + r() * .4); D('table', a, y, b); this.solid(a - .35, y, b - .35, a + .35, y + .76, b + .35); const t = r() * 6.28; for (let q = 0; q < 2 + (r() < .4); q++) { const g = t + q * (r() < .5 ? 3.14 : 2.1); D('seat', a + Math.sin(g) * .85, y, b + Math.cos(g) * .85, g + Math.PI); } P(a + .1, y + .76, b, .08, .1, .08, cream, I); if (r() < .6) P(a - .15, y + .76, b + .1, .07, .16, .07, tint, I); }
+      const n = Math.max(3, Math.floor(w * d / 38)); const set = []; for (let k = 0; k < n; k++) { let a, b, ok = false; for (let q = 0; q < 14 && !ok; q++) { a = x0 + (kind === 'diner' ? 3.6 : 1.7) + r() * (w - (kind === 'diner' ? 5.3 : 3.4)); b = F(.5 + r() * .34); ok = set.every(([u, v]) => Math.hypot(u - a, v - b) > 2.5); } if (!ok) continue; set.push([a, b]); D('table', a, y, b); this.solid(a - .35, y, b - .35, a + .35, y + .76, b + .35); const t = r() * 6.28; for (let q = 0; q < 2 + (r() < .4); q++) { const g = t + q * (r() < .5 ? 3.14 : 2.1); D('seat', a + Math.sin(g) * .85, y, b + Math.cos(g) * .85, g + Math.PI); } P(a + .1, y + .76, b, .08, .1, .08, cream, I); if (r() < .6) P(a - .15, y + .76, b + .1, .07, .16, .07, tint, I); }
     } else if (kind === 'grocer') {
       counter(x1 - 2.4, F(.78), 3.2); for (let k = 0; k < Math.floor((w - 4) / 2.9); k++) { const a = x0 + 1.6 + k * 2.9; for (const z of [.3, .55]) { P(a, y, F(z), .1, 1.8, d * .2, dark, I); this.solid(a - .4, y, F(z) - d * .1, a + .4, y + 1.7, F(z) + d * .1); for (let q = 0; q < 4; q++) { P(a, y + .1 + q * .45, F(z), .8, .04, d * .2, 0xcfc6b2, I); for (let m = 0; m < Math.floor(d * .2 / .26); m++) for (const s of [-1, 1]) if (r() < .9) P(a + s * .24, y + .14 + q * .45, F(z) - d * .1 + .15 + m * .26, .2, .2 + r() * .16, .19, pick(r, AWNING), I); } } }
       for (let k = 0; k < 3; k++) { const a = x0 + 1.2 + k * 1.3; P(a, y, F(.86), 1.15, .7, .9, wood, I, true); for (let q = 0; q < 20; q++) P(a - .42 + (q % 5) * .21, y + .7 + (q % 3) * .03, F(.86) - .32 + Math.floor(q / 5) * .21, .15, .14, .15, [0xc4502f, 0xe0a436, 0x7d9a3f][k], I); } P(cx, y, zb - side * .2, w * .7, 2.3, .8, 0xd8dedc, I, true); for (let k = 0; k < Math.floor(w * .7 / 1.1); k++) { const a = cx - w * .35 + .55 + k * 1.1; P(a, y + .3, zb + side * .22, .95, 1.8, .04, 0x9fc4c4, I); for (let q = 0; q < 12; q++) P(a - .36 + (q % 4) * .24, y + .4 + Math.floor(q / 4) * .58, zb + side * .25, .14, .34, .02, pick(r, AWNING), I); }
@@ -333,6 +335,7 @@ export class City {
     }
     for (const z of [z0 + 18, z0 + 54]) for (const [x, s] of [[x0 + .8, -1], [x1 - .8, 1]]) { const c = this.chunk(x, z); c.posts.push(x, 0, z, s * Math.PI / 2); c.lamps.push(x + s * 1.9, 6, z); }
     { const u = rng(Math.round(x0 * 17 + z0 * 311) + 21); for (const [z, s] of [[z0 - 1.3, 1], [z1 + 1.3, -1]]) { const hy = x0 + 20 + u() * 100; if (u() < .8) this.chunk(hy, z).hydrants.push(hy, 0, z + s * 2, s > 0 ? Math.PI : 0); for (let x = x0 + 9; x < x1 - 8; x += 6.1) { const k = u(), c = u(), j = (u() - .5) * .5; if (u() > .62 || Math.abs(x - hy) < 4.6 || (x0 === 2355 && x > 2395 && x < 2424) || (x0 === 1995 && z0 === -171)) continue; const kind = k < .5 ? 0 : k < .85 ? 1 : 2, L = [2.33, 2.36, 2.8][kind], H = [1, 1.13, 2.5][kind], T = [1.48, 1.76, 0][kind]; this.parked.push([x + j, z, s, kind, c]); this.solid(x + j - L, 0, z - .93, x + j + L, H, z + .93); if (T) this.solid(x + j - 1.3, H, z - .78, x + j + 1.3, T, z + .78); } } if (u() < .5) this.chunk(x0, z0).mail.push(x0 + 5, 0, z0 + 1.2, Math.PI); if (u() < .5) this.chunk(x1, z1).mail.push(x1 - 5, 0, z1 - 1.2, 0); }
+    this.chunk(x0, z0).signals.push(x0 + .7, 0, z0 + .7, 0); this.chunk(x1, z1).signals.push(x1 - .7, 0, z1 - .7, Math.PI);
     const q = rng(Math.round(x0 * 13 + z0 * 7919) + 99); { const u = rng(Math.round(x0 * 31 + z0 * 101) + 5), n = Math.floor(u() * 5); for (let k = 0; k < n; k++) { const s = u() < .5, k2 = ['crate', 'crate', 'barrel', 'bin', 'bin', 'cone', 'tyre', 'ball'][Math.floor(u() * 8)], x = x0 + 8 + u() * (x1 - x0 - 16), z = s ? z0 + 2.6 : z1 - 2.6; if (x0 !== 2355 || z0 !== -171) this.loose.push([k2, x, z, 0, u() * 6]); if (k2 === 'crate' && u() < .5) this.loose.push(['crate', x + .1, z, .86, u() * .6]); } }
     if (q() < .42) { const s = q() < .5, z = s ? z0 + 1.5 : z1 - 1.5, x = x0 + 20 + q() * 90, n = 2 + Math.floor(q() * 3); for (let k = 0; k <= n; k++) { this.prop(x + k * .8, 0, z, .05, .8, .05, 0x8f9797); this.prop(x + k * .8, .78, z + .3, .05, .05, .65, 0x8f9797); this.prop(x + k * .8, 0, z + .6, .05, .8, .05, 0x8f9797); if (k < n) this.chunk(x, z).bikes.push(x + k * .8 + .25, 0, z + .3, (s ? 0 : Math.PI) + (q() - .5) * .16); } }
     r(); r();
@@ -365,11 +368,10 @@ export class City {
   }
 
   #bridge() {
-    const B = BRIDGE, g = 0x55796f, dk = 0x3c4a4a;
-    this.box(B.x1, B.y - 2.2, B.z - B.half, B.x2, B.y, B.z + B.half, dk, 0);
+    const B = BRIDGE, g = 0x6d8792, dk = 0x3b444a;
+    this.box(B.x1, B.y - 2.2, B.z - B.half, B.x2, B.y - .02, B.z + B.half, dk, 0); this.solid(B.x1, B.y - .5, B.z - B.half, B.x2, B.y, B.z + B.half);
     for (const s of [-1, 1]) {
-      this.box(B.x1, B.y, B.z + s * B.half - .3, B.x2, B.y + 1.1, B.z + s * B.half + .3, g, 0);
-      for (let x = B.x1; x < B.x2; x += 15) this.box(x, B.y - 6.5, B.z + s * 12 - .4, x + .8, B.y - 2.2, B.z + s * 12 + .4, g, 0, { solid: false });
+      this.solid(B.x1, B.y, B.z + s * B.half - .3, B.x2, B.y + 1.1, B.z + s * B.half + .3);
       this.box(B.x1, B.y - 7.2, B.z + s * 12 - .5, B.x2, B.y - 6.4, B.z + s * 12 + .5, g, 0);
     }
     for (const x of [B.t1, B.t2]) {
@@ -388,12 +390,11 @@ export class City {
       for (const s of [-1, 1]) for (let k = 0; k < 15; k++) { const x = a + (b - a) * (k + .5) / 15, y = B.y * (k + .5) / 15; this.solid(x - 15, y, B.z + s * B.half - .3, x + 15, y + 2, B.z + s * B.half + .3); }
       for (let k = 3; k < 10; k++) { const x = a + (b - a) * k / 10, y = B.y * k / 10 - 2; for (const s of [-1, 1]) this.box(x - 1.6, 0, B.z + s * 9 - 1.6, x + 1.6, y, B.z + s * 9 + 1.6, 0x8b8372, 0); }
     }
-    for (let x = B.x1 + 10; x < B.x2; x += 12.5) for (const s of [-1, 1]) {
-      const y = this.cableY(x);
-      if (y > B.y + 2) this.box(x - .12, B.y, B.z + s * 15 - .12, x + .12, y, B.z + s * 15 + .12, 0x9fb0a6, 0, { solid: false });
-    }
-    for (let x = B.x1 + 20; x < B.x2; x += 37.5) for (const s of [-1, 1]) { this.prop(x, B.y, B.z + s * 12.6, .2, 7, .2, 0x33413f); this.prop(x, B.y + 7, B.z + s * 11.6, .5, .15, 2, 0xffd9a0, S.GLOW); }
+    // lamps along the kerb, and a string of lights on each cable
+    for (let x = B.x0 + 40; x < B.x3 - 30; x += 37.5) for (const s of [-1, 1]) { const y = this.deckY(x); if (Math.abs(x - B.t1) < 6 || Math.abs(x - B.t2) < 6) continue; const c = this.chunk(x, B.z); c.posts.push(x, y, B.z + s * 13.2, s > 0 ? Math.PI : 0); c.lamps.push(x, y + 6, B.z + s * 11.3); }
+    for (let x = B.x1 + 6; x < B.x2; x += 12.5) for (const s of [-1, 1]) this.chunk(x, B.z).lamps.push(x, this.cableY(x) + .7, B.z + s * 15);
   }
+  deckY(x) { const B = BRIDGE; return B.y * Math.max(0, Math.min(1, x < B.x1 ? (x - B.x0) / (B.x1 - B.x0) : (B.x3 - x) / (B.x3 - B.x2))); }
   cableY(x) {
     const B = BRIDGE, lo = B.y + 7;
     if (x < B.t1) return lo - 6 + (B.top - lo + 6) * Math.pow(Math.max(0, (x - B.x1) / (B.t1 - B.x1)), 1.6);
@@ -426,12 +427,12 @@ export class City {
     win(cx, 4.35, 2.3, 1.75, 0, 2); const dx = cx - mir * w * .26, wx = cx + mir * w * .19; win(wx, .95, 2.9, 1.75, D, 4); for (let q = 0; q < 3; q++) bx(wx - 1.75 + q * .04, 2.98 - q * .1, D, wx + 1.75 - q * .04, 3.06 - q * .1, D + .28 + q * .14, dark);
     for (const s of [-1, 1]) for (const [y, hh] of [[1.2, 1.4], [4.6, 1.4]]) { const z = f - side * (3.2 + r() * 2), X = s > 0 ? x + w : x; this.box(X - .05, y - .12, z - .62, X + .05, y + hh + .12, z + .62, trim, 0, N); this.box(X - .07, y, z - .5, X + .07, y + hh, z + .5, 0xc9a56e, S.PANE, { ...N, seed: Math.floor(r() * 900) }); }
     // door with an oval light, lamps either side, steps and rails
-    const dc = pick(r, [0xd8d3c6, 0x7d2f2a, 0xe3ddd0, 0x24404a]); bx(dx - .68, .5, D - .02, dx + .68, 2.88, D + .06, trim); bx(dx - .5, .5, D + .02, dx + .5, 2.7, D + .1, dc); for (const [q, e] of [[.2, .8], [.17, .92], [.12, 1.02], [.06, 1.08]]) bx(dx - q, 1.72 - e / 2, D + .06, dx + q, 1.72 + e / 2, D + .112 + e * .002, 0xffc47a, S.GLOW); bx(dx + .36, 1.45, D + .1, dx + .43, 1.52, D + .17, 0xb9a26a);
+    const dc = pick(r, [0xd8d3c6, 0x7d2f2a, 0xe3ddd0, 0x24404a]); bx(dx - .68, .5, D - .02, dx + .68, 2.88, D + .06, trim); bx(dx - .5, .5, D + .02, dx + .5, 2.7, D + .1, dc); for (const [q, e] of [[.2, .8], [.17, .92], [.12, 1.02], [.06, 1.08]]) bx(dx - q, 1.72 - e / 2, D + .06, dx + q, 1.72 + e / 2, D + .108 + (1 - q) * .03, 0xffc47a, S.GLOW); bx(dx + .36, 1.45, D + .1, dx + .43, 1.52, D + .17, 0xb9a26a);
     for (const s of [-1, 1]) { bx(dx + s * .98 - .07, 1.98, D, dx + s * .98 + .07, 2.36, D + .16, dark); bx(dx + s * .98 - .055, 2.03, D + .04, dx + s * .98 + .055, 2.28, D + .19, 0xffca86, S.GLOW); this.glows.push([dx + s * .98, 2.1, zf(D + .45), .55]); }
     for (let q = 0; q < 3; q++) bx(dx - .85, 0, D, dx + .85, .5 - q * .17, D + .75 + q * .3, 0x7a756b, 0, { near: true }); for (const s of [-1, 1]) { bx(dx + s * .82 - .03, .5, D + .1, dx + s * .82 + .03, 1.45, D + .16, trim); bx(dx + s * .82 - .03, 0, D + 1.28, dx + s * .82 + .03, 1.05, D + 1.34, trim); for (let q = 0; q < 5; q++) bx(dx + s * .82 - .035, 1.36 - q * .085, D + .12 + q * .24, dx + s * .82 + .035, 1.43 - q * .085, D + .38 + q * .24, trim); }
     // downpipe, bins, path, grass and a hedge under the window
     const px = mir > 0 ? x + w - .22 : x + .22; bx(px - .05, 0, D, px + .05, h, D + .1, trim); bx(px - .05, h, 0, px + .05, H, .1, trim); for (let q = 0; q < 2; q++) { const u = cx + mir * (w / 2 + .1 - q * .72), c = [0x1f3142, 0x24382c][q]; bx(u - .28, .06, D + .5, u + .28, .92, D + 1.1, c, 0, { near: true }); bx(u - .31, .92, D + .45, u + .31, 1, D + 1.13, c); }
-    bx(dx - .75, 0, D + 1.3, dx + .75, .025, 21, 0x8a847a); bx(x - .6, 0, D, x + w + .6, .018, 20.4, 0x5d7434); for (let q = 0; q < 3; q++) this.tree(wx - 1.1 + q * 1.1, zf(D + .7), .16 + r() * .05); if (r() < .6) this.tree(x + (mir > 0 ? 1.6 : w - 1.6), zf(8 + r() * 6), .6 + r() * .3); this.box(cx - mir * 2.2 - .45, H + 1, f - side * 8 - .4, cx - mir * 2.2 + .45, H + w * .56 + .7, f - side * 8 + .4, 0x6e4a3c, 0, { near: true });
+    bx(dx - .75, 0, D + 1.3, dx + .75, .025, 21, 0x8a847a); bx(x - .6, 0, D, x + w + .6, .018, 20.4, 0x4e6530, S.GRASS); for (let q = 0; q < 3; q++) this.tree(wx - 1.1 + q * 1.1, zf(D + .7), .16 + r() * .05); if (r() < .6) this.tree(x + (mir > 0 ? 1.6 : w - 1.6), zf(8 + r() * 6), .6 + r() * .3); this.box(cx - mir * 2.2 - .45, H + 1, f - side * 8 - .4, cx - mir * 2.2 + .45, H + w * .56 + .7, f - side * 8 + .4, 0x6e4a3c, 0, { near: true });
     this.buildings.push({ x: cx, z: (a + b) / 2, w, d: b - a, h: H, open: false });
   }
   // two real storeys: hall and stairs in the middle, living room and laundry west, kitchen east, bedrooms and bath above
@@ -440,7 +441,7 @@ export class City {
     const N = { near: true, solid: false }, P = (x, y, z, a, b, c, col, st = I, solid = false) => this.prop(x, y, z, a, b, c, col, st, solid), hl = 2408.15, hr = 2411.65, sx = 2410.3, sz = -128.5, se = -136;
     const pane = (ax, p, a, b, lo, hi) => { this.panes.push([ax, p, a, b, lo, hi]); ax === 'z' ? this.solid(a, lo, p - .06, b, hi, p + .06) : this.solid(p - .06, lo, a, p + .06, hi, b); const m = (a + b) / 2, h = hi - lo; for (const q of [a, m, b]) ax === 'z' ? P(q, lo, p, q === m ? .06 : .14, h, .34, trim) : P(p, lo, q, .34, h, q === m ? .06 : .14, trim); for (const y of [lo - .07, (lo + hi) / 2, hi - .07]) ax === 'z' ? P(m, y, p, b - a + .2, y > lo && y < hi - .2 ? .06 : .14, .34, trim) : P(p, y, m, .34, y > lo && y < hi - .2 ? .06 : .14, b - a + .2, trim); };
     // outer walls, one storey at a time, with painted liners inside
-    const S1 = [[2403.4, 2407, .9, 2.9], [2408.5, 2410.2, 0, 2.7], [2413, 2416.6, .9, 2.9]], S2 = [[2403.8, 2406.4, U + .15, 6.9], [2408.75, 2410.05, 5.1, 6.9], [2413, 2416.6, 5.1, 6.9]], B1 = [[2412.6, 2416.2, 1.3, 2.9]], B2 = [[2403.6, 2405.6, 5.7, 6.9], [2413, 2416.6, 5.1, 6.9]], W1 = [[-133, -129, .9, 2.9]], W2 = [[-133.6, -130, 5.1, 6.9]];
+    const S1 = [[2403.4, 2407, .9, 2.9], [2408.5, 2410.2, 0, 2.7], [2413, 2416.6, .9, 2.9]], S2 = [[2404.4, 2405.8, 4.9, 6.5], [2408.75, 2410.05, 5.1, 6.9], [2413.9, 2415.7, 5.1, 6.7]], B1 = [[2412.6, 2416.2, 1.3, 2.9]], B2 = [[2403.6, 2405.6, 5.7, 6.9], [2413, 2416.6, 5.1, 6.9]], W1 = [[-133, -129, .9, 2.9]], W2 = [[-133.6, -130, 5.1, 6.9]];
     const lin1 = 0xc9c3a6, lin2 = 0xaebfba;
     for (const [lo, hi, f, b, w, l] of [[0, U, S1, B1, W1, lin1], [U, 7.8, S2, B2, W2, lin2]]) {
       const C = S.CLAP, fw = f.filter(q => q[0] < xm), fe = f.filter(q => q[0] > xm), we = w.map(q => [q[0], Math.min(q[1], -129.4), q[2], q[3]]);
@@ -448,12 +449,13 @@ export class City {
       this.wall('z', z1 - .3, z1 - .25, x0 + .25, hr, lo, hi, fw, l, I, N); this.wall('z', ze - .3, ze - .25, xm, x1 - .25, lo, hi, fe, l, I, N); this.wall('z', z0 + .25, z0 + .3, x0 + .25, x1 - .25, lo, hi, b, l, I, N); this.wall('x', x0 + .25, x0 + .3, z0 + .25, z1 - .25, lo, hi, w, l, I, N); this.wall('x', x1 - .3, x1 - .25, z0 + .25, ze - .25, lo, hi, we, l, I, N);
       for (const [a, c, y, t] of w) pane('x', x0 + .12, a, c, y, t); for (const [a, c, y, t] of we) pane('x', x1 - .12, a, c, y, t); for (const [a, c, y, t] of b) pane('z', z0 + .12, a, c, y, t);
     }
-    pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', z1 - .12, 2408.75, 2410.05, 5.1, 6.9); pane('z', ze - .12, 2413, 2416.6, .9, 2.9); pane('z', ze - .12, 2413, 2416.6, 5.1, 6.9);
-    this.opening(2403.8, 2406.4, U + .15, 6.9, z1 - .12);
+    pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', z1 - .12, 2408.75, 2410.05, 5.1, 6.9); pane('z', ze - .12, 2413, 2416.6, .9, 2.9); pane('z', ze - .12, 2413.9, 2415.7, 5.1, 6.7);
+    this.opening(2404.4, 2405.8, 4.9, 6.5, z1 - .12); this.windows[this.windows.length - 1].sash = true;
+    this.door = { x0: 2408.5, x1: 2410.2, y0: 0, y1: 2.7, z: z1 - .12, open: false, o: this.col.length }; this.solid(2408.5, 0, z1 - .18, 2410.2, 2.7, z1 - .06); this.points.push({ kind: 'door', label: 'Open the door', x: 2409.35, y: .3, z: z1 + .1 });
     // corner boards, water table, casings, chimney
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [xm, z1], [x1, ze]]) this.box(x - .1, 0, z - .1, x + .1, 7.8, z + .1, trim, 0, N); this.box(x0 - .03, 0, z1 - .02, 2408.4, .34, z1 + .04, 0x77736b, 0, N); this.box(xm, 0, ze - .02, x1 + .03, .34, ze + .04, 0x77736b, 0, N);
     const cas = (a, b, lo, hi, z, w = .13) => { this.box(a - w, hi, z, b + w, hi + .18, z + .07, trim, 0, N); this.box(a - w - .06, lo - .12, z, b + w + .06, lo, z + .14, trim, 0, N); for (const q of [a - w, b]) this.box(q, lo, z, q + w, hi, z + .06, trim, 0, N); };
-    cas(2403.4, 2407, .9, 2.9, z1); cas(2403.8, 2406.4, U + .15, 6.9, z1); cas(2408.75, 2410.05, 5.1, 6.9, z1); cas(2413, 2416.6, .9, 2.9, ze); cas(2413, 2416.6, 5.1, 6.9, ze); this.box(2408.32, 0, z1, 2408.5, 2.9, z1 + .07, trim, 0, N); this.box(2410.2, 0, z1, 2410.38, 2.9, z1 + .07, trim, 0, N); this.box(2408.32, 2.7, z1, 2410.38, 2.92, z1 + .08, trim, 0, N);
+    cas(2403.4, 2407, .9, 2.9, z1); cas(2404.4, 2405.8, 4.9, 6.5, z1); cas(2408.75, 2410.05, 5.1, 6.9, z1); cas(2413, 2416.6, .9, 2.9, ze); cas(2413.9, 2415.7, 5.1, 6.7, ze); this.box(2408.32, 0, z1, 2408.5, 2.9, z1 + .07, trim, 0, N); this.box(2410.2, 0, z1, 2410.38, 2.9, z1 + .07, trim, 0, N); this.box(2408.32, 2.7, z1, 2410.38, 2.92, z1 + .08, trim, 0, N);
     this.box(x0, 7.6, z0, xm, 7.8, z1, 0xd8cdb4, I); this.box(xm, 7.6, z0, x1, 7.8, ze, 0xd8cdb4, I); this.roofs.push({ axis: 'z', x0, x1: xm, z0, z1, y: 7.8, h: 5.6, over: .6, wall: sid, col: 0x373b40, vent: 1 }, { axis: 'x', x0: xm - 1.5, x1, z0, z1: ze, y: 7.8, h: 3.2, over: .5, wall: sid, col: 0x373b40 }); this.box(2415, 7.8, -137.6, 2416.2, 12.6, -136.4, 0x6e4a3c, 0);
     // the front window: a shallow bay with mullions, a little lead roof and a planted sill
     for (let k = 1; k < 5; k++) this.box(2403.4 + k * .72 - .035, .9, z1 + .02, 2403.4 + k * .72 + .035, 2.9, z1 + .1, trim, 0, N); for (let k = 0; k < 4; k++) this.box(2403.1 - k * .05, 3.2 - k * .07, z1, 2407.3 + k * .05, 3.27 - k * .07, z1 + .24 + k * .16, 0x34383c, 0, N); this.box(2403.4, .52, z1 + .1, 2407, .8, z1 + .42, 0x5b4632, 0, N); for (let k = 0; k < 9; k++) this.tree(2403.6 + k * .4, z1 + .27, .07 + (k % 3) * .012, .62);
@@ -462,7 +464,7 @@ export class City {
     for (const x of [x0 + .1, 2408, 2410.75, pe - .2]) { this.prop(x, .3, z1 + 2.7, .16, 3.2, .16, trim, 0, true); this.prop(x, .3, z1 + 2.7, .24, .5, .24, trim); this.prop(x, 3.3, z1 + 2.7, .26, .16, .26, trim); } for (const [a, b] of [[x0 + .1, 2408], [2410.75, pe - .2]]) { this.box(a, 1.15, z1 + 2.66, b, 1.22, z1 + 2.74, trim, 0, N); this.box(a, .42, z1 + 2.67, b, .48, z1 + 2.73, trim, 0, N); this.solid(a, .3, z1 + 2.66, b, 1.2, z1 + 2.74); for (let x = a + .16; x < b; x += .16) this.box(x, .45, z1 + 2.685, x + .035, 1.15, z1 + 2.715, trim, 0, N); }
     this.box(2408.2, 0, z1 + 2.8, 2410.6, .15, z1 + 3.2, 0x857a6a, 0, { near: true });
     for (const x of [2408.05, 2410.62]) { P(x, 1.98, z1 + .1, .16, .42, .16, 0x24282a, 0); P(x, 2.05, z1 + .14, .12, .27, .16, 0xffca86, G); this.glows.push([x, 2.1, z1 + .6, .8]); }
-    P(2404.6, .3, z1 + 1, 2.2, .45, .7, 0x4a5a4e, 0, true); P(2404.6, .75, z1 + .68, 2.2, .55, .1, 0x4a5a4e, 0); P(2408.35, 0, z1 - .95, .1, 2.6, 1.6, 0xd8d3c6, I); P(2408.42, 1.1, z1 - .95, .04, 1.1, .5, 0xffc47a, G); P(2408.45, 1.2, z1 - 1.6, .12, .1, .1, gold); P(2409.35, .3, z1 + .7, 1.3, .03, .7, 0x4b3a2a, 0); this.box(x1 - .3, 0, ze, x1 - .2, 7.7, ze + .1, trim, 0, N); this.box(x0 + .16, 3.9, z1, x0 + .26, 7.7, z1 + .1, trim, 0, N);
+    P(2404.6, .3, z1 + 1, 2.2, .45, .7, 0x4a5a4e, 0, true); P(2404.6, .75, z1 + .68, 2.2, .55, .1, 0x4a5a4e, 0); P(2409.35, .3, z1 + .7, 1.3, .03, .7, 0x4b3a2a, 0); this.box(x1 - .3, 0, ze, x1 - .2, 7.7, ze + .1, trim, 0, N); this.box(x0 + .16, 3.9, z1, x0 + .26, 7.7, z1 + .1, trim, 0, N);
     for (let q = 0; q < 2; q++) { const c = [0x1f3142, 0x24382c][q]; P(2412.6 + q * .75, .05, ze + .6, .56, .88, .6, c, 0, true); P(2412.6 + q * .75, .93, ze + .6, .62, .08, .68, c, 0); }
     // floors, stair hole, inner walls
     this.box(x0 + .25, 0, z0 + .25, hr, .04, z1 - .25, 0x8b6a48, I, N); this.box(hr, 0, z0 + .25, x1 - .25, .04, ze - .25, 0x8b6a48, I, N); for (let k = 0; k < 19; k++) this.box(x0 + .3 + k * .82, .04, z0 + .3, x0 + .3 + k * .82 + .8, .052, k > 10 ? ze - .3 : z1 - .3, [0x8b6a48, 0x7f5f3f, 0x97754f][Math.floor(r() * 3)], I, N);
@@ -482,7 +484,7 @@ export class City {
     // hall: photographs up the stairs, coats, shoes
     for (let k = 0; k < 6; k++) { P(hr - .1, 1.6 + k * .5, sz - .8 - k * .95, .05, .5, .4, dark); P(hr - .13, 1.65 + k * .5, sz - .8 - k * .95, .03, .4, .3, hues[(k + 3) % 7]); } for (let k = 0; k < 3; k++) P(hl + .16, 1.1, -127.1 - k * .16, .14, .8, .14, hues[k]); P(2408.5, 0, -134.6, .4, .75, 1.1, wood, I, true); P(2408.5, .75, -134.6, .16, .3, .16, gold);
     // laundry room
-    for (const [q, g] of [[2403.2, 0], [2404.6, 1]]) { P(q, 0, -139.2, 1.15, 1.1, 1, 0xe6e4da, I, true); P(q, .3, -138.68, .7, .7, .06, 0x33484c); P(q + .3, .92, -138.68, .16, .08, .04, g ? 0x7fe0d0 : 0xffb03a, G); } P(2404.2, 1.9, -139.5, 3, .06, .45, wood); for (let k = 0; k < 7; k++) P(2402.9 + k * .4, 1.96, -139.5, .22, .25 + r() * .15, .22, hues[k]); P(2406.8, 0, -136.2, .8, .5, .6, cream, I, true); P(2406.8, .5, -136.2, .6, .16, .45, navy); P(2406.9, 0, -139.3, .7, 1.9, .5, wood, I, true);
+    for (const [q, g] of [[2403.1, 0], [2404.02, 1]]) { this.item('washer', q, .05, -139.28, 0, { dry: g, on: !g }); this.solid(q - .42, 0, -139.75, q + .42, 1.06, -138.85); } P(2403.56, 1.07, -139.3, 1.86, .05, .86, wood); P(2404.2, 1.9, -139.5, 3, .06, .45, wood); for (let k = 0; k < 7; k++) P(2402.9 + k * .4, 1.96, -139.5, .22, .25 + r() * .15, .22, hues[k]); P(2406.8, 0, -136.2, .8, .5, .6, cream, I, true); P(2406.8, .5, -136.2, .6, .16, .45, navy); P(2406.9, 0, -139.3, .7, 1.9, .5, wood, I, true);
     // kitchen and dining
     P(2414.6, 0, -139.2, 5.4, .92, .95, 0x5f7f78, I, true); P(2414.6, .92, -139.2, 5.5, .06, 1, cream); P(2414.4, .98, -139.2, .9, .03, .55, 0x8f9797); P(2414.4, 1, -139.5, .06, .36, .06, 0x8f9797); P(2416.4, .98, -139.2, .85, .03, .7, dark); P(2416.5, 1.01, -139.1, .38, .28, .38, rust); P(2416.5, 1.29, -139.1, .1, .08, .1, dark); P(2412.3, 1, -139.3, .3, .4, .3, gold); P(2417.25, 0, -137, .95, 2, 1, cream, I, true); P(2416.74, .8, -136.65, .05, .8, .05, iron); for (let k = 0; k < 4; k++) P(2416.75, 1.1 + (k % 2) * .4, -137.3 + k * .13, .02, .18, .14, hues[k]);
     for (const q of [2412.15]) { P(q, 2, -139.5, .7, .8, .45, 0x5f7f78); P(2417.1, 2, -139.5, .9, .8, .45, 0x5f7f78); } P(2414.7, 0, -130.4, .3, .74, 1.4, dark); P(2414.7, .74, -130.4, 1.5, .08, 2.8, wood, I, true); for (const a of [-1, 1]) for (const b of [-.75, .75]) { P(2414.7 + a * 1.15, 0, -130.4 + b, .5, .48, .5, teal, I, true); P(2414.7 + a * 1.38, .48, -130.4 + b, .07, .6, .5, teal); P(2414.7 + a * .45, .83, -130.4 + b, .34, .025, .34, cream); } P(2414.7, .82, -130.4, .4, .16, .4, gold); P(2414.7, .95, -130.4, .3, .1, .3, 0xc4502f); P(2414.7, 2.7, -130.4, .55, .25, .55, rust); P(2414.7, 2.66, -130.4, .4, .05, .4, 0xffe2b0, G);
@@ -497,7 +499,7 @@ export class City {
     // Dalia's room
     P(2414.8, y, -131, 4.4, .025, 3.6, 0x7b3650); P(2416.3, y, -130.4, 2.1, .5, 3, dark, I, true); P(2416.3, y + .5, -130.4, 2, .2, 2.9, cream); P(2416.3, y + .68, -130, 2.05, .08, 2.1, 0x7b3650); P(2416.3, y + .7, -131.6, 1.4, .16, .5, cream); P(2413, y, -128.95, 1.7, .8, .6, wood, I, true); P(2413, y + .8, -128.95, .9, .2, .3, cream); P(2413, y + 1, -128.95, .5, .2, .2, rust); P(2413.1, y + 1.2, -128.95, .1, .3, .1, dark);  P(2417.2, y, -138.6, .9, 2.1, 1.8, wood, I, true); this.item('books', 2414.4, y, -139.52, 0, { w: 1.8, h: 1.7, n: 4, seed: 33 }); this.solid(2413.5, y, -139.75, 2415.3, y + 1.75, -139.3); this.item('laptop', 2413.4, y + .8, -129, Math.PI + .2);
     // garden: path, picket fence, mailbox, driveway with a car, Bash's cargo bike
-    this.box(2408.5, 0, z1 + 3.2, 2410.3, .05, -103, 0xa79c8b, 0, N); this.box(2402.4, 0, z1 + 3.2, 2408.3, .03, -103.4, 0x5d7434, 0, N); this.box(2410.5, 0, z1 + 3.2, 2413.6, .03, -103.4, 0x5d7434, 0, N); this.box(2414, 0, ze + 1.4, 2417.6, .04, -103, 0x77756f, 0, N);
+    this.box(2408.5, 0, z1 + 3.2, 2410.3, .05, -103, 0xa79c8b, 0, N); this.box(2402.4, 0, z1 + 3.2, 2408.3, .03, -103.4, 0x4e6530, S.GRASS, N); this.box(2410.5, 0, z1 + 3.2, 2413.6, .03, -103.4, 0x4e6530, S.GRASS, N); this.box(2414, 0, ze + 1.4, 2417.6, .04, -103, 0x77756f, 0, N);
     for (const [a, b] of [[2402.4, 2408.3], [2410.5, 2413.6]]) { this.box(a, .35, -103.5, b, .43, -103.44, trim, 0, N); this.box(a, .75, -103.5, b, .83, -103.44, trim, 0, N); for (let x = a; x < b; x += .3) this.box(x, 0, -103.44, x + .14, 1, -103.38, trim, 0, N); this.solid(a, 0, -103.5, b, 1, -103.38); }
     P(2408, 0, -102.7, .1, 1.1, .1, wood, 0); P(2408, 1.1, -102.7, .3, .3, .5, rust, 0); this.tree(2404.4, -109, .85); this.tree(2412, -107, .5);
     this.solid(2414.85, 0, -114.3, 2416.75, 1.1, -109.7); this.solid(2415, 1.1, -114.1, 2416.6, 1.75, -111);
@@ -528,7 +530,7 @@ export class City {
     B(x0 + t, H - .3, z0 + t, x1 - 4, H, z1 - t, 0x8b6a48, I); B(x1 - 4, H - .3, z0 + t, x1 - t, H, z0 + 9, 0x8b6a48, I);
     for (let k = 0; k < 14; k++) B(x1 - 4, 0, z1 - 4 - k * .95, x1 - t, H * (k + 1) / 14, z1 - 3.05 - k * .95, 0x6f4f33, I);
     // washers
-    for (let k = 0; k < 8; k++) { const x = x0 + 2.2 + k * 1.9; P(x, 0, z0 + 1.4, 1.6, 1.7, 1.5, 0xe6e4da, I, true); P(x, .45, z0 + 2.17, .95, .95, .08, 0x33484c, I); P(x + .4, 1.45, z0 + 2.17, .2, .12, .06, k === 3 ? 0xffb03a : 0x7fe0d0, S.GLOW); }
+    for (let k = 0; k < 8; k++) { const x = x0 + 2 + k * 1.12; this.item('washer', x, .06, z0 + 1.15, 0, { on: k === 1 || k === 4 || k === 5, big: true }); this.solid(x - .5, 0, z0 + .6, x + .5, 1.3, z0 + 1.68); } P(x0 + 5.9, 1.36, z0 + 1.1, 9.1, .08, 1.06, 0x9aa3a5, I);
     P(x0 + 9, 0, z0 + 8, 6, .5, 1, 0xd98b2b, I, true); P(x0 + 6, 0, z0 + 13, 5, .95, 1.6, 0xd9c7a4, I, true); P(x0 + 5, .95, z0 + 13, 1.4, .4, .9, 0x2f6b5e, I);
     // suit rail
     P(2024, 2.1, z0 + 1.3, 7, .08, .08, 0xb9a26a, I); [0xf2ead8, 0xe07b2a, 0x1e3b46, 0xb98a3a, 0x3f7a58, 0x6b4a86].forEach((c, k) => P(2021.4 + k * 1.05, .7, z0 + 1.3, .6, 1.4, .3, c, I));
@@ -692,7 +694,10 @@ export class City {
     return { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: ax === 0 ? sg : 0, ny: ax === 1 ? sg : 0, nz: ax === 2 ? sg : 0, top: bo < 0 ? 0 : b[bo + 4], o: bo };
   }
   // the window's collider drops out of the way while it is open
-setWindow(i, open) { const b = this.cb, w = this.windows[i]; b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
+setWindow(i, open) { const b = this.cb, w = this.windows[i]; w.open = open; if (w.sash) { b[w.o + 1] = open ? w.y0 + (w.y1 - w.y0) * .53 : w.y0; return; } b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
+  setDoor(open) { const d = this.door, b = this.cb; d.open = open; b[d.o + 1] = open ? -60 : d.y0; b[d.o + 4] = open ? -59 : d.y1; }
+  // are you at an open sash, where the only way through is on your knees?
+  crawl(p) { for (const w of this.windows) if (w.sash && w.open && Math.abs(p.x - (w.x0 + w.x1) / 2) < 1 && Math.abs(p.z - w.z) < 1.15 && p.y > w.y0 - 1.3 && p.y < w.y0 + .6) return true; return false; }
   topAt(x, z) { let y = isLand(x, z) ? 0 : -4; this.query(x - .01, -20, z - .01, x + .01, 900, z + .01, o => { if (this.cb[o + 4] > y) y = this.cb[o + 4]; }); return y; }
   floorBelow(x, y, z) { const h = this.ray(x, y, z, 0, -1, 0, 900); return h ? h.y : -4; }
 

@@ -10,7 +10,20 @@ const SPEC = {
   suv: { L: 2.36, W: .96, wz: 1.42, wf: 1.46, r: .385, deck: [[-2.36, .9], [-2.28, 1.08], [-1.8, 1.12], [1.05, 1.09], [1.75, 1.02], [2.16, .9], [2.36, .68]], cab: { z0: -2.26, z1: 1.2, w: .85, roof: [[-2.26, 1.1], [-2.12, 1.36], [-1.92, 1.64], [-1.5, 1.72], [0, 1.735], [.32, 1.67], [.76, 1.38], [1.2, 1.08]], glassF: .24, glassR: -2, posts: [-.42, -1.32], side: [-2.02, .98] }, light: .84, tail: 1, grille: [.5, .2, .66], tall: true },
   van: { L: 2.8, W: 1, wz: 1.75, wf: 1.8, r: .375, deck: [[-2.8, 2.1], [-2.72, 2.42], [-2.5, 2.5], [.7, 2.5], [1.1, 2.42], [1.45, 2.02], [1.95, 1.42], [2.15, 1.24], [2.55, 1.08], [2.8, .74]], van: true, light: .84, tail: 1.05, grille: [.5, .2, .62] },
 };
+// The same car seen from down the street: right outline, right colours, a twentieth of the detail
+function farGeo(c) {
+  const v = [], G = [[], []], quad = (k, a, b, d, e) => G[k].push(...a, ...b, ...d, ...a, ...d, ...e), out = [];
+  const strip = (P, w, base, bw, top, glass) => { for (let i = 0; i < P.length - 1; i++) { const [z0, y0] = P[i], [z1, y1] = P[i + 1]; if (z1 - z0 < .01) continue; quad(top(z0, z1), [-w, y0, z0], [-w, y1, z1], [w, y1, z1], [w, y0, z0]); for (const s of [-1, 1]) { const a = [s * bw, base, z0], b = [s * bw, base, z1], d = [s * w, y1, z1], e = [s * w, y0, z0]; s > 0 ? quad(glass, a, e, d, b) : quad(glass, a, b, d, e); } } };
+  strip(c.deck, c.W * .97, .27, c.W * .95, () => 0, 0); const F = c.deck.at(-1), B = c.deck[0], w = c.W * .96;
+  quad(0, [-w, .27, F[0]], [w, .27, F[0]], [w, F[1], F[0]], [-w, F[1], F[0]]); quad(0, [w, .27, B[0]], [-w, .27, B[0]], [-w, B[1], B[0]], [w, B[1], B[0]]);
+  if (c.cab) strip(c.cab.roof, c.cab.w * .8, c.tall ? 1.08 : .95, c.cab.w * 1.03, (a, b) => (a + b) / 2 > c.cab.glassF || (a + b) / 2 < c.cab.glassR ? 1 : 0, 1);
+  G.forEach((q, s) => { if (!q.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); out.push({ g, s }); }); void v;
+  const X = (x, y, z, a, b, d, s, ...r) => out.push({ g: new THREE.BoxGeometry(a, b, d), m: M(x, y, z, ...r), s }); if (c.van) { X(0, 1.78, 1.72, 1.72, .8, .04, 1, -.72); for (const s of [-1, 1]) X(s * .985, 1.68, 1.12, .05, .55, .7, 1); }
+  for (const s of [-1, 1]) { for (const z of [c.wf, -c.wz]) out.push({ g: new THREE.CylinderGeometry(c.r, c.r, .24, 9), m: M(s * (c.W - .1), c.r, z, 0, 0, Math.PI / 2), s: 2 }); X(s * c.W * .68, c.light, c.L - .05, .34, .13, .14, 3); X(s * c.W * .72, c.tail, -c.L + .04, .3, .14, .12, 4); }
+  return merge(out);
+}
 export function carGeo(kind, lite = false) {
+  if (lite === 2) return farGeo(SPEC[kind === 'taxi' ? 'sedan' : kind]);
   const taxi = kind === 'taxi', c = SPEC[taxi ? 'sedan' : kind], { L, W, r } = c, p = [], R = r + .065, B = (x, y, z, a, b, d, s, ...q) => p.push({ g: new THREE.BoxGeometry(a, b, d), m: M(x, y, z, ...q), s });
   const deck = z => curve(c.deck, z), plan = z => { const a = Math.abs(z) / L, f = z > 0 ? .2 : .13; return W * (1 - f * ss(.72, 1.02, a) ** 1.4 - .012 * a); }, belt = c.van ? 1.32 : .7 * deck(0);
   // half width at a height: tucked at the sill, fullest just under the shoulder, drawn in above it

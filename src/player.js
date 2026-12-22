@@ -139,6 +139,7 @@ export class Player {
   }
 
   update(dt, i) {
+    this.crawling = !this.stick && this.city.crawl(this.pos); if (!i.hands) { if (this.crawling) { if (this.body.L > .73) this.tilt(UP, .72); } else if (this.body.L < .9) this.tilt(UP, H); }
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
     if (i.jump && !this.stick && !this.zip && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
@@ -156,7 +157,7 @@ export class Player {
     if (this.dodge > .28) { /* keep dash velocity */ }
     else if (this.grounded && i.dive && !i.jump && Math.hypot(v.x, v.z) > 2) { if (this.body.L > 1.1) this.tilt(UP, 1.05); this.#slide(dt, i, W); }
     else if (this.grounded) {
-      this.sliding = false; if (this.body.L < 1.7) this.tilt(UP, H); const top = 15 * mag, k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * 15 - v.x) * k; v.z += (i.mz * 15 - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
+      this.sliding = false; if (this.body.L < 1.7 && !this.crawling) this.tilt(UP, H); const top = 15 * mag, k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * 15 - v.x) * k; v.z += (i.mz * 15 - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
       if (i.jump) { v.y = 12.2; this.grounded = false; this.emit('jump'); }
     } else {
       this.air += dt;
@@ -312,7 +313,7 @@ export class Player {
         const l = p.x + R - b[o], r = b[o + 3] - p.x + R, f = p.z + R - b[o + 2], k = b[o + 5] - p.z + R, up = b[o + 4] - p.y, dn = p.y + H - b[o + 1];
         if (l <= 0 || r <= 0 || f <= 0 || k <= 0 || up <= 0 || dn <= 0) return; hit = true;
         const mx = Math.min(l, r), mz = Math.min(f, k), m = Math.min(mx, mz);
-        if (v.y <= .5 && (up <= (was || this.grounded ? STEP : .4) || up < m)) { if (was && up > .02) this.step = Math.min(.4, (this.step || 0) + up); p.y = b[o + 4]; if (v.y < 0) v.y = 0; this.grounded = true; return; }
+        if (v.y <= .5 && (up <= (this.crawling ? .95 : was || this.grounded ? STEP : .4) || up < m)) { if (was && up > .02) this.step = Math.min(.4, (this.step || 0) + up); p.y = b[o + 4]; if (v.y < 0) v.y = 0; this.grounded = true; return; }
         if (dn < m && dn < .8) { p.y = b[o + 1] - H - .001; if (v.y > 0) v.y = 0; return; }
         const w = { x: 0, z: 0 };
         if (mx < mz) { w.x = l < r ? -1 : 1; p.x += w.x * (mx + 1e-4); if (v.x * w.x < 0) v.x = 0; } else { w.z = f < k ? -1 : 1; p.z += w.z * (mz + 1e-4); if (v.z * w.z < 0) v.z = 0; }

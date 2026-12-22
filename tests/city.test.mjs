@@ -36,7 +36,7 @@ test('the loft window opens, and only then can you climb in', () => {
 });
 test('the house: front door, stairs to the bedroom floor, and the bedroom window', () => {
   const p = new Player(city), go = (x, z, s = 6) => run(p, s, () => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < .3 ? idle() : { ...idle(), mx: dx / d * .5, mz: dz / d * .5 }; });
-  p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128); assert.ok(p.pos.z < -127, `door ${p.pos.z}`); go(2409.3, -127.6, 1); go(2411, -127.7, 1.5); go(2411, -137); assert.ok(Math.abs(p.pos.y - HOUSE.up) < .1, `stairs ${JSON.stringify(p.pos)}`);
+  p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128, 2); assert.ok(p.pos.z > -126.2, 'the door is shut'); city.setDoor(true); p.place(HOUSE.door.x, 0, HOUSE.door.z); go(2409.3, -128); assert.ok(p.pos.z < -127, `door ${p.pos.z}`); go(2409.3, -127.6, 1); go(2411, -127.7, 1.5); go(2411, -137); assert.ok(Math.abs(p.pos.y - HOUSE.up) < .1, `stairs ${JSON.stringify(p.pos)}`);
   go(2409.3, -137.5, 2); go(2409.3, -133.8, 2); go(2406.5, -133.8, 2); assert.ok(p.pos.x < 2407.5 && p.pos.y > 4, `bedroom ${JSON.stringify(p.pos)}`);
   const climb = () => { p.place(2405.1, 4.05, -124.6); go(2405.1, -128, 1.2); return p.pos.z; }; assert.ok(climb() > -126.2); city.setWindow(0, true); assert.ok(climb() < -127 && p.pos.y > 4, JSON.stringify(p.pos)); city.setWindow(0, false);
 });
