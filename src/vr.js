@@ -22,7 +22,7 @@ export class VR {
     g.renderer.xr.setReferenceSpaceType('local-floor'); g.renderer.xr.setFramebufferScaleFactor(g.set.vrScale); await g.renderer.xr.setSession(s); g.renderer.xr.setFoveation(1);
     this.on = true; this.lastHead = null; this.turn = g.yaw + Math.PI; this.rig.add(g.camera); g.camera.position.set(0, 1.6, 0); g.camera.quaternion.identity(); this.oldQ = g.view.q; g.view.quality(0); g.hero.root.visible = false; this.vig.visible = true; this.boot = 0; g.ui.dirty = true;
     try { if (s.updateTargetFrameRate && s.supportedFrameRates) { const f = [...s.supportedFrameRates].filter(x => x <= 90).pop(); if (f) s.updateTargetFrameRate(f).catch(() => {}); } } catch { /* optional */ }
-    s.addEventListener('end', () => { this.on = false; g.scene.add(g.camera); g.view.quality(this.oldQ); g.hero.root.visible = true; this.hud.visible = this.tag.mesh.visible = this.vig.visible = this.lid.visible = false; this.held = null; this.rig.position.set(0, 0, 0); this.rig.rotation.y = 0; g.yaw = this.turn + Math.PI; this.hands.forEach(h => { h.aim.visible = false; }); g.resize(); g.paused = true; g.menu('pause'); });
+    s.addEventListener('end', () => { this.on = false; g.scene.add(g.camera); g.view.quality(this.oldQ); g.hero.root.visible = true; this.hud.visible = this.tag.mesh.visible = this.vig.visible = this.lid.visible = false; if (this.held) { this.held = null; g.maskAt = 'hip'; g.hero.mask(false); } this.rig.position.set(0, 0, 0); this.rig.rotation.y = 0; g.yaw = this.turn + Math.PI; this.hands.forEach(h => { h.aim.visible = false; }); g.resize(); g.paused = true; g.menu('pause'); });
   }
   haptic(side, s, ms) { const h = this.hands.find(h => h.side === side); try { h?.src?.gamepad?.hapticActuators?.[0]?.pulse(s, ms); } catch { /* optional */ } }
   // exactly along the pointer, lightly steadied, with aim assist only when the shot would miss
@@ -65,26 +65,28 @@ export class VR {
     if ((this.mt = (this.mt || 0) - dt) < 0 && g.mask) { this.mt = .2; this.#map(); }
     // repaint the display only when something on it changed: texture uploads cost frames
     if ((this.ut = (this.ut || 0) - dt) < 0) { this.ut = .25; const u = g.ui, m = g.marks[0], key = [g.mask, u.obj, u.stat, m && Math.round(Math.hypot(m[0] - p.pos.x, m[2] - p.pos.z) / 10), Math.round(p.speed / 2), Math.round(p.hp / 4), Math.round(p.charge / 4), Math.round(g.grime * 25), g.boss?.frac, u.cur?.[1], u.vrTitle, u.vrToast, u.prOn && u.pr].join('|'); if (key !== this.key) { this.key = key; this.draw(); } }
+    if (p.sl) { g.ui.prompt(p.sl.c > .12 ? `Slingshot ${Math.round(p.sl.c * 100)}%: let go of both` : 'Slingshot: step back or pull both hands back', p.sl.c); }
     if (g.ui.wantHint === 'swing' && !this.hinted) { this.hinted = true; g.ui.say('Teo Marsh', `Point up at a building and hold ${g.set.vrCast ? 'grip' : 'trigger'}. Pull your arm down hard. Let go as you start to rise, then cast with the other hand.`); }
   }
-  // Squeeze grip beside your face to lift the helmet off. Bring it back up and let go, or squeeze there again, to wear it.
+  // Squeeze grip beside your face to lift the helmet off. Let go anywhere to set it down (or throw it); grip it to pick it up again.
+  // Let go beside your face to wear it.
   #helmet(h, grip, pressed) {
-    const g = this.g, d = h.c.position.distanceTo(g.camera.position);
-    if (pressed && d < .27 && !g.player.lines[h.side].on) { h.grab = true; this.haptic(h.side, .7, 60); if (g.mask) { g.setMask(false); this.held = h; h.far = false; this.lid.geometry = g.hero.helmet; h.c.add(this.lid); this.lid.visible = true; } else g.setMask(true); }
+    const g = this.g, d = h.c.position.distanceTo(g.camera.position), busy = g.player.lines[h.side].on, take = () => { this.held = h; h.grab = true; h.far = false; g.holdMask(); this.lid.geometry = g.hero.helmet; h.c.add(this.lid); this.lid.visible = true; this.haptic(h.side, .7, 60); };
+    if (pressed && !busy && !this.held) { h.c.getWorldPosition(a); a.y -= .1; if (g.maskAt === 'world' && a.distanceTo(g.maskM.position) < .42) take(); else if (d < .27) { if (g.mask) { g.setMask(false); take(); } else if (g.maskAt === 'hip') { h.grab = true; g.setMask(true); this.haptic(h.side, .7, 60); } } }
     if (this.held === h && d > .36) h.far = true;
-    if (!grip) { if (this.held === h) { if (h.far && d < .3) { g.setMask(true); this.haptic(h.side, .7, 60); } this.held = null; this.lid.visible = false; } h.grab = false; }
+    if (!grip) { if (this.held === h) { this.held = null; this.lid.visible = false; if (h.far && d < .3) { g.setMask(true); this.haptic(h.side, .7, 60); } else { this.lid.getWorldPosition(a); g.dropMask(a, h.w || b.set(0, 0, 0), this.turn + Math.atan2(2 * (h.c.quaternion.y * h.c.quaternion.w), 1 - 2 * h.c.quaternion.y ** 2)); } } h.grab = false; }
     if (g.mask && this.held) { this.held = null; this.lid.visible = false; }
   }
   #map() { const g = this.g, x = this.radar.x; g.ui.mini(g); x.clearRect(0, 0, 256, 256); x.save(); x.beginPath(); x.arc(128, 128, 118, 0, 7); x.clip(); x.globalAlpha = .9; x.drawImage(document.getElementById('mini'), 0, 0, 256, 256); x.restore(); x.lineWidth = 5; x.strokeStyle = '#e9a93c'; x.beginPath(); x.arc(128, 128, 120, 0, 7); x.stroke(); this.radar.tex.needsUpdate = true; }
   draw() {
     const g = this.g, u = g.ui, I = this.info, x = I.x;
-    if (!g.mask) { const t = this.tag.x; t.clearRect(0, 0, 720, 190); const f = u.cur?.[2] ? u.cur : null; if (f || u.prOn) { t.fillStyle = 'rgba(15,47,51,.88)'; t.fillRect(0, 0, 720, f ? 190 : 80); if (f) { const n = this.tag.text(f[0], 24, 42, 670, 30, '#ffc766'); this.tag.text(f[1], 24, n - 2, 670, 29); } else this.tag.text('X  ' + u.pr, 24, 52, 670, 34); } this.tag.tex.needsUpdate = true; return; }
+    if (!g.mask) { const t = this.tag.x; t.clearRect(0, 0, 720, 190); const f = u.cur?.[2] ? u.cur : null; if (f || u.prOn) { t.fillStyle = 'rgba(15,47,51,.88)'; t.fillRect(0, 0, 720, f ? 190 : 80); if (f) { const n = this.tag.text(f[0], 24, 42, 670, 30, '#ffc766'); this.tag.text(f[1], 24, n - 2, 670, 29); } else this.tag.text((g.player.sl ? '' : 'X  ') + u.pr, 24, 52, 670, 34); } this.tag.tex.needsUpdate = true; return; }
     x.clearRect(0, 0, 1024, 680); x.textAlign = 'left'; x.shadowColor = 'rgba(0,20,22,.95)'; x.shadowBlur = 7;
     let y = I.text(u.obj, 92, 92, 400, 38); if (u.stat) y = I.text(u.stat, 92, y - 4, 400, 34, '#ffc766'); const m = g.marks[0], p = g.player.pos; if (m) I.text(`${Math.round(Math.hypot(m[0] - p.x, m[1] - p.y, m[2] - p.z))} m to marker`, 92, y - 2, 400, 28, '#9fd8cf');
     I.text(`${Math.round(g.player.speed * 2.237)} mph`, 820, 330, 190, 34);
     [['Health', '#e2552b', g.player.hp], ['Pulse', '#ffc24a', g.player.charge], ['Suit', '#f2ead8', (1 - g.grime) * 100]].forEach(([n, c, v], i) => { const q = 448 + i * 32; I.text(n, 92, q, 90, 25); x.fillStyle = 'rgba(0,20,22,.6)'; x.fillRect(172, q - 15, 170, 13); x.fillStyle = c; x.fillRect(172, q - 15, 1.7 * v, 13); });
     if (g.boss) { x.fillStyle = 'rgba(0,20,22,.6)'; x.fillRect(342, 40, 340, 14); x.fillStyle = '#e2552b'; x.fillRect(342, 40, 340 * g.boss.frac, 14); }
-    const t = u.cur || (u.vrTitle ? [u.vrTitle, ''] : u.vrToast ? [u.vrToast, ''] : u.prOn ? ['X button', u.pr] : null);
+    const t = u.cur || (u.vrTitle ? [u.vrTitle, ''] : u.vrToast ? [u.vrToast, ''] : u.prOn ? [g.player.sl ? 'Both lines' : 'X button', u.pr] : null);
     if (t) { x.shadowBlur = 0; x.fillStyle = 'rgba(15,47,51,.8)'; x.fillRect(372, 432, 500, t[1] ? 170 : 104); const n = I.text(t[0], 392, 470, 460, 30, '#ffc766'); if (t[1]) I.text(t[1], 392, n - 2, 460, 28); }
     I.tex.needsUpdate = true;
   }

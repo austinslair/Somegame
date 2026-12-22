@@ -1,6 +1,7 @@
 // Draws the city. Each 540 m chunk is one instanced draw for buildings and one for street-level detail.
 import * as THREE from 'three';
 import { mat, merge, M, END, U, litMaterial } from './shading.js';
+import { bike } from './props.js';
 import { carGeo } from './cars.js';
 import { CHUNK, BRIDGE, landPolygons, isLand } from './city.js';
 
@@ -141,8 +142,10 @@ export class CityView {
       for (let i = 0; i < n; i++) { const s = arr[i * 4 + 3]; q.makeRotationY(i * 2.4).scale(new THREE.Vector3(s, s, s)); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); }
       im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, h / 2, c.z), CHUNK * .8 + h / 2); this.group.add(im); return im;
     };
+    const bikeG = bike(true), bikeM = [0xb5402c, 0x2c6a86, 0x2b2f31, 0xd9a03c].map(c => litMaterial([c, 0x15181a, 0xaab2b4, 0x3a2a1f, 0xe9dcb8, 0xe8e0c8, 0x9a2418])); let bn = 0;
+    const parked = (arr, c) => { if (!arr.length) return null; const n = arr.length / 4, im = new THREE.InstancedMesh(bikeG, bikeM[bn++ % 4], n), q = new THREE.Matrix4(); for (let i = 0; i < n; i++) { q.makeRotationY(arr[i * 4 + 3]); q.setPosition(arr[i * 4], arr[i * 4 + 1], arr[i * 4 + 2]); im.setMatrixAt(i, q); } im.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 1, c.z), CHUNK * .75); this.group.add(im); return im; };
     for (const c of city.chunks.values()) this.chunks.push({
-      x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, near: c.near.length ? make(c.near, c, c.top + 8) : null, trees: inst(c.trees, treeG, treeM, c, 14), tanks: inst(c.tanks, tankG, tankM, c, 60),
+      x: c.x, z: c.z, main: c.main.length ? make(c.main, c, c.top + 8) : null, near: c.near.length ? make(c.near, c, c.top + 8) : null, trees: inst(c.trees, treeG, treeM, c, 14), tanks: inst(c.tanks, tankG, tankM, c, 60), bikes: parked(c.bikes, c),
     });
 
     // land, sea, sky
@@ -234,7 +237,7 @@ export class CityView {
     U.uCam.value.copy(p);
     for (const c of this.chunks) {
       const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - CHUNK / 2, near = d < this.nearD && p.y < 520;
-      if (c.main) c.main.visible = d < this.farD; if (c.near) c.near.visible = near; if (c.tanks) c.tanks.visible = d < this.nearD * 2; if (c.trees) c.trees.visible = d < this.nearD * 1.7;
+      if (c.main) c.main.visible = d < this.farD; if (c.near) c.near.visible = near; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < this.nearD * 2; if (c.trees) c.trees.visible = d < this.nearD * 1.7;
     }
     const low = p.y < 260; this.cars.visible = p.y < 420; this.walkers.visible = low && p.y < 160;
     if ((this.keepT -= dt) < 0) {

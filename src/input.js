@@ -1,5 +1,5 @@
 // Keyboard + mouse, touch and gamepad all fill the same small state object.
-const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'swing', ShiftRight: 'swing', KeyE: 'zip', KeyJ: 'strike', KeyF: 'yank', KeyQ: 'pulse', KeyC: 'dive', KeyX: 'dodge', KeyR: 'use', KeyH: 'mask', KeyM: 'map', KeyP: 'pause', Escape: 'pause' };
+const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'swing', ShiftRight: 'swing', KeyE: 'zip', KeyJ: 'strike', KeyF: 'yank', KeyQ: 'pulse', KeyC: 'dive', KeyX: 'dodge', KeyR: 'use', KeyH: 'mask', KeyG: 'place', KeyV: 'sling', KeyM: 'map', KeyP: 'pause', Escape: 'pause' };
 export class Input {
   constructor(el, ui) {
     this.el = el; this.down = {}; this.hit = {}; this.lx = 0; this.ly = 0; this.sx = 0; this.sy = 0; this.sens = 1; this.touch = false; this.lookT = 9; this.enabled = false; this.pad = {};
@@ -41,7 +41,7 @@ export class Input {
     const g = [...(navigator.getGamepads?.() || [])].find(g => g && g.mapping === 'standard'); 
     if (g) {
       const z = v => Math.abs(v) < .16 ? 0 : v; x += z(g.axes[0]); y += z(g.axes[1]); const a = z(g.axes[2]), b = z(g.axes[3]); if (a || b) this.look(a * Math.abs(a) * 3 * dt, b * Math.abs(b) * 2.2 * dt, 1);
-      const map = { 0: 'jump', 1: 'dodge', 2: 'strike', 3: 'yank', 4: 'pulse', 5: 'dive', 6: 'zip', 7: 'swing', 9: 'pause', 8: 'map', 12: 'use', 11: 'mask' };
+      const map = { 0: 'jump', 1: 'dodge', 2: 'strike', 3: 'yank', 4: 'pulse', 5: 'dive', 6: 'zip', 7: 'swing', 9: 'pause', 8: 'map', 12: 'use', 11: 'mask', 10: 'sling', 13: 'place' };
       for (const [i, k] of Object.entries(map)) { const p = g.buttons[i]?.pressed; if (p && !this.pad[k]) this.press(k); if (!p && this.pad[k]) this.down[k] = false; this.pad[k] = p; }
     }
     const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } this.x = x; this.y = y;

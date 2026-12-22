@@ -45,6 +45,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |
 | Use | R | D-pad up | X |
+| Slingshot | hold V on the ground | hold left stick | cast both lines, step or pull back, let go |
+| Set the mask down | G | D-pad down | let go of it anywhere |
 | Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |
 
@@ -61,7 +63,7 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character and suits · `src/enemies.js` machines and boss · `src/missions.js` story · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
 To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`) cover most ideas.
 

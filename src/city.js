@@ -67,6 +67,7 @@ export class City {
     this.trees = [];
     this.tanks = [];
     this.people = [];
+    this.furniture = [];   // detailed models drawn by props.js
     this.windows = []; this.panes = []; this.gables = [];   // opening windows, fixed glass, pitched roofs
     this.stats = { boxes: 0, enterable: 0, breezeways: 0 };
     this.#layout();
@@ -77,7 +78,7 @@ export class City {
   chunk(x, z) {
     const k = Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
     let c = this.chunks.get(k);
-    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
+    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], bikes: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
     return c;
   }
   box(x0, y0, z0, x1, y1, z1, color, style = 0, o = {}) {
@@ -240,7 +241,8 @@ export class City {
       const px = x0 + 4 + r() * (x1 - x0 - 8), pz = z0 + 4 + r() * (z1 - z0 - 8);
       if (Math.abs(px - cx) < 5 && Math.abs(pz - cz) < 5) continue;
       this.prop(px, y, pz, 1.8, .75, .9, 0xb98e5c, S.INSIDE, true);
-      this.prop(px, y + .75, pz, .7, .45, .08, 0x9fd3cf, S.GLOW);
+      this.prop(px, y + .75, pz + .1, .24, .02, .18, 0x2b3134, S.INSIDE); this.prop(px, y + .77, pz + .12, .05, .16, .03, 0x2b3134, S.INSIDE); this.prop(px, y + .87, pz + .1, .66, .4, .03, 0x1b2023, S.INSIDE); this.prop(px, y + .89, pz + .08, .61, .35, .012, 0x7fc4c0, S.GLOW); this.prop(px - .03, y + .75, pz - .2, .42, .02, .14, 0x3a4246, S.INSIDE); this.prop(px + .3, y + .75, pz - .2, .06, .03, .1, 0x9aa3a5, S.INSIDE); this.prop(px + .7, y + .1, pz + .05, .2, .46, .44, 0x1b2023, S.INSIDE);
+      this.prop(px, y + .42, pz - .95, .5, .09, .5, 0x2f6b5e, S.INSIDE, true); this.prop(px, y + .55, pz - 1.2, .46, .55, .08, 0x2f6b5e, S.INSIDE); this.prop(px, y + .08, pz - .95, .06, .34, .06, 0x9aa3a5, S.INSIDE); this.prop(px, y + .03, pz - .95, .55, .05, .08, 0x2b3134, S.INSIDE); this.prop(px, y + .03, pz - .95, .08, .05, .55, 0x2b3134, S.INSIDE);
     }
     this.prop(cx, y + h - .15, z0 + 3, x1 - x0 - 6, .1, .4, 0xffe2b0, S.GLOW);
     this.prop(cx, y + h - .15, z1 - 3, x1 - x0 - 6, .1, .4, 0xffe2b0, S.GLOW);
@@ -303,10 +305,12 @@ export class City {
       if (r() < .55) this.tree(x + 14, z0 + 1.6, .55 + r() * .2);
       if (r() < .55) this.tree(x + 14, z1 - 1.6, .55 + r() * .2);
     }
+    const q = rng(Math.round(x0 * 13 + z0 * 7919) + 99); if (q() < .42) { const s = q() < .5, z = s ? z0 + 1.5 : z1 - 1.5, x = x0 + 20 + q() * 90, n = 2 + Math.floor(q() * 3); for (let k = 0; k <= n; k++) { this.prop(x + k * .8, 0, z, .05, .8, .05, 0x8f9797); this.prop(x + k * .8, .78, z + .3, .05, .05, .65, 0x8f9797); this.prop(x + k * .8, 0, z + .6, .05, .8, .05, 0x8f9797); if (k < n) this.chunk(x, z).bikes.push(x + k * .8 + .25, 0, z + .3, (s ? 0 : Math.PI) + (q() - .5) * .16); } }
     if (r() < .5) this.prop(x0 + 3, 0, z0 + 6, .5, .8, .5, 0xd98b2b);
     if (r() < .5) this.prop(x1 - 2, 0, z1 - 14, 1.1, 1.3, .7, 0x2f4f77, 0, true);
     if (r() < .3) { this.prop(x1 - 2.2, 0, (z0 + z1) / 2, .2, 2.5, 5, 0x8fb0b0); this.prop(x1 - 2.6, 2.5, (z0 + z1) / 2, 1.8, .14, 5.4, 0x33413f); }
   }
+  item(k, x, y, z, ry = 0, o = {}) { this.furniture.push({ k, x, y, z, ry, ...o }); }
   tree(x, z, s = 1) { this.chunk(x, z).trees.push(x, 0, z, s); }
 
   #park(x0, z0, x1, z1, r) {
@@ -418,10 +422,10 @@ export class City {
     // light fittings
     for (const [x, y, z] of [[2405.2, 3.78, -130.6], [2405.2, 3.78, -137.6], [2414.7, 3.78, -129], [2409.3, 3.78, -134.5], [2405.2, 7.48, -130.8], [2405.2, 7.48, -137.6], [2414.7, 7.48, -132.6], [2409.3, 7.48, -137.5]]) P(x, y, z, .6, .12, .6, 0xffe2b0, G);
     // living room
-    P(2405.1, .06, -130.7, 4.4, .03, 4.2, teal); P(2405.1, .08, -130.7, 3.8, .02, 3.6, cream); P(2405.1, .09, -130.7, 2.6, .02, 2.4, gold); P(2405.1, 0, -127.3, 3.4, .45, 1.1, rust, I, true); P(2405.1, .45, -126.95, 3.4, .55, .3, rust, I, true); for (const q of [-1, 1]) { P(2405.1 + q * 1.75, 0, -127.3, .28, .75, 1.1, rust, I, true); P(2405.1 + q * .8, .45, -127.35, 1.45, .14, .85, 0xc46a45); P(2405.1 + q * 1.2, .59, -127.15, .42, .4, .18, q > 0 ? gold : navy); }
+    P(2405.1, .06, -130.7, 4.4, .03, 4.2, teal); P(2405.1, .08, -130.7, 3.8, .02, 3.6, cream); P(2405.1, .09, -130.7, 2.6, .02, 2.4, gold); this.item('sofa', 2405.1, .05, -127.35, Math.PI, { w: 3.4 }); this.solid(2403.3, 0, -127.9, 2406.9, .55, -126.8); this.solid(2403.3, .5, -127.2, 2406.9, 1, -126.7);
     P(2405.1, .32, -130.4, 1.5, .08, .8, wood, I, true); for (const q of [-.6, .6]) P(2405.1 + q, 0, -130.4, .08, .32, .6, dark); P(2404.8, .4, -130.4, .3, .05, .22, navy); P(2405.5, .4, -130.3, .1, .12, .1, cream); P(2405.1, 0, -135.1, 2.6, .55, .5, wood, I, true); P(2405.1, .6, -135.2, 1.9, 1.1, .07, 0x15191a); P(2405.1, .66, -135.15, 1.78, .98, .03, 0x4f8f97, G);
-    for (let q = 0; q < 4; q++) { P(2402.9, .25 + q * .65, -134.6, .5, .05, 1.5, dark); for (let k = 0; k < 7; k++) P(2402.9, .3 + q * .65, -135.2 + k * .2, .3, .3 + r() * .2, .13, hues[Math.floor(r() * 7)]); } this.solid(2402.3, 0, -135.4, 2403.2, 2.4, -133.9);
-    P(2407.5, 0, -127, .45, .45, .45, cream, I, true); for (let k = 0; k < 9; k++) P(2407.5 + (r() - .5) * .6, .45 + r() * .8, -127 + (r() - .5) * .6, .2, .34, .2, k % 3 ? 0x4e7a46 : 0x7d9a3f); P(2402.8, 0, -127.2, .08, 1.5, .08, iron); P(2402.8, 1.5, -127.2, .42, .32, .42, 0xffd9a0, G);
+    this.item('books', 2402.72, .05, -134.62, Math.PI / 2, { w: 1.6, h: 2.3, seed: 8 }); this.solid(2402.3, 0, -135.4, 2403.2, 2.4, -133.9);
+    this.item('plant', 2407.55, .05, -127, 0, { seed: 3, h: 1.35 }); this.solid(2407.35, 0, -127.2, 2407.75, .4, -126.8); P(2402.8, 0, -127.2, .08, 1.5, .08, iron); P(2402.8, 1.5, -127.2, .42, .32, .42, 0xffd9a0, G);
     // hall: photographs up the stairs, coats, shoes
     for (let k = 0; k < 6; k++) { P(hr - .1, 1.6 + k * .5, sz - .8 - k * .95, .05, .5, .4, dark); P(hr - .13, 1.65 + k * .5, sz - .8 - k * .95, .03, .4, .3, hues[(k + 3) % 7]); } for (let k = 0; k < 3; k++) P(hl + .16, 1.1, -127.1 - k * .16, .14, .8, .14, hues[k]); P(2408.5, 0, -134.6, .4, .75, 1.1, wood, I, true); P(2408.5, .75, -134.6, .16, .3, .16, gold);
     // laundry room
@@ -433,18 +437,18 @@ export class City {
     // Nico's room: bed under the side window, bench, wardrobe with the suits, charts, string lights
     const y = U + .012; P(2405.1, y, -130.4, 4, .025, 3.2, navy); P(2405.1, y + .025, -130.4, 3.4, .02, 2.6, 0x7fa3a8); P(2403.4, y, -131.6, 2, .5, 3, wood, I, true); P(2403.4, y + .5, -131.6, 1.9, .2, 2.9, cream); P(2403.4, y + .68, -131.1, 1.96, .08, 2, teal); P(2403.4, y + .7, -132.75, 1.4, .16, .5, cream); P(2403.4, y, -133.15, 2, 1.1, .12, dark);
     P(2402.7, y, -133.75, .6, .55, .6, wood, I, true); P(2402.7, y + .55, -133.75, .28, .4, .28, 0xffd9a0, G); P(2406.4, y, -135.1, 2.8, 2.2, .7, dark, I, true); P(2406.4, y + .1, -134.73, 2.6, 2, .04, 0x5a4632); [0xf2ead8, 0xe07b2a, 0x1e3b46, 0xb98a3a, 0x3f7a58, 0x6b4a86].forEach((c, k) => P(2405.4 + k * .4, y + .5, -134.66, .28, 1.3, .1, c));
-    P(2407.6, y, -128.3, .9, .85, 3, wood, I, true); P(2407.6, y + .85, -128.3, 1, .06, 3.1, dark); P(2407.6, y + .91, -127.4, .5, .4, .5, 0x8f9797); P(2407.6, y + 1, -127.4, .32, .26, .66, gold); P(2407.6, y + .91, -128.5, .4, .03, .56, iron); P(2407.8, y + .94, -128.5, .03, .4, .56, iron); P(2407.77, y + .98, -128.5, .03, .32, .5, 0x8fded0, G); P(2407.7, y + .91, -129.4, .07, .6, .07, iron); P(2407.55, y + 1.45, -129.4, .34, .13, .24, rust); P(2406.6, y, -128.5, .5, .5, .5, rust, I, true);
-    for (let k = 0; k < 6; k++) { P(hl - .1, y + 1.7 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .05, .6, .9, dark); P(hl - .13, y + 1.75 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .03, .5, .8, [cream, 0x9fc0bb, 0xd8b98e][k % 3]); } for (let k = 0; k < 22; k++) P(2402.7 + k * .25, 7.25 - Math.abs(Math.sin(k * .6)) * .28, z1 - .5, .07, .1, .07, k % 4 ? 0xffd9a0 : 0xffa65a, G); for (const q of [2403.55, 2406.65]) P(q, y + .1, z1 - .45, .35, 2.7, .1, rust); P(2405.1, y + 2.85, z1 - .45, 3.8, .06, .06, iron); P(2402.7, y, -127.2, .5, .5, .5, cream, I, true); for (let k = 0; k < 8; k++) P(2402.7 + (r() - .5) * .6, y + .5 + r() * .7, -127.2 + (r() - .5) * .6, .18, .3, .18, 0x4e7a46);
+    P(2407.6, y, -128.3, .9, .85, 3, wood, I, true); P(2407.6, y + .85, -128.3, 1, .06, 3.1, dark); P(2407.6, y + .91, -127.4, .5, .4, .5, 0x8f9797); P(2407.6, y + 1, -127.4, .32, .26, .66, gold); this.item('desktop', 2407.72, y + .91, -128.4, -Math.PI / 2); P(2407.7, y + .91, -129.4, .07, .6, .07, iron); P(2407.55, y + 1.45, -129.4, .34, .13, .24, rust); this.item('chair', 2406.45, y, -128.4, Math.PI / 2 + .25, { c: 0xb5532f }); this.solid(2406.2, y, -128.65, 2406.7, y + .5, -128.15); this.item('laptop', 2402.75, y + .56, -133.55, Math.PI / 2 - .4);
+    for (let k = 0; k < 6; k++) { P(hl - .1, y + 1.7 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .05, .6, .9, dark); P(hl - .13, y + 1.75 + (k % 2) * .75, -132.4 + Math.floor(k / 2) * 1.1, .03, .5, .8, [cream, 0x9fc0bb, 0xd8b98e][k % 3]); } for (let k = 0; k < 22; k++) P(2402.7 + k * .25, 7.25 - Math.abs(Math.sin(k * .6)) * .28, z1 - .5, .07, .1, .07, k % 4 ? 0xffd9a0 : 0xffa65a, G); for (const q of [2403.55, 2406.65]) P(q, y + .1, z1 - .45, .35, 2.7, .1, rust); P(2405.1, y + 2.85, z1 - .45, 3.8, .06, .06, iron); this.item('plant', 2402.8, y, -127.2, 1, { seed: 5, h: 1 }); this.item('books', 2408.0 - .02, y, -131.6 - .0, -Math.PI / 2, { w: 1.5, h: 1.05, n: 2, seed: 21 }); this.solid(2407.75, y, -132.4, 2408.1, y + 1.1, -130.8);
     // bathroom
     P(2403.5, y, -139.1, 2.2, .62, 1.1, 0xe8e8e2, I, true); P(2403.5, y + .56, -139.1, 1.9, .08, .8, 0x9fd0d0); P(2406, y, -139.3, .55, .5, .7, 0xe8e8e2, I, true); P(2406, y + .5, -139.55, .55, .5, .2, 0xe8e8e2); P(2407.3, y, -139.3, .9, .85, .6, 0x5f7f78, I, true); P(2407.3, y + 1.3, -139.65, .8, 1, .04, 0xbfd6d6); P(2405, y, -137.4, 1.2, .03, .8, gold);
     // Dalia's room
-    P(2414.8, y, -131, 4.4, .025, 3.6, 0x7b3650); P(2416.3, y, -130.4, 2.1, .5, 3, dark, I, true); P(2416.3, y + .5, -130.4, 2, .2, 2.9, cream); P(2416.3, y + .68, -130, 2.05, .08, 2.1, 0x7b3650); P(2416.3, y + .7, -131.6, 1.4, .16, .5, cream); P(2413, y, -127, 2, .8, .7, wood, I, true); P(2413, y + .8, -126.9, .9, .2, .3, cream); P(2413, y + 1, -126.9, .5, .2, .2, rust); P(2413.1, y + 1.2, -126.9, .1, .3, .1, dark); P(2413, y, -128, .5, .5, .5, gold, I, true); P(2417.2, y, -138.6, .9, 2.1, 1.8, wood, I, true); P(2414.4, y, -139.4, 1.8, .9, .6, wood, I, true); for (let k = 0; k < 7; k++) P(2413.7 + k * .22, y + .9, -139.4, .14, .3 + r() * .2, .3, hues[k]);
+    P(2414.8, y, -131, 4.4, .025, 3.6, 0x7b3650); P(2416.3, y, -130.4, 2.1, .5, 3, dark, I, true); P(2416.3, y + .5, -130.4, 2, .2, 2.9, cream); P(2416.3, y + .68, -130, 2.05, .08, 2.1, 0x7b3650); P(2416.3, y + .7, -131.6, 1.4, .16, .5, cream); P(2413, y, -127, 2, .8, .7, wood, I, true); P(2413, y + .8, -126.9, .9, .2, .3, cream); P(2413, y + 1, -126.9, .5, .2, .2, rust); P(2413.1, y + 1.2, -126.9, .1, .3, .1, dark); P(2413, y, -128, .5, .5, .5, gold, I, true); P(2417.2, y, -138.6, .9, 2.1, 1.8, wood, I, true); this.item('books', 2414.4, y, -139.52, 0, { w: 1.8, h: 1.7, n: 4, seed: 33 }); this.solid(2413.5, y, -139.75, 2415.3, y + 1.75, -139.3); this.item('laptop', 2413.4, y + .8, -127, Math.PI + .2);
     // garden: path, picket fence, mailbox, driveway with a car, Bash's cargo bike
     this.box(2408.5, 0, z1 + 2.8, 2410.3, .05, -103, 0xa79c8b, 0, N); this.box(2402.4, 0, z1 + 3.2, 2408.3, .03, -103.4, 0x55702f, 0, N); this.box(2410.5, 0, z1 + 3.2, 2413.6, .03, -103.4, 0x55702f, 0, N); this.box(2414, 0, z1 + 3.2, 2417.6, .04, -103, 0x77756f, 0, N);
     for (const [a, b] of [[2402.4, 2408.3], [2410.5, 2413.6]]) { this.box(a, .35, -103.5, b, .43, -103.44, trim, 0, N); this.box(a, .75, -103.5, b, .83, -103.44, trim, 0, N); for (let x = a; x < b; x += .3) this.box(x, 0, -103.44, x + .14, 1, -103.38, trim, 0, N); this.solid(a, 0, -103.5, b, 1, -103.38); }
     P(2408, 0, -102.7, .1, 1.1, .1, wood, 0); P(2408, 1.1, -102.7, .3, .3, .5, rust, 0); this.tree(2404.4, -109, .85); this.tree(2412, -107, .5);
     this.solid(2414.85, 0, -114.3, 2416.75, 1.1, -109.7); this.solid(2415, 1.1, -114.1, 2416.6, 1.75, -111);
-    P(2406.9, .32, -118.2, .06, .06, 1.7, rust, 0); for (const b of [-1, .95]) { P(2406.9, .02, -118.2 + b, .06, .62, .62, 0x15191a, 0); P(2406.9, .14, -118.2 + b, .07, .38, .38, 0x9aa3a3, 0); } P(2406.9, .4, -117.5, .7, .45, .8, gold, 0); P(2406.9, .35, -118.6, .06, .65, .06, rust, 0); P(2406.9, 1, -118.6, .22, .07, .32, dark, 0); P(2406.9, .8, -117.95, .6, .05, .05, iron, 0);
+    this.item('cargo', 2406.9, .03, -118.6, .35, { out: true }); this.solid(2406.5, 0, -119.1, 2407.6, .7, -117.3); this.item('bike', 2411.7, .3, -124.75, Math.PI / 2, { out: true, c: 0x2c6a86, rz: 0 });
     this.points.push({ kind: 'wash', label: 'Wash your suit', x: 2403.8, y: 0, z: -137.9 }, { kind: 'suits', label: 'Change suit', x: 2406.4, y: U, z: -133.6 }, { kind: 'bed', label: 'Rest until later', x: 2404.9, y: U, z: -131.6 },
       { kind: 'window', win: this.windows.length - 1, label: 'Open the window', x: 2405.1, y: U, z: z1 }, { kind: 'talk', who: 'dalia', label: 'Talk to Dalia', x: 2413.9, y: 0, z: -137 }, { kind: 'talk', who: 'bash', label: 'Talk to Bash', x: 2405.7, y: 0, z: -118.4 });
     this.stats.enterable++; this.buildings.push({ x: 2410, z: -133, w: 16, d: 14, h: 11, open: true });
@@ -517,22 +521,22 @@ export class City {
     P(x0 + .6, 3.6, z0 + 13, .08, 1.1, 1.1, gold); P(x0 + .65, 3.7, z0 + 13, .06, .9, .9, cream); P(x0 + .7, 4.12, z0 + 13.12, .04, .05, .34, dark); P(x0 + .7, 4.12, z0 + 13, .04, .32, .05, rust);
     // workbench under the west windows: a stripped winch, tools, laptop, lamp
     P(2006.6, 0, z1 - 1.5, 6.4, .9, 1.1, wood, I, true); P(2006.6, .9, z1 - 1.5, 6.6, .07, 1.25, dark); P(2004.6, .97, z1 - 1.5, .7, .55, .55, 0x8f9797); P(2004.6, 1.08, z1 - 1.5, .95, .33, .33, gold); P(2005.6, .97, z1 - 1.4, .3, .1, .3, iron); P(2006, .97, z1 - 1.75, .42, .06, .1, rust);
-    P(2007.4, .97, z1 - 1.5, .62, .04, .44, iron); P(2007.4, 1.01, z1 - 1.27, .62, .42, .04, iron); P(2007.4, 1.05, z1 - 1.3, .56, .34, .03, 0x8fded0, G); P(2008.6, .97, z1 - 1.3, .08, .7, .08, iron); P(2008.4, 1.62, z1 - 1.45, .42, .14, .24, rust); P(2008.4, 1.59, z1 - 1.45, .3, .04, .18, 0xffe2b0, G); P(2009.3, .97, z1 - 1.6, .14, .2, .14, teal);
+    this.item('laptop', 2007.4, 5.97, z1 - 1.5, Math.PI); P(2008.6, .97, z1 - 1.3, .08, .7, .08, iron); P(2008.4, 1.62, z1 - 1.45, .42, .14, .24, rust); P(2008.4, 1.59, z1 - 1.45, .3, .04, .18, 0xffe2b0, G); P(2009.3, .97, z1 - 1.6, .14, .2, .14, teal);
     for (let k = 0; k < 6; k++) P(2004 + k * .9, .35, z1 - 1, .7, .34, .3, hues[k]); P(2006.5, 0, z1 - 3, .5, .6, .5, dark, I, true); P(2006.5, .6, z1 - 3, .6, .1, .6, rust);
     // rug, sofa, low table, record player
     P(2015, .01, z1 - 9, 7, .03, 5, rust); P(2015, .03, z1 - 9, 6.3, .02, 4.3, cream); P(2015, .04, z1 - 9, 5.3, .02, 3.3, teal); P(2015, .05, z1 - 9, 1.6, .02, 1.6, gold);
-    P(2015, 0, z1 - 12.4, 3.8, .45, 1.3, navy, I, true); P(2015, .45, z1 - 12.9, 3.8, .7, .35, navy, I, true); for (const s of [-1, 1]) { P(2015 + s * 1.95, 0, z1 - 12.4, .32, .75, 1.3, navy, I, true); P(2015 + s * .85, .45, z1 - 12.3, 1.55, .16, 1, 0x4a7093); } P(2013.9, .62, z1 - 12.55, .5, .45, .2, gold); P(2016.2, .62, z1 - 12.55, .5, .45, .2, rust);
+    this.item('sofa', 2015, 5.012, z1 - 12.45, 0, { w: 3.8, c: [0x37597a, 0x4a7093, 0x3c2d20, 0xd9a03c, 0xb5532f, 0xe9dcb8] }); this.solid(2013, 5, z1 - 13, 2017, 5.55, z1 - 11.9); this.solid(2013, 5.5, z1 - 13.1, 2017, 6.1, z1 - 12.65);
     P(2015, .3, z1 - 9.2, 1.9, .1, 1, wood, I, true); for (const a of [-.8, .8]) for (const b of [-.4, .4]) P(2015 + a, 0, z1 - 9.2 + b, .09, .3, .09, dark); P(2014.6, .4, z1 - 9.1, .4, .06, .3, navy); P(2014.6, .46, z1 - 9.1, .34, .05, .26, rust); P(2015.5, .4, z1 - 9.3, .12, .14, .12, cream);
     P(2011.6, 0, z1 - 12.4, 1, .75, .6, wood, I, true); P(2011.6, .75, z1 - 12.4, .7, .12, .5, dark); P(2011.6, .87, z1 - 12.4, .4, .02, .4, 0x15191a);
     // book wall that screens the kitchen
-    this.box(2020, 5, z0 + .5, 2020.3, 9.6, z0 + 9, 0xcfc3a8, I); for (let q = 0; q < 5; q++) { P(2019.75, .3 + q * .72, z0 + 5.6, .5, .06, 5, dark); for (let k = 0; k < 19; k++) if (r() < .86) P(2019.78, .36 + q * .72, z0 + 3.3 + k * .25, .32, .38 + r() * .22, .16 + r() * .06, hues[Math.floor(r() * 7)]); } this.solid(2019.5, 5, z0 + 3, 2020, 8.8, z0 + 8.2);
+    this.box(2020, 5, z0 + .5, 2020.3, 9.6, z0 + 9, 0xcfc3a8, I); for (const k of [0, 1]) this.item('books', 2019.8, 5.012, z0 + 4.35 + k * 2.55, -Math.PI / 2, { w: 2.5, h: 3.2, n: 7, seed: 50 + k }); this.solid(2019.5, 5, z0 + 3, 2020, 8.8, z0 + 8.2);
     // galley kitchen, table for two
     P(2025.2, 0, z0 + 1.1, 7, .92, 1.1, teal, I, true); P(2025.2, .92, z0 + 1.1, 7.1, .07, 1.2, cream); P(2023.4, .99, z0 + 1.1, .9, .03, .6, 0x8f9797); P(2023.4, 1, z0 + .7, .06, .4, .06, 0x8f9797); P(2026, .99, z0 + 1.1, 1, .04, .8, dark); P(2026.2, 1.03, z0 + 1, .34, .3, .34, rust); P(2026.2, 1.33, z0 + 1, .1, .1, .1, dark); P(2025.75, 1.03, z0 + 1.25, .3, .02, .3, 0xff7a3a, G); P(2028.4, 0, z0 + 1.15, 0.01, .01, .01, cream);
     P(2029.4, 0, z0 + 1.2, 1.1, 2.1, 1.1, cream, I, true); P(2028.95, .9, z0 + 1.78, .06, .7, .06, iron); for (let k = 0; k < 3; k++) P(2029.4 + (k - 1) * .25, 1.3 + k * .15, z0 + 1.77, .18, .22, .02, hues[k]);
     for (const q of [1.75, 2.35]) { P(2024.6, q, z0 + .75, 4, .06, .45, wood); for (let k = 0; k < 9; k++) P(2022.9 + k * .42, q + .06, z0 + .75, .15, .16 + r() * .18, .15, hues[Math.floor(r() * 7)]); } P(2025.2, 0, z0 + 5.6, 1.8, .06, 1.8, dark); P(2025.2, .06, z0 + 5.6, .16, .72, .16, iron); P(2025.2, .78, z0 + 5.6, 1.6, .07, 1.6, wood, I, true); for (const s of [-1, 1]) { P(2025.2 + s * 1.35, 0, z0 + 5.6, .5, .5, .5, rust, I, true); P(2025.2 + s * 1.6, .5, z0 + 5.6, .08, .6, .5, rust); P(2025.2 + s * .4, .85, z0 + 5.6, .36, .03, .36, cream); } P(2025.2, .85, z0 + 5.6, .16, .26, .16, teal); P(2025.2, 3, z0 + 5.6, .6, .22, .6, teal); P(2025.2, 2.97, z0 + 5.6, .44, .04, .44, 0xffe2b0, G);
     // stair rail, coat hooks, floor plants, string lights
     for (let k = 0; k < 13; k++) P(2029.9, 0, z1 - 3.3 - k * .95, .06, 1, .06, iron); this.box(2029.85, 6, z1 - 15, 2029.95, 6.08, z1 - .8, wood, I); this.solid(2029.85, 5, z1 - 14.6, 2029.95, 6, z1 - .8);
-    for (let k = 0; k < 4; k++) P(2021.5 + k * .7, 1.1, z1 - .62, .45, .9, .14, hues[k + 1]); for (const [x, z] of [[2019, z1 - 1.3], [2028.6, z1 - 1.3], [2012, z1 - 1.2]]) { P(x, 0, z, .55, .5, .55, cream, I, true); for (let k = 0; k < 11; k++) P(x + (r() - .5) * .8, .5 + r() * .9, z + (r() - .5) * .8, .2, .36, .2, k % 3 ? 0x4e7a46 : 0x7d9a3f); }
+    for (let k = 0; k < 4; k++) P(2021.5 + k * .7, 1.1, z1 - .62, .45, .9, .14, hues[k + 1]); for (const [x, z] of [[2019, z1 - 1.3], [2028.6, z1 - 1.3], [2012, z1 - 1.2]]) { this.item('plant', x, 5.012, z, x, { seed: Math.round(x), h: 1.45 }); this.solid(x - .2, 5, z - .2, x + .2, 5.4, z + .2); }
     for (let k = 0; k < 26; k++) P(x0 + 1.4 + k * 1.05, 4.1 - Math.abs(Math.sin(k * .52)) * .35, z1 - .9, .09, .12, .09, k % 4 ? 0xffd9a0 : 0xffa65a, G);
   }
 

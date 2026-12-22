@@ -16,6 +16,15 @@ test('pulling an arm moves the body, and a harder pull moves it more', () => {
 test('letting go keeps your speed', () => { const p = sky(); p.cast(0, { x: 1400, y: 350, z: 1480, ny: 0, top: 999 }, H(-.25)); for (let t = 0; t < 1.6; t += DT) p.update(DT, inp({})); const s = p.speed; p.letGo(0, .6); assert.ok(p.speed >= s && p.speed < s + 2.5); });
 test('climbing is one to one with the hand', () => { const p = sky(), y = p.pos.y; for (let t = 0; t < .5 - 1e-6; t += DT) p.update(DT, inp({ climb: { x: 0, y: 1, z: 0 } })); assert.ok(Math.abs(p.pos.y - y - .5) < .06, `${p.pos.y - y}`); });
 
+const street = () => { const p = new Player(city); p.place(180, 0, 1465); for (let k = 0; k < 20; k++) p.update(DT, inp({})); return p; };
+test('a line cast from the ground stays loose until you pull, jump or reel', () => {
+  const p = street(), z = p.pos.z; p.cast(1, { x: 190, y: 40, z: 1430, ny: 0, top: 999 }, H(.25)); for (let t = 0; t < 2; t += DT) { const f = t < .2 ? 3 : 0; p.update(DT, inp({ hands: [H(-.25), H(.25, 1.4, 0, 0, -f, 0)] })); }   // includes the flick of the cast
+  assert.ok(p.grounded && p.pos.y < .01 && Math.abs(p.pos.z - z) < .1 && p.speed < .2, JSON.stringify([p.pos, p.vel])); for (let t = 0; t < .2; t += DT) p.update(DT, inp({ hands: [H(-.25), H(.25, 1.2, 0, 0, -3.5, 0)] })); assert.ok(p.pos.y > .1, 'a deliberate pull lifts off');
+});
+test('slingshot: step back between two lines, let go of both, fly', () => {
+  const p = street(); p.cast(0, { x: 165, y: 35, z: 1420, ny: 0, top: 999 }, H(-.25)); p.cast(1, { x: 195, y: 35, z: 1420, ny: 0, top: 999 }, H(.25)); for (let t = 0; t < 2.5; t += DT) p.update(DT, inp({ mz: 1 })); assert.ok(p.sl?.c > .5, `charge ${p.sl?.c}`); assert.ok(p.grounded);
+  p.letGo(0); p.update(DT, inp({})); assert.ok(p.speed < 8, 'waits for the second hand'); p.letGo(1); assert.ok(p.speed > 28 && p.vel.z < -15 && p.vel.y > 8, JSON.stringify(p.vel));
+});
 export function fly(x, z, y, secs, assist = .6) {
   const p = new Player(city); p.place(x, y, z); p.grounded = false; p.vel.z = -10; let side = 1, held = 0, cool = 0, casts = 0, worst = 0, ground = 0, pullT = 9, pv = { ...p.vel }; const z0 = z, sp = [];
   for (let t = 0; t < secs; t += DT) {
