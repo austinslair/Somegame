@@ -30,16 +30,16 @@ void main(){
     float key=max(dot(n,normalize(vec3(.3,.86,.42))),0.),fill=max(dot(n,normalize(vec3(-.55,.25,-.6))),0.),up=max(-n.y,0.);
     float eve=.4+.4*uLit;vec3 lamp=vec3(1.,.7,.42)*(.13+key*(.3+.6*pool)+fill*.14+up*.22)*eve;vec3 sky=uAmb*(.5+.4*fill+.25*key)+uSunCol*.04;
     col=a*(lamp+sky)*o;
-    vec3 rf=reflect(V,n);float fr=gloss+(1.-gloss)*pow(1.-max(dot(-V,n),0.),5.);col+=fr*gloss*3.*(vec3(1.,.78,.52)*(.12+.5*pool)*eve+uHor*.25)*(flr?1.:.4);}
+    vec3 rf=reflect(V,n);float fr=gloss+(1.-gloss)*pow(1.-clamp(dot(-V,n),0.,1.),5.);col+=fr*gloss*3.*(vec3(1.,.78,.52)*(.12+.5*pool)*eve+uHor*.25)*(flr?1.:.4);}
   else {
     vec3 a=mix(vec3(dot(vC,vec3(.3,.5,.2))),vC,.62);
     if(st>6.5){ // lawn: blades in two directions, worn and dry patches
-      vec2 p=vP.xz;float d=1.-smoothstep(4.,30.,dist);float bl=vn(vec2(p.x*46.+p.y*7.,p.y*13.))*.5+vn(vec2(p.x*12.,p.y*52.-p.x*9.))*.5;a=vC*(.55+.5*vn(p*.45+seed)+.3*vn(p*1.9));a=mix(a,vec3(.12,.1,.045),.5*smoothstep(.58,.8,vn(p*.8+11.)));a*=1.+(bl-.5)*1.3*d;col=shade(a,normalize(n+vec3(bl-.5,0.,vn(p*31.)-.5)*.5*d),vP,sh);
+      vec2 p=vP.xz;float d=1.-smoothstep(4.,30.,dist);vec2 g1=vec2(p.x*.83+p.y*.56,p.y*.83-p.x*.56),g2=vec2(p.x*.42-p.y*.91,p.y*.42+p.x*.91),g3=vec2(p.x*.97-p.y*.26,p.y*.97+p.x*.26);float bl=vn(vec2(g1.x*71.,g1.y*19.))*.36+vn(vec2(g2.x*63.,g2.y*21.)+7.)*.34+vn(vec2(g3.x*103.,g3.y*37.)+3.)*.3;a=vC*(.55+.5*vn(p*.45+seed)+.3*vn(p*1.9));a=mix(a,vec3(.12,.1,.045),.5*smoothstep(.58,.8,vn(p*.8+11.)));a*=1.+(bl-.5)*1.3*d;col=shade(a,normalize(n+vec3(bl-.5,0.,vn(p*31.)-.5)*.5*d),vP,sh);
     }
     else if(st>5.5&&abs(n.y)<.5){ // a house window seen from outside: glass, and curtains with a lamp somewhere behind them
       bool xf=vZ.x<vZ.z;vec2 z=xf?vZ.zy:vZ.xy,e=(xf?vL.zy:vL.xy)/z;float on=step(h11(seed*1.9),.18+.6*uLit),x=e.x-.5;float fold=.5+.5*sin((x*z.x*42.+sin(e.y*3.)*.5)*(.9+.2*h11(seed)));float gap=smoothstep(.02,.05,abs(x)-.1*h11(seed*3.)*(1.-e.y*.6));vec3 cl=mix(vec3(.6,.55,.45),vec3(.5,.42,.36),h11(seed*5.))*(.72+.4*fold);
       float lp=exp(-dot(vec2(x+.2*(h11(seed*7.)-.5),e.y-.42)*vec2(1.6,1.3),vec2(x,e.y-.42)*vec2(1.6,1.3))*3.);vec3 lamp=vec3(1.,.6,.27)*on*uLit;vec3 back=vec3(.05,.045,.04)*(uAmb*2.)+lamp*(.25+.5*lp);
-      col=mix(back,cl*(uAmb*.5+uSunCol*.12*sh)+cl*lamp*(.35+1.5*lp),gap);float sash=1.-edge(abs(e.y-.5)*z.y-.035,fwidth(vP.y));col=mix(col,shade(vec3(.55,.52,.46),n,vP,sh),sash);vec3 rd=reflect(V,n);float fr=.05+.95*pow(1.-abs(dot(V,n)),4.5);col=mix(col,mirror(rd,vP.y,seed),fr);col*=mix(.6,1.,smoothstep(0.,.12,(1.-e.y)*z.y));
+      col=mix(back,cl*(uAmb*.5+uSunCol*.12*sh)+cl*lamp*(.35+1.5*lp),gap);float sash=1.-edge(abs(e.y-.5)*z.y-.035,fwidth(vP.y));col=mix(col,shade(vec3(.55,.52,.46),n,vP,sh),sash);vec3 rd=reflect(V,n);float fr=.05+.95*pow(1.-min(1.,abs(dot(V,n))),4.5);col=mix(col,mirror(rd,vP.y,seed),fr);col*=mix(.6,1.,smoothstep(0.,.12,(1.-e.y)*z.y));
     }
     else if(st>4.5&&abs(n.y)<.5){ // painted clapboard: each board overlaps the one below and throws a thin shadow on it
       bool xf=abs(n.x)>.5;float u=xf?vP.z:vP.x,q=vP.y/.17,f=fract(q),A=fwidth(q),k=1.-smoothstep(.35,1.1,A);float id=h11(floor(q)*3.7+seed);
@@ -87,7 +87,7 @@ void main(){
           else if(st>2.5)fr1=max(fr1,1.-edge(abs(abs(g.x)-1.)-.03,aa.x));
           fr1*=1.-far;
           vec3 rd=reflect(V,n);vec2 wb=vec2(h21(id+seed)-.5,h21(id+seed+4.)-.5)*.035+(vn(vec2(u*.9,fy*.7)+seed)-.5)*.03;rd=normalize(rd+tu*wb.x+vec3(0.,wb.y,0.));vec3 refl=mirror(rd,vP.y,seed);
-          float fr=.05+.95*pow(1.-abs(dot(V,n)),4.5);if(metal)fr=max(fr,st<2.5?.4:.26);
+          float fr=.05+.95*pow(1.-min(1.,abs(dot(V,n))),4.5);if(metal)fr=max(fr,st<2.5?.4:.26);
           float lit=ground>.5?step(.22,h11(id.x*3.+seed)):step(1.-(.02+.36*uLit*uLit),r*.72+fl*.28);float hue=h11(r*91.);vec3 warm=hue<.62?vec3(1.,.56,.24):hue<.86?vec3(1.,.74,.46):vec3(.62,.78,1.);float pw=(.35+.75*h11(r*57.))*(ground>.5?1.5:1.);
           vec3 room=vec3(.10,.085,.07);
           if(dist<uSee){ // look into the room behind the glass
@@ -125,7 +125,7 @@ void main(){
         float w=vn(q*.19+seed*7.)+.12*vn(q*1.4),ring=smoothstep(.62,.7,w);rf=mix(rf,rf*.52+vec3(.012,.011,.008),ring*.8);rf*=1.+.35*smoothstep(.57,.62,w)*(1.-smoothstep(.62,.66,w))*.6;
         vec2 ed=min(vL.xz,vZ.xz-vL.xz);rf*=mix(.62,1.,smoothstep(.2,1.6,min(ed.x,ed.y)+.5*vn(q*1.3)));a=rf;}
       else{a*=.86+.2*vn(vec2(vP.x+vP.z,vP.y)*vec2(1.4,.7))+.08*vn(vec2(vP.x+vP.z,vP.y)*9.);float ds=min(vZ.y>1.?vL.y:1.,1.);a*=mix(.75,1.,smoothstep(0.,.3,ds));}
-      col=shade(a,n,vP,sh);if(uRain>.5&&n.y>.5)col=mix(col,skyBase(reflect(V,n)),.25*pow(1.-abs(V.y),2.)); }
+      col=shade(a,n,vP,sh);if(uRain>.5&&n.y>.5)col=mix(col,skyBase(reflect(V,n)),.25*pow(1.-min(1.,abs(V.y)),2.)); }
   }
   col=fogged(col,vP);${END}}`, { uniforms: { uSee: { value: 46 } } });
 
@@ -178,9 +178,9 @@ void main(){
   }
   float sh=sunLit(vP,n);vec3 col=shadeO(c,n,vP,sh,open*mix(.72,1.,step(1.5,a1)));
   // lamps and low sun glance off worn tar and slabs
-  if(d<120.){float gl=0.;vec3 R=reflect(V,n);float pw=mix(120.,7.,rough);if(uLit>.02){vec3 s=lampS(vP),a=lampA(vP);for(int i=0;i<4;i++){vec3 L=i==0?s+vec3(0.,0.,7.9):i==1?s-vec3(0.,0.,7.9):i==2?a+vec3(13.9,0.,0.):a-vec3(13.9,0.,0.);vec3 l=L-vP;float r=dot(l,l);l*=inversesqrt(r);vec3 hv=normalize(l-V);gl+=pow(max(hv.y,0.),pw*3.)*(.05+.95*pow(1.-max(dot(hv,l),0.),5.))*l.y/(8.+r*.35);}if(any1)col+=vec3(1.,.66,.36)*gl*uLit*(1.-rough)*42.;}
-    col+=uSunCol*pow(max(dot(R,uSun),0.),pw)*(1.-rough)*.1*sh;col+=skyBase(vec3(R.x,abs(R.y)+.05,R.z))*pow(1.-max(-V.y,0.),5.)*(1.-rough)*.35;}
-  if(wet>.01){vec3 r=reflect(V,normalize(vec3((vn(p*.8+uTime*.4)-.5)*.06,1.,(vn(p*.8+9.-uTime*.3)-.5)*.06)));col=mix(col,mix(vec3(.02,.05,.05),skyBase(r),.15+.8*pow(1.-max(-V.y,0.),3.)),wet);}
+  if(d<120.){float gl=0.;vec3 R=reflect(V,n);float pw=mix(120.,7.,rough);if(uLit>.02){vec3 s=lampS(vP),a=lampA(vP);for(int i=0;i<4;i++){vec3 L=i==0?s+vec3(0.,0.,7.9):i==1?s-vec3(0.,0.,7.9):i==2?a+vec3(13.9,0.,0.):a-vec3(13.9,0.,0.);vec3 l=L-vP;float r=dot(l,l);l*=inversesqrt(r);vec3 hv=normalize(l-V);gl+=pow(max(hv.y,0.),pw*3.)*(.05+.95*pow(1.-clamp(dot(hv,l),0.,1.),5.))*l.y/(8.+r*.35);}if(any1)col+=vec3(1.,.66,.36)*gl*uLit*(1.-rough)*42.;}
+    col+=uSunCol*pow(max(dot(R,uSun),0.),pw)*(1.-rough)*.1*sh;col+=skyBase(vec3(R.x,abs(R.y)+.05,R.z))*pow(1.-clamp(-V.y,0.,1.),5.)*(1.-rough)*.35;}
+  if(wet>.01){vec3 r=reflect(V,normalize(vec3((vn(p*.8+uTime*.4)-.5)*.06,1.,(vn(p*.8+9.-uTime*.3)-.5)*.06)));col=mix(col,mix(vec3(.02,.05,.05),skyBase(r),.15+.8*pow(1.-clamp(-V.y,0.,1.),3.)),wet);}
   col=fogged(col,vP);float alpha=1.;${END}}`);
 
 // Pitched roofs: shingles, painted boards in the gable, white barge boards

@@ -15,7 +15,7 @@ varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2
   float k=1.-smoothstep(200.,2600.,d);
   vec2 g=vec2(vn(p*.05+t*.12)-.5,vn(p*.05+7.-t*.1)-.5)*.16+vec2(vn(p*.32+t*.5)-.5,vn(p*.32+4.-t*.45)-.5)*.17*k+vec2(vn(p*1.6+t)-.5,vn(p*1.6+2.-t)-.5)*.1*(1.-smoothstep(30.,200.,d));
   vec3 n=normalize(vec3(g.x,1.,g.y));vec3 r=reflect(V,n);r.y=abs(r.y);
-  float f=.04+.96*pow(1.-max(dot(-V,n),0.),4.);vec3 deep=mix(vec3(.018,.06,.065),vec3(.03,.1,.1),vn(p*.01))*(uAmb+.25*uSunCol+.05);
+  float f=.04+.96*pow(1.-clamp(dot(-V,n),0.,1.),4.);vec3 deep=mix(vec3(.018,.06,.065),vec3(.03,.1,.1),vn(p*.01))*(uAmb+.25*uSunCol+.05);
   float sh=sunLit(vec3(vP.x,2.,vP.z),vec3(0.));
   vec3 col=mix(deep,skyBase(r)*.92,f)+pow(max(dot(r,uSun),0.),160.)*uSunCol*2.*sh;
   col=fogged(col,vP);float alpha=1.;${END}}`);
@@ -142,7 +142,7 @@ export class CityView {
         vG=slot<.5?.3:slot<1.5?-1.:slot<2.5?0.:slot<3.5?1.:slot<4.5?1.:slot<5.5?.4:1.;if(!g)vP.y-=1e4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, fs = `
       varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;vec3 r=reflect(V,n);float sh=sunLit(vP,vec3(0.,1.,0.));
         vec3 col=shadeO(vC,n,vP,sh,.95)*mix(.45,1.,smoothstep(.1,.75,vP.y));
-        float fr=.05+.95*pow(1.-abs(dot(V,n)),4.);float sk=smoothstep(-.1,.25,r.y);vec3 env=mix(vec3(.05,.05,.05)+uBounce*.5,skyBase(vec3(r.x,abs(r.y),r.z)),sk);
+        float fr=.05+.95*pow(1.-min(1.,abs(dot(V,n))),4.);float sk=smoothstep(-.1,.25,r.y);vec3 env=mix(vec3(.05,.05,.05)+uBounce*.5,skyBase(vec3(r.x,abs(r.y),r.z)),sk);
         float gl=vG<-.5?.4:vG>.25&&vG<.35?.3:vG>.35&&vG<.5?.5:0.;col+=env*(gl*(vG<-.5?.14:.35)+fr*gl*1.6);col+=pow(max(dot(r,uSun),0.),70.)*uSunCol*gl*3.*sh;
         if(vG>.5)col=vC*(.3+1.9*uLit);col=fogged(col,vP);float alpha=1.;${END}}`;
     // where the shader will put a car, near enough to choose its level of detail
@@ -179,7 +179,7 @@ export class CityView {
         vC=slot<.5?top:slot<1.5?(w<.45?vec3(.035,.05,.09):w<.75?vec3(.035,.035,.04):vec3(.17,.14,.1)):slot<2.5?skin:slot<3.5?hair:slot<4.5?(t<.5?vec3(.02):v<.5?vec3(.42,.41,.39):vec3(.09,.045,.025)):slot<5.5?hair:slot<6.5?(v<.5?vec3(.03,.05,.1):vec3(.14,.03,.025)):slot<7.5?(t<.5?vec3(.05,.055,.06):vec3(.16,.1,.045)):slot<8.5?top:slot<9.5?vec3(.014):slot<10.5?skin*vec3(.8,.45,.42):top*1.5+.03;
         vG=slot>1.5&&slot<2.5?1.:slot<1.5||slot>7.5?0.:.5;if((id1!=1.&&id1!=3.))vP.y-=1e4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, `
       varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;float cl=vG<.25?1.:0.;float fold=vn(vec2(vP.x+vP.z,vP.y)*vec2(17.,7.));n=normalize(n+cl*vec3(fold-.5,0.,.5-fold)*.35);float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(vC*(1.-.3*cl*fold),n,vP,sh,.95);
-        float rim=pow(1.-max(dot(n,-V),0.),3.);col+=(vG>.75?vC*vec3(1.2,.5,.35)*.35:vC*.3+.01)*rim*(uAmb+uSunCol*.2*sh);col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide })); this.walkers.userData = { full, lite };
+        float rim=pow(1.-clamp(dot(n,-V),0.,1.),3.);col+=(vG>.75?vC*vec3(1.2,.5,.35)*.35:vC*.3+.01)*rim*(uAmb+uSunCol*.2*sh);col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide })); this.walkers.userData = { full, lite };
     this.walkers.frustumCulled = false; this.group.add(this.walkers);
     { const line = (c, per, k, n) => { c = Math.floor(c / per + .5); return k + n * Math.floor((c - k) / n + .5); }; this.#lod(this.walkers, fill, crowdFar, (o, p) => { const av = o[0] < .5, per = av ? 180 : 90, cx = av ? p.x : p.z, cy = av ? p.z : p.x, Q = av ? 90 : 180, a = line(cy - Q / 2, Q, o[5] % (av ? 4 : 2), av ? 4 : 2) * Q; return 25 + Math.max(Math.abs(line(cx, per, o[1], av ? 3 : 5) * per + o[2] - cx), a - cy, cy - a - Q); }); }
     // shopkeepers: the few nearest rooms only

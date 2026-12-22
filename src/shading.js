@@ -16,7 +16,7 @@ uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,u
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-vec3 skyBase(vec3 d){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);
+vec3 skyBase(vec3 d){float y=clamp(d.y,0.,1.);float s=max(dot(d,uSun),0.);
   vec3 c=mix(uHor,uTop,1.-pow(1.-y,2.6));
   float az=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);c+=uGlow*exp(-y*5.5)*(.18+.82*az*az*az);        // the band of colour round a low sun
   c+=vec3(.16,.1,.055)*uNight*exp(-y*7.)*.55;                                                                       // city light on the haze
@@ -132,8 +132,8 @@ export function litMaterial(colors, glow = [], extra = {}) {
         }
       float sh=sunLit(vP,vec3(0.,1.,0.));
       vec3 col=shadeO(a,n,vP,sh,.95);col+=a*uIn*vec3(1.,.82,.6)*.55;
-      float r=pow(1.-max(dot(n,v),0.),5.);col+=r*skyBase(reflect(-v,n))*.16*(1.-gr);
-      col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.1*sh*(1.-gr);if(uFabric>.5&&cloth<.5){vec3 rr=reflect(-v,n);float hard=k==4?1.:k==5?.55:.12;col+=hard*(.05+.95*pow(1.-max(dot(n,v),0.),5.))*mix(vec3(.06)+uBounce*.4,skyBase(vec3(rr.x,abs(rr.y),rr.z)),smoothstep(-.1,.3,rr.y))*1.5;col+=hard*pow(max(dot(rr,uSun),0.),90.)*uSunCol*2.*sh;}
+      float r=pow(1.-clamp(dot(n,v),0.,1.),5.);col+=r*skyBase(reflect(-v,n))*.16*(1.-gr);
+      col+=pow(max(dot(reflect(-v,n),uSun),0.),24.)*uSunCol*.1*sh*(1.-gr);if(uFabric>.5&&cloth<.5){vec3 rr=reflect(-v,n);float hard=k==4?1.:k==5?.55:.12;col+=hard*(.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.))*mix(vec3(.06)+uBounce*.4,skyBase(vec3(rr.x,abs(rr.y),rr.z)),smoothstep(-.1,.3,rr.y))*1.5;col+=hard*pow(max(dot(rr,uSun),0.),90.)*uSunCol*2.*sh;}
       if(cloth>.5){float nv=max(dot(n,v),0.);vec3 hv=normalize(v+uSun);float sp=pow(max(dot(n,hv),0.),18.);
         col+=(a*.55+.1)*sp*uSunCol*.24*sh*(1.-gr);col+=(a*.5+.03)*pow(1.-nv,3.5)*(uAmb+.12*uIn)*.4*(1.-gr);}
       col=mix(col,a*g,min(g,1.));col=mix(col,vec3(2.4,1.7,1.),uFlash);

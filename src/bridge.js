@@ -11,7 +11,7 @@ void main(){float z=vP.z-(${B.z.toFixed(1)}),x=vP.x,az=abs(z),d=distance(vP,came
   float p=ln(az,.24,.07,A)+ln(az,6.9,.07,A)*step(.6,fract(x/12.))+ln(az,12.6,.08,A);vec3 pc=az<1.?vec3(.36,.2,.03):vec3(.4,.39,.37);c=mix(c,pc*(.8+.3*vn(vP.xz*4.)),clamp(p,0.,1.)*.85);
   float j=abs(fract(x/15.+.5)-.5)*15.;c=mix(c,vec3(.16,.165,.17)*(.7+.5*step(.5,fract(z*7.))),1.-smoothstep(.16,.16+A,j));float walk=smoothstep(12.75,12.75+A,az);c=mix(c,vec3(.2,.195,.185)*(.8+.3*vn(vP.xz*2.)),walk);
   float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(c,n,vP,sh,.95);float lx=mod(x-${(B.x0 + 40).toFixed(1)}+18.75,37.5)-18.75;for(int i=-1;i<2;i+=2){vec3 l=vec3(-lx,6.,float(i)*11.3-z);float r=dot(l,l);col+=c*vec3(1.,.63,.32)*uLit*2.7*(l.y*inversesqrt(r))*22./(14.+r);vec3 h=normalize(l*inversesqrt(r)-V);col+=vec3(1.,.66,.36)*uLit*pow(max(h.y,0.),110.)*.5/(1.+r*.03);}
-  col+=skyBase(reflect(V,n))*pow(1.-max(-V.y,0.),5.)*.2;col=fogged(col,vP);float alpha=1.;${END}}`);
+  col+=skyBase(reflect(V,n))*pow(1.-clamp(-V.y,0.,1.),5.)*.2;col=fogged(col,vP);float alpha=1.;${END}}`);
 export function buildBridge(group, city, carGeo, inst, fs, decal, decalGeo, lod) {
   const paint = litMaterial([0x5f7f8c, 0x46606c, 0x8b8778, 0xc9cbc4], [], { side: THREE.DoubleSide });
   // deck: ramps and span in one strip
