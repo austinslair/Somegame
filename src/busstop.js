@@ -36,7 +36,7 @@ export function shelterGeo() {
   B(-2.2, 1.3, .02, .16, 2.12, 1.38, 0); B(-2.2, .1, .02, .1, .2, 1, 0); for (const s of [-1, 1]) { for (const z of [-.63, .67]) B(-2.2 + s * .084, 1.32, z, .014, 1.94, .035, 3); for (const y of [.36, 2.28]) B(-2.2 + s * .084, y, .02, .014, .035, 1.33, 3); p.push({ g: new THREE.PlaneGeometry(1.24, 1.86), m: M(-2.2 + s * .0835, 1.32, .02, 0, s * Math.PI / 2), s: 10 }); }
   // posters on the back wall, the timetable, the arrivals board, a small bin
   for (const [x, k] of [[-1.47, 11], [0, 12]]) { B(x, 1.6, -.672, .86, 1.24, .018, 0); p.push({ g: new THREE.PlaneGeometry(.8, 1.18), m: M(x, 1.6, -.661), s: k }); p.push({ g: new THREE.PlaneGeometry(.8, 1.18), m: M(x, 1.6, -.683, 0, Math.PI), s: k }); }
-  B(1.47, 1.5, -.672, 1.16, .6, .018, 3); p.push({ g: new THREE.PlaneGeometry(1.12, .56), m: M(1.47, 1.5, -.661), s: 13 }); B(1.2, 2.34, .42, 1.16, .32, .07, 0); for (const s of [-1, 1]) p.push({ g: new THREE.PlaneGeometry(1.08, .25), m: M(1.2, 2.34, .42 + s * .037, 0, s > 0 ? 0 : Math.PI), s: 14 });
+  B(1.47, 1.5, -.672, 1.16, .6, .018, 3); p.push({ g: new THREE.PlaneGeometry(1.12, .56), m: M(1.47, 1.5, -.661), s: 13 }); B(1.465, 2.3, .42, 1.16, .32, .07, 0); for (const x of [1.05, 1.88]) tube(x, 2.45, .42, x, 2.62, .42, .012, 3); for (const s of [-1, 1]) p.push({ g: new THREE.PlaneGeometry(1.08, .25), m: M(1.465, 2.3, .42 + s * .037, 0, s > 0 ? 0 : Math.PI), s: 14 });
   p.push({ g: new THREE.CylinderGeometry(.19, .17, .72, 18, 1, true), m: M(1.78, .44, -.38), s: 3 }, { g: new THREE.CylinderGeometry(.165, .165, .7, 14), m: M(1.78, .43, -.38), s: 0 }, { g: new THREE.TorusGeometry(.19, .015, 6, 20), m: M(1.78, .8, -.38, Math.PI / 2), s: 3 });
   // the flag on its post, by the kerb
   tube(2.75, 0, .95, 2.75, 3, .95, .032, 3); p.push({ g: new THREE.SphereGeometry(.045, 12, 8), m: M(2.75, 3.02, .95), s: 3 }); B(2.75, .02, .95, .16, .04, .16, 3); B(2.46, 2.68, .95, .5, .5, .03, 0); for (const s of [-1, 1]) p.push({ g: new THREE.PlaneGeometry(.47, .47), m: M(2.46, 2.68, .95 + s * .0165, 0, s > 0 ? 0 : Math.PI), s: 15 });
@@ -55,9 +55,10 @@ export const shelterMat = () => mat(VS + '', `uniform sampler2D uSheet;varying v
       if(vS<10.5){float o=vL.x<-2.2?1.:0.;t=post(o,vec2((vL.z-.02)*(o>.5?1.:-1.)/1.24+.5,(vL.y-1.32)/1.86+.5));glow=1.;}
       else if(vS<12.5){float c=vS<11.5?-1.47:0.,b=vL.z<-.672?1.:0.;t=post(vS-8.+b*2.,vec2((vL.x-c)*(b>.5?-1.:1.)/.8+.5,(vL.y-1.6)/1.18+.5));}
       else if(vS<13.5){vec2 q=vec2((vL.x-1.47)/1.12+.5,(vL.y-1.5)/.56+.5);t=q.x<.5?tile(0.,vec2(q.x*2.,q.y)):tile(1.,vec2(q.x*2.-1.,q.y));}
-      else if(vS<14.5){vec2 q=vec2((vL.x-1.2)*(vL.z<.42?-1.:1.)/1.08+.5,(vL.y-2.34)/.25+.5);t=tile(3.,q);glow=1.4;}
+      else if(vS<14.5){vec2 q=vec2((vL.x-1.465)*(vL.z<.42?-1.:1.)/1.08+.5,(vL.y-2.3)/.25+.5);t=tile(3.,q);glow=1.4;}
       else t=tile(2.,vec2((vL.x-2.46)*(vL.z<.95?-1.:1.)/.47+.5,(vL.y-2.68)/.47+.5));
       a=t*t*.62;e=t*t*(glow*(.1+.42*uLit)+uLit*.12);g=.12;}
+    if(vS<.5&&vL.y>2.5&&n.y<-.3){float q=vL.x/.2,f=fract(q);a=vec3(.12,.135,.14)*(.9+.2*vn(vL.xz*3.));n=normalize(n+vec3(cos(f*6.2832)*.45,0.,0.));float j=abs(fract(vL.x/1.2+.5)-.5)*1.2;a*=1.-.5*(1.-smoothstep(.006,.014,j));}
     vec3 col=shadeO(a,n,vP,sh*(vL.y<2.4&&vL.z<.6?.7:1.),.9);float under=smoothstep(1.7,.1,abs(vL.z))*step(vL.y,2.55)*step(abs(vL.x),2.5);if(vS<9.)col+=a*vec3(1.,.92,.8)*uLit*under*(.25+.45*max(n.y,0.)+.2*abs(n.z));
     col+=env*(g*.35+fr*.6*min(1.,g*4.))+e;col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide, uniforms: { uSheet: { value: sheet() } } });
 export const shelterPane = () => mat(VS, `varying vec3 vP,vN,vL;flat varying float vS,vI;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(dot(n,V)>0.)n=-n;vec3 r=reflect(V,n);float fr=.05+.95*pow(1.-min(1.,abs(dot(V,n))),5.);vec3 env=mix(vec3(.05)+uBounce*.5,skyBase(vec3(r.x,abs(r.y),r.z)),smoothstep(-.1,.25,r.y));

@@ -90,7 +90,7 @@ void main(){
           vec3 rd=reflect(V,n);vec2 wb=vec2(h21(id+seed)-.5,h21(id+seed+4.)-.5)*.035+(vn(vec2(u*.9,fy*.7)+seed)-.5)*.006;rd=normalize(rd+tu*wb.x+vec3(0.,wb.y,0.));vec3 refl=mirror(rd,vP.y,seed);
           float fr=.05+.95*pow(1.-min(1.,abs(dot(V,n))),4.5);if(metal)fr=max(fr,st<2.5?.4:.26);
           float lit=ground>.5?step(.22,h11(id.x*3.+seed)):step(1.-(.02+.36*uLit*uLit),r*.72+fl*.28);float hue=h11(r*91.);vec3 warm=hue<.62?vec3(1.,.56,.24):hue<.86?vec3(1.,.74,.46):vec3(.62,.78,1.);float pw=(.35+.75*h11(r*57.))*(ground>.5?1.5:1.);
-          vec3 room=ground>.5?vec3(.34,.29,.22)*(.35+.65*smoothstep(-1.4,1.3,g.y))*(.7+.3*step(.28,fract(g.y*2.1)))*(.6+.4*h21(vec2(floor(g.x/.3),floor(g.y*2.1))+seed)):vec3(.10,.085,.07);
+          vec3 room=ground>.5?vec3(.34,.29,.22)*(.3+.75*smoothstep(-1.5,1.2,g.y))*(1.-.3*smoothstep(.75,.95,abs(g.x)/max(H.x,.1)))*mix(1.,.82,step(-.55,-abs(g.y+.35))*step(.5,h11(id.x*9.1+seed*2.))):vec3(.10,.085,.07);
           if(dist<uSee){ // look into the room behind the glass
             vec3 rdir=vec3(dot(V,tu),V.y,max(-dot(V,n),.02));vec3 sz=ground>.5?vec3(bs.x,3.9,5.5):vec3(bs.x,3.4,4.2);vec3 ro=vec3(g.x+c0.x+bs.x*.5,ground>.5?fy:g.y+1.75,0.);ro=clamp(ro,vec3(.01),sz-.01);vec3 iv=1./(rdir+1e-5);vec3 t3=max(-ro*iv,(sz-ro)*iv);float t=min(min(t3.x,t3.y),t3.z);vec3 hp=ro+rdir*t;
             float k=t==t3.z?1.:t==t3.y?(rdir.y>0.?1.1:.4):.7;vec3 wc=mix(vec3(.44,.38,.3),vec3(.32,.38,.38),h11(r*37.));float fu=0.;
@@ -120,7 +120,7 @@ void main(){
       float t=vn(vP.xz*.35);bool top=n.y>.5&&(st>.5||vP.y>5.5&&vZ.x>7.&&vZ.z>7.);if(top){
         // a flat roof: felt laid in strips on some, gravel or silver paint on others, with patches, puddle stains and dirt along the parapet
         float px=max(fwidth(vP.x),fwidth(vP.z)),kd=h11(floor(seed*97.)+floor(vZ.x*3.)),fine=1.-smoothstep(.006,.035,px),md=1.-smoothstep(.03,.16,px);vec2 q=vP.xz;
-        vec3 rf=kd<.45?vec3(.05,.049,.049):kd<.75?vec3(.105,.099,.09):vec3(.2,.203,.2);rf=mix(rf,rf*(a/max(dot(a,vec3(.33)),.02)),.18);
+        vec3 rf=kd<.45?vec3(.092,.09,.092):kd<.75?vec3(.105,.099,.09):vec3(.2,.203,.2);rf=mix(rf,rf*(a/max(dot(a,vec3(.33)),.02)),.18);
         float row=floor(q.x/1.05);vec2 sm=vec2(fract(q.x/1.05),fract(q.y/8.5+h11(row)*3.));rf*=.86+.26*h11(row*1.7+seed);
         if(kd<.45||kd>.75){float e=min(sm.x,1.-sm.x)*1.05,e2=min(sm.y,1.-sm.y)*8.5;rf*=1.-.42*md*max(1.-smoothstep(.015,.045,e),1.-smoothstep(.02,.05,e2));rf*=1.+.16*md*smoothstep(.05,.07,sm.x)*(1.-smoothstep(.07,.16,sm.x));}
         float gr=h21(floor(q*(kd>.45&&kd<.75?30.:70.)));rf*=1.+(gr-.5)*(kd>.45&&kd<.75?.75:.35)*fine;rf*=.72+.36*vn(q*.5+seed)+.2*vn(q*2.3);
@@ -128,7 +128,7 @@ void main(){
         float w=vn(q*.19+seed*7.)+.12*vn(q*1.4),ring=smoothstep(.62,.7,w);rf=mix(rf,rf*.52+vec3(.012,.011,.008),ring*.8);rf*=1.+.35*smoothstep(.57,.62,w)*(1.-smoothstep(.62,.66,w))*.6;
         vec2 ed=min(vL.xz,vZ.xz-vL.xz);rf*=mix(.62,1.,smoothstep(.2,1.6,min(ed.x,ed.y)+.5*vn(q*1.3)));a=rf;}
       else{a*=.86+.2*vn(vec2(vP.x+vP.z,vP.y)*vec2(1.4,.7))+.08*vn(vec2(vP.x+vP.z,vP.y)*9.);float ds=min(vZ.y>1.?vL.y:1.,1.);a*=mix(.75,1.,smoothstep(0.,.3,ds));}
-      col=shade(a,n,vP,sh);if(uRain>.5&&n.y>.5)col=mix(col,skyBase(reflect(V,n)),.25*pow(1.-min(1.,abs(V.y)),2.)); }
+      col=shade(a,n,vP,sh);if(top)col+=a*(vec3(1.,.68,.42)*uLit*.2+uAmb*.25*uNight);if(uRain>.5&&n.y>.5)col=mix(col,skyBase(reflect(V,n)),.25*pow(1.-min(1.,abs(V.y)),2.)); }
   }
   col=fogged(col,vP);${END}}`, { uniforms: { uSee: { value: 46 }, uText: { value: letters() } } });
 

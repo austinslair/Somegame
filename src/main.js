@@ -16,7 +16,8 @@ import { roofs } from './street.js';
 import { Phone } from './phone.js';
 import { Squall } from './social.js';
 import { figure } from './people.js';
-import { Props, LOOSE } from './props.js';
+import { Props, LOOSE, crateMat } from './props.js';
+import { galv } from './fittings.js';
 import { buildHome } from './home.js';
 import { Door, Sash } from './hinges.js';
 import { Net } from './net.js';
@@ -47,7 +48,7 @@ class Game {
   // ---- world dressing that belongs to play: ropes, beacons, rings, harbour lights, the shop sign, Teo
   #props() {
     const S = this.scene; this.rope = Array.from({ length: 19 }, () => new Web(S)); this.cord = [new Cord(), new Cord()]; this.cut = Array.from({ length: 4 }, () => ({ d: new Drape(24), t: 9 }));   // 0-1 hands, 2 tow, 3-14 tied, 15-18 let go
-    this.looseM = {}; for (const [k, [g, p]] of Object.entries(LOOSE)) { const m = new THREE.InstancedMesh(g(), litMaterial(p), 48); m.count = 0; m.frustumCulled = false; S.add(m); this.looseM[k] = m; }
+    this.looseM = {}; for (const [k, [g, p]] of Object.entries(LOOSE)) { const m = new THREE.InstancedMesh(g(), k === 'crate' ? crateMat(p) : k === 'bin' ? galv(litMaterial(p)) : litMaterial(p), 48); m.count = 0; m.frustumCulled = false; S.add(m); this.looseM[k] = m; }
     this.shot = null;
     const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: U.uTime }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;void main(){float a=pow(1.-u.y,1.7)*(.42+.12*sin(u.y*60.-t*5.));gl_FragColor=vec4(1.,.66,.2,1.)*a;}' });
     this.beams = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 150, 20, 1, true).translate(0, 75, 0), bm); m.visible = false; m.frustumCulled = false; S.add(m); return m; });
@@ -241,8 +242,8 @@ class Game {
       const V0 = this.vr.on && this.vr.hands, G = V0 && (l.by != null ? V0.find(h => h.side === l.by) : V0.find(h => h.side === i && h.own)), foot = [], a = hand(i).clone(); if (G?.fist) this.#fist(l, G.fist, l.by != null ? a.clone() : null, a, foot, dt); else l.mo = null;
       const P = l.pts || [], e = P.length ? P[P.length - 1] : l, far = Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z); if (!l.age) C.start(l.x - a.x, l.y - a.y, l.z - a.z, Math.min(.5, .12 + far * .008)); l.age = (l.age || 0) + dt; l.wasBody = !!l.body;
       // out it goes: quick at first, slowing as it lands
-      const k = Math.min(1, l.age * 210 / Math.max(18, far) + .1), end = V(e.x, e.y, e.z).lerp(a, 1 - k), full = end.distanceTo(a) || .01, still = l.loose || p.grounded && !p.sl && !l.body, len = k < 1 ? full : still ? full * 1.02 + .1 : !l.vr && l.age > .35 ? full : Math.max(full, Math.min(l.len, full * 1.5)), h = this.vr.on && this.inp.hands?.[i];
-      const N = C.step(a, end, { dt, len, soft: k < 1, load: l.vr ? Math.max(0, l.tension || 0) / 45 : l.age > .35 ? .35 + p.speed / 90 : 0, vel: p.vel, hand: h ? { x: h.vx, y: h.vy, z: h.vz } : null, floor: p.grounded ? p.pos.y + .03 : -1e9 }), pts = k < 1 || !P.length ? [...foot, ...N.map(q => ({ ...q }))] : [...foot, ...N.map(q => ({ ...q })), ...[...P].reverse().slice(1), { x: l.x, y: l.y, z: l.z }], land = Math.min(1, Math.max(0, l.age - far / 210) / .09); l.last = foot.length ? pts.slice(foot.length) : pts;
+      const k = Math.min(1, l.age * 210 / Math.max(18, far) + .1), end = V(e.x, e.y, e.z).lerp(a, 1 - k), full = end.distanceTo(a) || .01, still = l.loose || p.grounded && !p.sl && !l.body, len = k < 1 ? full : still ? l.max ? Math.max(full, Math.min(l.max, full * 1.35 + .3)) : full * 1.02 + .1 : !l.vr && l.age > .35 ? full : Math.max(full, Math.min(l.len, full * 1.5)), h = this.vr.on && this.inp.hands?.[i];
+      const N = C.step(a, end, { dt, len, soft: k < 1, load: l.vr ? Math.max(l.max && p.grounded && full > l.max - .05 ? .75 : 0, l.tension || 0, 0) / (p.grounded && full > (l.max || 1e9) - .05 ? 1 : 45) : l.age > .35 ? .35 + p.speed / 90 : 0, vel: p.vel, hand: h ? { x: h.vx, y: h.vy, z: h.vz } : null, floor: p.grounded ? p.pos.y + .03 : -1e9 }), pts = k < 1 || !P.length ? [...foot, ...N.map(q => ({ ...q }))] : [...foot, ...N.map(q => ({ ...q })), ...[...P].reverse().slice(1), { x: l.x, y: l.y, z: l.z }], land = Math.min(1, Math.max(0, l.age - far / 210) / .09); l.last = foot.length ? pts.slice(foot.length) : pts;
       this.#web(R, pts, 1 / Math.sqrt(1 + (l.stretch || 0) * 5), { loose: Math.max(0, 1 - l.age * 2.2) + (len > full * 1.01 ? .45 : .06), spray: k < 1 || l.body ? 0 : land, n: l.n });
     }
     // a line you have let go stays on the wall, falls away and thins out to nothing

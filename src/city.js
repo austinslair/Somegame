@@ -85,7 +85,7 @@ export class City {
   chunk(x, z) {
     const k = Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
     let c = this.chunks.get(k);
-    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], bikes: [], lamps: [], posts: [], hydrants: [], mail: [], signals: [], hvac: [], sky: [], vent: [], dish: [], head: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
+    if (!c) this.chunks.set(k, c = { main: [], near: [], trees: [], tanks: [], bikes: [], lamps: [], posts: [], hydrants: [], mail: [], signals: [], hvac: [], sky: [], vent: [], dish: [], head: [], escA: [], escB: [], escC: [], ac: [], x: (Math.floor(x / CHUNK) + .5) * CHUNK, z: (Math.floor(z / CHUNK) + .5) * CHUNK, top: 0 });
     return c;
   }
   box(x0, y0, z0, x1, y1, z1, color, style = 0, o = {}) {
@@ -216,7 +216,7 @@ export class City {
     const flats = style === S.WALKUP && frac(seed * 2.9) < .3;
     if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, color); if (!open && !flats) this.box(x0 + (x0 <= this.lot[0] + .1 ? -.22 : .02), 4.3, z0 - .22, x1 + (x1 >= this.lot[1] - .1 ? .22 : -.02), 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
     if (style === S.WALKUP || style === S.PUNCHED) { // air conditioners in a few windows
-      const done = new Set(), r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0] && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) this.prop(x0 + (c + .5) * w / nx, f * 3.8 + sill, zf + side * .16, .62, .4, .55, 0x9c9d97); } }
+      const done = new Set(), r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0] && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) { const X = x0 + (c + .5) * w / nx; this.chunk(X, zf).ac.push(X, f * 3.8 + sill, zf, side > 0 ? 0 : Math.PI); } } }
     if (style === S.WALKUP && h > 14 && h < 40 && r() < .45) this.#escape((x0 + x1) / 2, side > 0 ? z1 : z0, side, h);
   }
 
@@ -230,9 +230,7 @@ export class City {
   }
   #escape(cx, z, side, h) {
     const I = 0x23272a; for (let y = 5; y < h - 3; y += 3.8) {
-      for (let q = 0; q < 8; q++) this.prop(cx, y, z + side * (.1 + q * .186), 5, .03, .1, I); this.solid(cx - 2.5, y - .05, Math.min(z, z + side * 1.45), cx + 2.5, y + .05, Math.max(z, z + side * 1.45)); this.solid(cx - 2.5, y, Math.min(z + side * 1.38, z + side * 1.46), cx + 2.5, y + .98, Math.max(z + side * 1.38, z + side * 1.46)); for (const q of [.5, .95]) { this.prop(cx, y + q, z + side * 1.42, 5, .05, .05, I); for (const s of [-1, 1]) this.prop(cx + s * 2.47, y + q, z + side * .72, .05, .05, 1.4, I); }
-      for (let k = 0; k <= 6; k++) this.prop(cx - 2.47 + k * 4.94 / 6, y, z + side * 1.42, .035, .97, .035, I); for (const s of [-1, 1]) this.prop(cx + s * 2.2, y - .7, z + side * .5, .06, .72, .06, I);
-      if (y + 3.8 < h - 3) { const d = Math.floor(y / 3.8) % 2 ? 1 : -1; for (let k = 0; k < 7; k++) this.prop(cx + d * (-1.5 + k * .44), y + .25 + k * .54, z + side * 1.05, .4, .05, .5, I); }
+      { const up = y + 3.8 < h - 3 ? Math.floor(y / 3.8) % 2 ? 1 : -1 : 0; this.chunk(cx, z)[up ? (up * side > 0 ? 'escA' : 'escB') : 'escC'].push(cx, y, z, side > 0 ? 0 : Math.PI); } this.solid(cx - 2.5, y - .05, Math.min(z, z + side * 1.45), cx + 2.5, y + .05, Math.max(z, z + side * 1.45)); this.solid(cx - 2.5, y, Math.min(z + side * 1.38, z + side * 1.46), cx + 2.5, y + .98, Math.max(z + side * 1.38, z + side * 1.46)); 
     }
   }
   #roof(x0, z0, x1, z1, y, r, tall, color) {
