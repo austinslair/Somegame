@@ -28,3 +28,8 @@ test('a second fist on a line takes the weight, climbs it, and keeps it when the
   assert.ok(p.pos.y > y0 + .3, `pulled up ${p.pos.y - y0}`); assert.ok(p.speed < 6, 'no jerk ' + p.speed); p.pass(0); assert.ok(!p.lines[0].on && p.lines[1].on && p.lines[1].by == null, 'the line changed hands'); const y1 = p.pos.y; for (let t = 0; t < 1; t += DT) p.update(DT, I(H(-.2, .8), H(-.1, 1.2))); assert.ok(Math.abs(p.pos.y - y1) < .8, 'still hanging ' + (p.pos.y - y1));
   p.grasp(1, 0, .4); p.ungrasp(1, H(-.1, 1.2)); assert.equal(p.lines[1].by, null); assert.ok(Number.isFinite(p.lines[1].len)); p.letGo(1); assert.ok(!p.lines[1].on);
 });
+test('a sharp tug with the second fist sends you up the line', () => {
+  const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 25; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
+  p.cast(0, { x: x + .05, y: 55, z: b.z, ny: 0, nx: 1, top: b.h }, H(-.25)); const I = y => ({ ...inp(), arm: 4.5, hands: [H(-.2, 1.3), H(.2, 1.7)], yank: y }); for (let t = 0; t < 3; t += DT) p.update(DT, I());
+  p.grasp(0, 1, .4); const y0 = p.pos.y; p.update(DT, I([2, 0])); assert.ok(p.vel.y > 6 && p.vel.y < 24, 'boost ' + p.vel.y); let top = 0; for (let t = 0; t < 1; t += DT) { p.update(DT, I()); top = Math.max(top, p.pos.y - y0); } assert.ok(top > 2, 'rose ' + top);
+});

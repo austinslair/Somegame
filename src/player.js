@@ -186,11 +186,9 @@ export class Player {
   }
   // ---- VR. Every line ends at the real hand, so moving the hand moves the body.
   // Where a hand is pointing, or the nearest sensible hook if it just misses. Assist never drags the aim down to the street.
-  // With `drones` on, a lift drone meets the line in open air where the buildings are too low.
-  aim(o, d, assist = .6, max = 170, drones = false) {
+  aim(o, d, assist = .6, max = 170) {
     const c = this.city, hit = c.ray(o.x, o.y, o.z, d.x, d.y, d.z, max); if (hit && hit.t > 1.2) return hit;
     if (assist > 0) { const near = this.#nearMiss(o, d, assist, max); if (near) return near; }
-    if (drones && d.y > .2 && o.y < 150) { const t = Math.min(78, 34 + this.speed * 1.1); return { t, x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t, nx: 0, ny: 0, nz: 0, top: 0, drone: true }; }
     return null;
   }
   #nearMiss(o, d, assist, max) {
@@ -201,7 +199,7 @@ export class Player {
   }
   cast(i, h, hand) {
     const p = this.pos, d = len3(p.x + hand.x - h.x, p.y + hand.y - h.y, p.z + hand.z - h.z);
-    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0, by: null, low: 0 }); this.emit('line', i);
+    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0, len: d, t: 0, tension: 0, pull: 0, by: null, low: 0 }); this.emit('line', i);
   }
   letGo(i) {   // you keep exactly the speed you had
     const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; l.by = null; this.emit('release', i);
@@ -232,6 +230,8 @@ export class Player {
     for (let q = 0; q < 2; q++) {
       const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
       if (i.haul?.[q]) { const k = this.grounded ? 1 : .35; l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5 * k); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7 * k; v.y += dy / d * i.haul[q] * 9 * k; v.z += dz / d * i.haul[q] * 7 * k; }
+      // a sharp tug with the second fist: off you go, up the line
+      if (i.yank?.[q]) { const s = Math.min(20, 4 + i.yank[q] * this.arm * .7), r = (v.x * dx + v.y * dy + v.z * dz) / d, e = Math.max(s * .45, s - Math.max(0, r) * .5) - Math.min(0, r) * .6; v.x += dx / d * e; v.y += dy / d * e + 1.5; v.z += dz / d * e; if (this.grounded) { this.grounded = this.onG = false; this.pos.y += .02; } }
       // a hard pull near the top of a wall carries you over the edge
       if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(27 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
     }
