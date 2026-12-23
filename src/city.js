@@ -505,7 +505,7 @@ export class City {
   }
 
   // a sash that opens: remembers its own collider
-  opening(x0, x1, y0, y1, z) { this.windows.push({ x0, x1, y0, y1, z, o: this.col.length }); this.solid(x0, y0, z - .1, x1, y1, z + .1); }
+  opening(x0, x1, y0, y1, z, t = .1) { this.windows.push({ x0, x1, y0, y1, z, o: this.col.length }); this.solid(x0, y0, z - t, x1, y1, z + t); }
   // a wall with holes. axis 'z' runs along x at depth p0..p1; axis 'x' runs along z.
   wall(axis, p0, p1, a0, a1, y0, y1, holes, color, style, o) {
     // indoors each piece round a window is told where it sits in the whole wall, so the shading runs on across them
@@ -557,8 +557,8 @@ export class City {
       for (const [a, c, y, t] of w) pane('x', x0 + .12, a, c, y, t); for (const [a, c, y, t] of we) pane('x', x1 - .12, a, c, y, t); for (const [a, c, y, t] of b) pane('z', z0 + .12, a, c, y, t);
     }
     pane('z', z1 - .12, 2403.4, 2407, .9, 2.9); pane('z', ze - .12, 2413, 2416.6, .9, 2.9); 
-    this.opening(2404.4, 2405.8, 4.9, 6.5, z1 - .12); this.opening(2408.75, 2410.05, 5.1, 6.9, z1 - .12); this.opening(2413.9, 2415.7, 5.1, 6.7, ze - .12); for (const w of this.windows.slice(w0)) { w.sash = true; for (const x of [w.x0 + .02, w.x1 - .02]) P(x, w.y0, w.z, .05, w.y1 - w.y0, .23, trim); P((w.x0 + w.x1) / 2, w.y1 - .03, w.z, w.x1 - w.x0, .05, .23, trim); P((w.x0 + w.x1) / 2, w.y0 - .02, w.z, w.x1 - w.x0, .03, .25, trim); }
-    this.doors.push({ i: two, x0: 2408.5, x1: 2410.2, y0: 0, y1: 2.7, z: z1 - .12, open: false, o: this.col.length }); this.solid(2408.5, 0, z1 - .18, 2410.2, 2.7, z1 - .06); this.points.push({ kind: 'door', door: two, label: 'Open the door', x: 2409.35, y: .3, z: z1 + .1 });
+    this.opening(2404.4, 2405.8, 4.9, 6.5, z1 - .12, .05); this.opening(2408.75, 2410.05, 5.1, 6.9, z1 - .12, .05); this.opening(2413.9, 2415.7, 5.1, 6.7, ze - .12, .05); for (const w of this.windows.slice(w0)) { w.sash = true; for (const x of [w.x0 + .02, w.x1 - .02]) P(x, w.y0, w.z, .05, w.y1 - w.y0, .23, trim); P((w.x0 + w.x1) / 2, w.y1 - .03, w.z, w.x1 - w.x0, .05, .23, trim); P((w.x0 + w.x1) / 2, w.y0 - .02, w.z, w.x1 - w.x0, .03, .25, trim); }
+    this.doors.push({ i: two, x0: 2408.5, x1: 2410.2, y0: 0, y1: 2.7, z: z1 - .12, open: false, o: this.col.length }); this.solid(2408.5, 0, z1 - .15, 2410.2, 2.7, z1 - .09); this.points.push({ kind: 'door', door: two, label: 'Open the door', x: 2409.35, y: .3, z: z1 + .1 });
     this.box(2408.5, 0, z1 - .25, 2410.2, .3, z1, 0x8a7f6c, 0, { near: true }); this.box(2408.55, .3, z1 - .22, 2410.15, .315, z1 - .02, 0xb9a26a, 0, N); this.box(2408.24, 0, z1 - .72, 2410.24, .17, z1 - .31, wood, I);   // the sill the door closes on, level with the porch, and a step down into the hall
     // corner boards, water table, casings, chimney
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [xm, z1], [x1, ze]]) this.box(x - .1, 0, z - .1, x + .1, 7.8, z + .1, trim, 0, N); this.box(x0 - .03, 0, z1 - .02, 2408.4, .34, z1 + .04, 0x77736b, 0, N); this.box(xm, 0, ze - .02, x1 + .03, .34, ze + .04, 0x77736b, 0, N);
@@ -792,6 +792,10 @@ export class City {
     if (ax < 0) return null;
     return { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: ax === 0 ? sg : 0, ny: ax === 1 ? sg : 0, nz: ax === 2 ? sg : 0, top: bo < 0 ? 0 : b[bo + 4], o: bo };
   }
+  // is there clear air between here and there? r: how big the thing is, so its own size and what it leans on don't count
+  sees(o, p, r = 0) { const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, d = Math.sqrt(x * x + y * y + z * z); if (d < r + .3) return true; const h = this.ray(o.x, o.y, o.z, x / d, y / d, z / d, d - r * 1.3 - .15); return !h; }
+  // in a doorway or at a sash you turn your shoulders and fit
+  narrow(p) { for (const d of this.doors) if (Math.abs(p.z - d.z) < 1.5 && p.x > d.x0 - .7 && p.x < d.x1 + .7 && p.y < d.y1) return true; for (const w of this.windows) if (w.sash && Math.abs(p.z - w.z) < .8 && p.x > w.x0 - .3 && p.x < w.x1 + .3 && p.y > w.y0 - 1.4 && p.y < w.y1) return true; return false; }
   // the window's collider drops out of the way while it is open
   setWindow(i, open) { const b = this.cb, w = this.windows[i]; if (w.sash) return this.setSash(i, open ? 1 : 0); w.open = open; b[w.o + 1] = open ? -60 : w.y0; b[w.o + 4] = open ? -59 : w.y1; }
   // a sash part way up: a is 0 shut to 1 full

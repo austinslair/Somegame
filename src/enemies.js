@@ -102,7 +102,7 @@ export class Machines {
   get alive() { let n = 0; for (const e of this.list) if (e.alive) n++; return n; }
   clear() { for (const e of this.list) if (e.alive) { e.alive = false; this.scene.remove(e.obj); } this.list.length = 0; this.bolts.length = 0; }
   // best target in a cone around the view direction
-  target(o, d, range, cone) { let b = null, bs = 1e9; for (const e of this.list) { if (!e.alive || e.shut) continue; t1.copy(e.pos).sub(o); const l = t1.length(); if (l > range + e.r) continue; const a = t1.angleTo(d) - e.r / Math.max(l, 1); if (a > cone) continue; const s = l * .05 + a * 3; if (s < bs) { bs = s; b = e; } } return b; }
+  target(o, d, range, cone) { const city = this.city; let b = null, bs = 1e9; for (const e of this.list) { if (!e.alive || e.shut) continue; t1.copy(e.pos).sub(o); const l = t1.length(); if (l > range + e.r) continue; const a = t1.angleTo(d) - e.r / Math.max(l, 1); if (a > cone) continue; const s = l * .05 + a * 3; if (s < bs && (!city || city.sees(o, e.pos, e.r + .4))) { bs = s; b = e; } } return b; }
   update(dt, p, t) {
     this.atk -= dt; for (const e of this.list) if (e.alive) e.tick(dt, p, t); if (this.list.length > 30) this.list = this.list.filter(e => e.alive);
     const m = new THREE.Matrix4(); let n = 0;

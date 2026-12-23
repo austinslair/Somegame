@@ -36,22 +36,24 @@ export class Door {
     if (y < this.y0 || y > this.y1) { m.face = 0; return null; }
     if (this.shut) { m.face = 0; if (this.locked) return null; const s = x - this.x; if (s > .35 && s < this.w && z > this.z - .05 && z < this.z + .2 && vz < -1.5) { this.dir = 1; this.unlatch(); this.v = Math.min(2.6, -vz * .9); } return null; }
     const { D, f } = this.#polar(x, z), e = wrap(this.a - f), G = this.#gap(D, .045); if (!G || D < .12 || Math.abs(e) > .9) { m.face = 0; return null; }
-    if (!m.face) m.face = e >= 0 ? 1 : -1; if (m.face * e >= G) return null; this.goal = null; this.#shove(f + m.face * G, dt, 7);
+    if (!m.face) m.face = e >= 0 ? 1 : -1; if (m.face * e >= G) return null; this.goal = null; this.palm = .25; this.#shove(f + m.face * G, dt, 7);
     const q = this.a - m.face * this.#gap(D, .045); return { x: this.x + D * Math.cos(q), z: this.z - D * Math.sin(q), n: [m.face * Math.sin(this.a), 0, m.face * Math.cos(this.a)] };
   }
+  // somebody, or somebody's hand, in the way of it closing
+  near(p) { if (this.palm > 0) return true; if (!p || p.pos.y > this.y1 || p.pos.y + p.body.L < this.y0 - .3) return false; const { D, f } = this.#polar(p.pos.x, p.pos.z); return D < this.w + .2 && Math.abs(wrap(this.a - f)) < this.#gap(D, .24); }
   #shove(to, dt, top) { const a = this.dir * cl(to * this.dir, 0, this.max), d = a - this.a; this.a = a; const v = cl(d / Math.max(dt, .004), -top, top); if (Math.abs(v) > Math.abs(this.v) || v * this.v < 0) this.v = v; }
   // you and the leaf can't share a spot: walk into it and it swings; stand in its way while it is being pulled and it moves you aside
   #body(p, dt) {
-    if (this.shut || p.stick || p.pos.y > this.y1 || p.pos.y + p.body.L < this.y0 - .3) return; const r = .44, P = p.pos; let { D, f } = this.#polar(P.x, P.z); if (D < .05) return; let e = wrap(this.a - f), G = this.#gap(D, r); if (!G || Math.abs(e) >= G) return; const side = e >= 0 ? 1 : -1;
+    if (this.shut || p.stick || p.pos.y > this.y1 || p.pos.y + p.body.L < this.y0 - .3) return; const r = .2, P = p.pos; let { D, f } = this.#polar(P.x, P.z); if (D < .05) return; let e = wrap(this.a - f), G = this.#gap(D, r); if (!G || Math.abs(e) >= G) return; const side = e >= 0 ? 1 : -1;
     const slide = most => { const q = this.a - side * G, x = this.x + D * Math.cos(q) - P.x, z = this.z - D * Math.sin(q) - P.z, L = Math.hypot(x, z); if (L < 1e-4) return; const k = Math.min(1, most / L); p.nudge(x * k, 0, z * k); ({ D, f } = this.#polar(P.x, P.z)); e = wrap(this.a - f); G = this.#gap(D, r); };
     if (this.held !== null || this.goal !== null) { slide(3.2 * dt); if (!G || side * e >= G - .004) return; }
     this.#shove(f + side * G, dt, 4); e = wrap(this.a - f); if (side * e < G - .004) slide(1);
   }
   update(dt, p) {
-    const was = this.a; this.kt += dt; this.bolt += ((this.locked ? 1 : 0) - this.bolt) * Math.min(1, dt * 18); if (this.shut && !this.locked && this.held !== null && this.k.kind === 'lever') this.unlatch(); if (!this.shut) {
+    const was = this.a; this.kt += dt; this.palm = Math.max(0, (this.palm || 0) - dt); this.bolt += ((this.locked ? 1 : 0) - this.bolt) * Math.min(1, dt * 18); if (this.shut && !this.locked && this.held !== null && this.k.kind === 'lever') this.unlatch(); if (!this.shut) {
       if (this.held !== null) this.v += (cl((this.want - this.a) * 20, -7, 7) - this.v) * Math.min(1, dt * 22);
       else if (this.goal !== null) { const d = this.goal - this.a; this.v += (cl(d * 5, -2.6, 2.6) - this.v) * Math.min(1, dt * 7); if (Math.abs(d) < .02 && this.goal !== 0) { this.goal = null; this.v = 0; } }
-      else { this.v *= Math.exp(-dt * 1.5); this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), dt * .35); }
+      else { this.v *= Math.exp(-dt * 1.5); this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), dt * .35); if (Math.abs(this.a) < .3 && Math.abs(this.v) < .9 && !this.near(p)) this.v -= this.dir * dt * 1.6; }   // nearly shut, it finishes the job
       this.a += this.v * dt;
       const q = this.dir; if (this.a * q > this.max) { if (this.v * q > 1.2) this.on('stop', Math.min(1, this.v * q / 5)); this.a = this.max * q; this.v *= -.22; }
       if (p) this.#body(p, dt);

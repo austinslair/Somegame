@@ -29,7 +29,7 @@ export function gripAt(city, cables, g, eye, R = .3) {
     let n = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], d = hyp(...n); if (d < 1e-4) { let m = 1e9, k = 0, s = 1; for (let i = 0; i < 3; i++) for (const [t, w] of [[p[i] - lo[i], -1], [hi[i] - p[i], 1]]) if (t < m) { m = t; k = i; s = w; } n = [0, 0, 0]; n[k] = s; c[k] = s > 0 ? hi[k] : lo[k]; d = m > .3 ? 9 : .001; } else { const k = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs))); n = n.map((v, i) => i === k ? Math.sign(v) : 0); }
     if (d < bs) { bs = d; best = { kind: 'flat', p: V(...c), n: V(...n) }; }
   });
-  for (const c of cables || []) { if (c.a.b || c.b.b) continue; const N = nearest(c, g), q = V(N.x, N.y, N.z), d = N.d - .12; if (d < bs) { const a = along(c, Math.max(0, N.u - .01)), b = along(c, Math.min(1, N.u + .01)); bs = d; best = { kind: 'bar', p: q, n: V(g.x - q.x, Math.max(.2, g.y - q.y), g.z - q.z).normalize(), dir: V(b.x - a.x, b.y - a.y, b.z - a.z).normalize() }; } }
+  for (const c of cables || []) { if (c.a.b || c.b.b) continue; const N = nearest(c, g), q = V(N.x, N.y, N.z), d = N.d - .12; if (d < bs) { const a = along(c, Math.max(0, N.u - .01)), b = along(c, Math.min(1, N.u + .01)); bs = d; best = { kind: 'bar', c, u: N.u, p: q, n: V(g.x - q.x, Math.max(.2, g.y - q.y), g.z - q.z).normalize(), dir: V(b.x - a.x, b.y - a.y, b.z - a.z).normalize() }; } }
   return best;
 }
 // Where the palm goes and how it is turned for a grip. `fwd` is which way the player's own fingers point.
@@ -37,7 +37,17 @@ const m4 = new THREE.Matrix4(), X = V(), Y = V(), Z = V();
 export function seat(k, fwd, side, pos, rot) {
   if (k.kind === 'ledge') { // heel of the hand on the edge, fingers over the top
     Z.copy(k.n); const j = V(-k.n.z, 0, k.n.x), t = Math.max(-.6, Math.min(.6, fwd.dot(j))); Z.addScaledVector(j, -t).normalize(); Y.set(0, 1, 0); pos.copy(k.p).addScaledVector(k.n, -.012); pos.y += .024;
-  } else if (k.kind === 'bar') { X.copy(k.dir); if (X.x * side < 0 && Math.abs(X.x) > .3) X.negate(); Y.copy(k.n).addScaledVector(X, -k.n.dot(X)).normalize(); Z.crossVectors(X, Y); if (Z.dot(fwd) > 0) { X.negate(); Z.negate(); } pos.copy(k.p).addScaledVector(Y, .03).addScaledVector(Z, .03); }
+  } else if (k.kind === 'bar') { X.copy(k.dir); if (X.x * side < 0 && Math.abs(X.x) > .3) X.negate(); Y.copy(k.n).addScaledVector(X, -k.n.dot(X)).normalize(); Z.crossVectors(X, Y); if (k.hang ? Z.y > 0 : Z.dot(fwd) > 0) { X.negate(); Z.negate(); } pos.copy(k.p).addScaledVector(Y, .03).addScaledVector(Z, .03); }
   else { Y.copy(k.n); Z.copy(fwd).addScaledVector(Y, -fwd.dot(Y)); if (Z.lengthSq() < .06) Z.set(0, 1, 0).addScaledVector(Y, -Y.y); if (Z.lengthSq() < .01) Z.copy(fwd); Z.normalize().negate(); pos.copy(k.p).addScaledVector(Y, .034); }
   X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); rot.setFromRotationMatrix(m4.makeBasis(X, Y, Z));
+}
+
+// A fist round a strung web. The line slides through it, so where the glove goes is asked afresh each frame, as with a door handle
+export class LineGrip {
+  constructor(p, id, c, u, o) { this.p = p; this.id = id; this.q = p.hold(id, c, u, o); this.s = 0; }
+  hold(id, x, y, z) { const q = this.p.holds?.[this.id]; if (q !== this.q) return false; const P = this.p.pos; q.o.x = x - P.x; q.o.y = y - P.y; q.o.z = z - P.z; return !(q.pull > 1.35); }
+  release() { if (this.p.holds?.[this.id] === this.q) this.p.unhold(this.id); }
+  grip() { const { c, u, o } = this.q, a = along(c, Math.max(0, u - .004)), b = along(c, Math.min(1, u + .004)), q = along(c, u), L = hyp(b.x - a.x, b.y - a.y, b.z - a.z) || 1, P = this.p.pos, x = P.x + o.x - q.x, y = P.y + o.y - q.y, z = P.z + o.z - q.z; return { p: [q.x, q.y, q.z], dir: [(b.x - a.x) / L, (b.y - a.y) / L, (b.z - a.z) / L], ...this.#way((b.x - a.x) / L, (b.z - a.z) / L) || { hang: false, n: [x * .3, Math.max(.2, y), z * .3] } }; }
+  // over your head the wrist hangs below the line and the back of your hand is to you, or outward when the line runs the way you look
+  #way(x, z) { const f = this.face, P = this.p; if (!f || !P.hang && P.pos.y + 1.5 > along(this.q.c, this.q.u).y) return null; const l = hyp(x, z); if (l < .2) return null; let nx = -z / l, nz = x / l; if (nx * f.x + nz * f.z < 0) { nx = -nx; nz = -nz; } return { hang: true, n: [nx, 0, nz] }; }
 }

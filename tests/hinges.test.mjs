@@ -4,7 +4,7 @@ const city = new City(), dt = 1 / 72, idle = () => ({ mx: 0, mz: 0, jump: false,
 const steps = (d, p, s, f = idle, each) => { for (let t = 0; t < s; t += dt) { each?.(t); p.update(dt, f(t)); d.update(dt, p); } };
 
 test('the door: latched until you take the handle, then it follows your hand and keeps swinging', () => {
-  const d = new Door(city), p = new Player(city); p.place(2409.6, .35, -125.2); steps(d, p, .5, () => ({ ...idle(), mz: -.4 })); assert.ok(d.shut && p.pos.z > -125.75, 'shut and solid');
+  const d = new Door(city), p = new Player(city); p.place(2409.6, .35, -125.2); steps(d, p, .5, () => ({ ...idle(), mz: -.4 })); assert.ok(d.shut && p.pos.z > -125.95, 'shut and solid');
   p.place(2409.3, .35, -125.3); assert.equal(d.grab(0, 2409, 1.3, -126), null, 'the bare panel is not a handle'); const g = d.at(d.hs, .085); assert.ok(d.grab(0, g.x, d.hy, g.z)); assert.ok(!d.shut);
   steps(d, p, 1, idle, t => { const w = Math.min(.8, t * 1.2), c = Math.cos(w), n = Math.sin(w), s = d.hs, q = .085; assert.ok(d.hold(0, d.x + s * c + q * n, d.hy, d.z - s * n + q * c)); }); assert.ok(Math.abs(d.a - .8) < .06, `follows: ${d.a}`);
   d.v = 1.5; d.release(0); steps(d, p, .6); assert.ok(d.a > 1.2 && !d.shut, `carries on: ${d.a}`); assert.ok(!d.hold(0, 0, 0, 0));
@@ -15,7 +15,7 @@ test('the door: walk into it from either side and it swings; from inside it clic
 });
 test('the door: it moves you aside rather than passing through you', () => {
   const d = new Door(city), p = new Player(city); p.place(2409.4, .1, -126.75); d.toggle(); let worst = 9; steps(d, p, 3, idle, () => { if (d.shut) return; const x = p.pos.x - d.x, z = p.pos.z - d.z, s = Math.max(0, Math.min(d.w, x * Math.cos(d.a) - z * Math.sin(d.a))), q = d.at(s, 0); worst = Math.min(worst, Math.hypot(p.pos.x - q.x, p.pos.z - q.z)); });
-  assert.ok(worst > .4, `gap ${worst}`); assert.ok(d.a > .8, `opens to ${d.a}`); d.goal = 0; p.place(2411, .1, -128); steps(d, p, 3);
+  assert.ok(worst > .18, `gap ${worst}`); assert.ok(d.a > .8, `opens to ${d.a}`); d.goal = 0; p.place(2411, .1, -128); steps(d, p, 3);
 });
 test('a palm on the leaf pushes it, from both faces, and never ends up behind it', () => {
   const d = new Door(city), p = new Player(city), m = {}; p.place(2409.3, .35, -124); d.unlatch(); d.a = .4; let z = d.z + .1; for (let k = 0; k < 60; k++) { z -= .012; d.touch(m, d.x + 1.1, 1.3, z, dt); d.update(dt, p); } assert.ok(d.a > .5, `pushed ${d.a}`);

@@ -1,5 +1,5 @@
 // Movement: running, wall-running, two-line swinging, zipping, gliding, diving. Plain numbers only, so it is testable in Node.
-import { strung, rest, along, dip, put, free } from './strand.js';
+import { strung, rest, along, dip, put, free, span, reachOf as pullOf } from './strand.js';
 import { isLand } from './city.js';
 const G = 18.5, R = .4, H = 1.78, STEP = .65, BR = .17, UP = { x: 0, y: 1, z: 0 };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
@@ -13,7 +13,7 @@ export class Player {
   }
   get speed() { return len3(this.vel.x, this.vel.y, this.vel.z); }
   get swinging() { return this.lines.some(l => l.on && !l.body); }
-  place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
+  place(x, y, z) { if (this.holds) for (const k of Object.keys(this.holds)) this.unhold(k); Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
   drop() { this.sl = this.fl = null; for (const l of this.lines) { l.on = l.vr = l.kept = l.going = false; l.by = null; } }
   // ---- the shape that touches things. Upright it is a box; leaning, flipped or lying down it is a row of spheres from boots to head.
   // `pos` is always the lowest point of the body, below its middle. `reachOf` is how far the body sticks out from its middle along an axis.
@@ -193,7 +193,7 @@ export class Player {
   // a web in flight holds nothing yet: it pays out as it goes, and bites when it gets there
   #fly(dt) { for (let q = 0; q < 2; q++) { const l = this.lines[q]; if (l.on && l.by == null && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) this.emit('bond', q); } } }
   update(dt, i) {
-    this.#fly(dt); this.#sway(dt);
+    this.#fly(dt); this.#sway(dt); if (this.holds) { if (this.#onLine(dt, i)) return; }
     this.crawling = !this.stick && this.city.crawl(this.pos); if (!i.hands) { if (this.crawling) { if (this.body.L > .73) this.tilt(UP, .72); } else if (this.body.L < .9) this.tilt(UP, H); }
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt; this.wrT = Math.max(0, (this.wrT || 0) - dt); if (!i.glide) this.wrOff = false;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
@@ -366,7 +366,7 @@ export class Player {
 
   move(dt) {
     const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / (this.tilted ? .13 : .3))), h = dt / n, was = this.grounded;
-    this.rad = this.tilted || this.climbing ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
+    this.rad = this.tilted || this.climbing || this.city.narrow(p) ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
     this.grounded = false; this.onG = was && v.y <= 1.2; let fall = v.y;
     this.stair = Math.max(0, (this.stair || 0) - dt); for (let k = 0; k < n; k++) {
       const c0 = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
@@ -418,6 +418,30 @@ export class Player {
     let R = this.ride, h = null; if (R && this.cables.includes(R.c)) { h = at(R.c); const q = h && rest(R.c, h.t); if (!h || h.t < .01 || h.t > .99 || Math.hypot(p.x - q.x - R.l.d[0], p.z - q.z - R.l.d[2]) > .6 || this.grounded && p.y > q.y + R.l.d[1] + .02) h = null; }
     if (!h) { this.#off(); R = null; for (const c of this.cables) { if (!strung(c)) continue; const o = at(c); if (!o || o.t < .01 || o.t > .99) continue; const q = along(c, o.t); if (Math.hypot(p.x - q.x, p.z - q.z) > .45 || p.y > q.y + .02 || p.y < q.y - (this.grounded ? .3 : .75)) continue; h = o; const y = rest(c, o.t).y; R = this.ride = { c, l: put(c, { u: o.t, d: [0, p.y - y, 0], v: [0, Math.max(-13, v.y), 0], who: this }), s: 0, n: 1 }; if (v.y < -3) this.emit('wire', -v.y); break; } }
     if (!R) return; const { c, l } = R, q = rest(c, h.t); l.u = h.t; p.y = q.y + l.d[1]; v.y = 0; p.x += (q.x + l.d[0] - p.x) * .25; p.z += (q.z + l.d[2] - p.z) * .25; this.grounded = true; this.wire = c; const H = Math.sqrt(h.L), g = (c.b.y - c.a.y) / H; if (Math.abs(g) > .14) { v.x -= h.x / H * g * .28; v.z -= h.z / H * g * .28; }
+  }
+  // ---- your hand round a strung web. On your feet you can draw it back and let it go like a bowstring. Off them you hang from it, and if it
+  // runs downhill you ride it: it is a zip line. Squeeze to brake. o: the hand, measured from your feet
+  hold(id, c, u, o) { const q = along(c, u), e = {}; e.x = q.x - this.pos.x - o.x; e.y = q.y - this.pos.y - o.y; e.z = q.z - this.pos.z - o.z; return (this.holds ||= {})[id] = { c, u, o: { ...o }, e, l: null, brake: false }; }
+  unhold(id) { const h = this.holds?.[id]; if (!h) return; if (h.l) free(h.l, [0, 0, 0]); delete this.holds[id]; if (!Object.keys(this.holds).length) { this.holds = null; this.#unhang(); } }
+  #unhang() { const h = this.hang; if (!h) return; this.hang = null; this.climbing = false; free(h.l); if (this.state === 'hang') this.state = 'air'; }
+  #onLine(dt, i) {
+    const p = this.pos, v = this.vel; for (const [k, h] of Object.entries(this.holds)) { if (!this.cables?.includes(h.c)) this.unhold(k); else { const f = Math.exp(-dt * 9); h.e.x *= f; h.e.y *= f; h.e.z *= f; } } if (!this.holds) return false;
+    const H = Object.values(this.holds), c = H[H.length - 1].c, L = H.filter(h => h.c === c); if (this.zip || this.fl) { for (const k of Object.keys(this.holds)) this.unhold(k); return false; }
+    if ((this.grounded || this.stick) && !this.hang) { // standing: the line comes with your hand, and pulls back
+      for (const h of H) { const q = rest(h.c, h.u), d = [p.x + h.o.x + h.e.x - q.x, p.y + h.o.y + h.e.y - q.y, p.z + h.o.z + h.e.z - q.z], D = len3(...d), lim = pullOf(h.c), x = d[0] / D, z = d[2] / D; h.pull = D / lim; h.l ||= put(h.c, { u: h.u, d, v: [0, 0, 0], who: h }); h.l.d = d; if (h.pull > .3 && !this.stick) { const w = v.x * x + v.z * z, cap = 9 * Math.max(0, 1 - h.pull); if (w > cap) { v.x -= x * (w - cap); v.z -= z * (w - cap); } if (D > lim) { const o = Math.min(.25, D - lim); this.nudge(-x * o, 0, -z * o); } }
+        if (this.grounded && h.o.y > 1.15 && d[1] < -dip(h.c, h.u) - .3 && Math.hypot(d[0], d[2]) < 1.5) { this.grounded = false; v.y = Math.max(v.y, 0); } }   // pull down on it hard enough and it takes your weight
+      if (this.grounded || this.stick) return false; }
+    this.#off(); this.stick = this.keepN = this.wr = null; const A = c.a, B = c.b, S = span(c), T = [(B.x - A.x) / S, (B.y - A.y) / S, (B.z - A.z) / S]; let u = 0; for (const h of L) { if (h.l) { free(h.l, [0, 0, 0]); h.l = null; } u += h.u / L.length; }
+    if (this.hang && this.hang.c !== c) this.#unhang(); const g = this.hang ||= (() => { const w = v.x * T[0] + v.y * T[1] + v.z * T[2], q = along(c, u), r = rest(c, u); this.emit('hang', len3(v.x, v.y, v.z)); return { c, v: Math.abs(T[1]) > .07 && -w * T[1] < 0 ? w * .5 : w * .96 - (Math.abs(T[1]) > .07 ? Math.sign(T[1]) * 1.5 : 0), s: 0, l: put(c, { u, d: [q.x - r.x, q.y - r.y, q.z - r.z], v: [0, Math.max(-9, Math.min(2, v.y * .7)), 0], who: this }) }; })(), l = g.l;
+    const brake = L.some(h => h.brake); if (brake) g.v -= Math.sign(g.v) * Math.min(Math.abs(g.v), 30 * dt); else { if (Math.abs(T[1]) > .07) g.v -= 26 * T[1] * dt; else g.v -= Math.sign(g.v) * Math.min(Math.abs(g.v), 1.1 * dt); g.v -= g.v * (.05 + .0035 * Math.abs(g.v)) * dt; } g.v = Math.max(-36, Math.min(36, g.v));
+    let du = g.v * dt / S; const room = Math.min(.2, .75 / S), U = L.map(h => h.u), lo = Math.min(...U), hi = Math.max(...U); if (lo + du < room && du < 0 || hi + du > 1 - room && du > 0) { if (Math.abs(g.v) > 3) this.emit('hung', Math.abs(g.v)); g.v = 0; du = 0; } for (const h of L) h.u += du; u += du;
+    const D = dip(c, u) * 1.1, w = Math.max(4.2, Math.min(9, Math.sqrt(15 / D))), n = Math.max(1, Math.ceil(dt / .01)), k = dt / n; l.u = u; for (let q = 0; q < n; q++) { l.v[1] += (w * w * (-D - l.d[1]) - .7 * w * l.v[1]) * k; l.d[1] += l.v[1] * k; for (const j of [0, 2]) { l.v[j] += (-30 * l.d[j] - 5 * l.v[j]) * k; l.d[j] += l.v[j] * k; } }
+    const t = { x: 0, y: 0, z: 0 }; for (const h of L) { const q = along(c, h.u); t.x += (q.x - h.o.x - h.e.x) / L.length; t.y += (q.y - h.o.y - h.e.y) / L.length; t.z += (q.z - h.o.z - h.e.z) / L.length; }
+    let x = (t.x - p.x) / dt, y = (t.y - p.y) / dt, z = (t.z - p.z) / dt; { const m = len3(x, y, z), top = Math.abs(g.v) + 14; if (m > top) { x *= top / m; y *= top / m; z *= top / m; } } const jump = i.jump; i.jump = false; if (jump) { for (const q of Object.keys(this.holds)) this.unhold(q); Object.assign(v, { x: T[0] * g.v, y: Math.max(0, T[1] * g.v) + 8, z: T[2] * g.v }); this.emit('jump'); this.move(dt); return true; }
+    Object.assign(v, { x, y, z }); for (const q of this.lines) if (q.on && !q.body) { q.t += dt; q.len = q.max = 999; } this.climbing = true; this.grounded = false; this.air = 1; this.move(dt); for (const q of this.lines) if (q.on && !q.body) q.len = q.max = len3(q.ax - p.x, q.ay - p.y - 1.4, q.az - p.z);
+    const off = len3(t.x - p.x, t.y - p.y, t.z - p.z); if (off > .35) g.v *= Math.exp(-dt * 14); if (off > 1.5) { for (const q of Object.keys(this.holds)) this.unhold(q); return true; }
+    const e = Math.min(1, 9 / (len3(v.x, v.y, v.z) || 1)); Object.assign(v, Math.abs(g.v) > 4 ? { x: T[0] * g.v, y: T[1] * g.v + l.v[1] * .5, z: T[2] * g.v } : { x: x * e, y: y * e, z: z * e }); this.state = 'hang'; if (Math.abs(g.v) > 2 && !i.hands) this.yaw = Math.atan2(v.x, v.z);
+    if (this.grounded) this.#unhang(); return true;
   }
   #off() { const R = this.ride; if (R) { free(R.l); this.ride = null; } }
   // what the line has ready to give you if you jump now
