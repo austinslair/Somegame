@@ -49,7 +49,6 @@ export function rng(seed) {
   };
 }
 const lin = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255].map(v => Math.pow(v, 2.2));
-const frac = p => { p *= .1031; p -= Math.floor(p); p *= p + 33.33; p *= p + p; return p - Math.floor(p); };   // the shaders' h11, so both sides agree
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 // facade styles understood by the building shader
@@ -213,7 +212,7 @@ export class City {
     }
     this.#roof(x0 + inset, z0 + inset, x1 - inset, z1 - inset, top, r, tall, color);
     this.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, h: top, open });
-    const flats = style === S.WALKUP && frac(seed * 2.9) < .3;
+    const flats = style === S.WALKUP && seed % 10 < 3;   // facade.js asks the same of the same whole number, so a door never lands on a shop window
     if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, color); if (!open && !flats) this.box(x0 + (x0 <= this.lot[0] + .1 ? -.22 : .02), 4.3, z0 - .22, x1 + (x1 >= this.lot[1] - .1 ? .22 : -.02), 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
     if (style === S.WALKUP || style === S.PUNCHED) { // air conditioners in a few windows
       const done = new Set(), r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0] && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) { const X = x0 + (c + .5) * w / nx; this.chunk(X, zf).ac.push(X, f * 3.8 + sill, zf, side > 0 ? 0 : Math.PI); } } }

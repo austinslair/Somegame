@@ -64,3 +64,20 @@ export class Web {
     const x = Math.abs(z.x - a.x), Y = Math.abs(z.y - a.y), Z = Math.abs(z.z - a.z); u.uRef.value.set(+(x <= Y && x <= Z), +(Y < x && Y <= Z), +(Z < x && Z < Y)); this.mesh.visible = true;
   }
 }
+
+// Loose threads thrown off when a web leaves the hand and when it slaps on: short ribbons that stretch along their path, slow in the air and fall.
+const BITS = 110;
+export class Threads {
+  constructor(scene) {
+    const g = new THREE.InstancedBufferGeometry(), v = [], ix = []; for (let i = 0; i <= 4; i++) { v.push(i / 4, -1, 0, i / 4, 1, 0); if (i) { const o = i * 2; ix.push(o - 2, o, o - 1, o - 1, o, o + 1); } } g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.a = ['aP', 'aV', 'aK'].map((k, i) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(BITS * (i > 1 ? 2 : 4)).fill(i ? 0 : -99), i > 1 ? 2 : 4); g.setAttribute(k, q); return q; }); g.instanceCount = BITS; this.n = 0; this.t = 0; this.end = 0; this.u = { uNow: { value: 0 } };
+    this.mesh = new THREE.Mesh(g, mat(`attribute vec4 aP,aV;attribute vec2 aK;uniform float uNow;varying vec3 vQ;varying float vE;
+      vec3 at(float t){float k=aK.x;return aP.xyz+aV.xyz*(1.-exp(-k*t))/k+vec3(0.,-3.2*t*t,0.)+sin(vec3(17.,23.,19.)*t+aV.w*40.)*.05*t;}
+      void main(){float t=uNow-aP.w,life=aV.w,x=t/life;vec3 p=vec3(0.,-999.,0.);vE=position.y;if(t>=0.&&x<1.){float s=max(0.,t-position.x*.045*(1.+t*4.));p=at(s);vec3 T=normalize(at(s+.01)-at(max(0.,s-.01))+1e-6),S=normalize(cross(T,p-cameraPosition));p+=S*position.y*aK.y*(1.+distance(p,cameraPosition)*.12)*(1.-x*x)*(1.-.7*position.x);}
+      vQ=p;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);}`, `varying vec3 vQ;varying float vE;void main(){vec3 n=normalize(cameraPosition-vQ);vec3 col=shade(vec3(.72,.73,.72),normalize(n+vec3(0.,.6,0.)),vQ,1.)*(1.-.35*vE*vE)+.02+.05*uNight;col=fogged(col,vQ);float alpha=1.;${END}}`, { uniforms: this.u, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.visible = false; scene.add(this.mesh);
+  }
+  // n threads from p, about direction d. wide: 0 a jet, 1 every way across d. base: the speed they already have
+  burst(p, d, n, speed, wide, { life = .4, width = .0016, base = null, drag = 5 } = {}) {
+    const [P, V, K] = this.a, R = () => Math.random() * 2 - 1; for (let i = 0; i < n; i++) { const k = this.n++ % BITS; let x = R(), y = R(), z = R(); const dot = x * d.x + y * d.y + z * d.z; x -= d.x * dot; y -= d.y * dot; z -= d.z * dot; const m = speed * (.35 + .65 * Math.random()), f = 1 - wide * .75; P.setXYZW(k, p.x, p.y, p.z, this.t); V.setXYZW(k, (d.x * f + x * wide) * m + (base?.x || 0), (d.y * f + y * wide) * m + (base?.y || 0), (d.z * f + z * wide) * m + (base?.z || 0), life * (.5 + Math.random() * .7)); K.setXY(k, drag, width); } for (const a of this.a) a.needsUpdate = true; this.end = this.t + life * 1.2; this.mesh.visible = true;
+  }
+  update(dt) { this.t += dt; this.u.uNow.value = this.t; if (this.mesh.visible && this.t > this.end) this.mesh.visible = false; }
+}

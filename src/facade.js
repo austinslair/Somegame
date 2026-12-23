@@ -52,7 +52,7 @@ void main(){
       vec2 cs=st<1.5?vec2(2.9,3.8):st<2.5?vec2(1.75,3.8):st<3.5?vec2(6.,3.8):vec2(2.6,3.8);vec2 hw=st<1.5?vec2(.78,1.12):st<2.5?vec2(.82,1.66):st<3.5?vec2(2.94,1.):vec2(.56,.98);
       float nx=max(1.,floor(W/cs.x+.5));vec2 bs=vec2(W/nx,cs.y);if(!metal&&h11(seed*5.3)>.6)hw.x*=.82;if(metal)hw.x=bs.x*.5-(st<2.5?.045:.05);
       float dp=st<1.5?.3:st<2.5?.05:st<3.5?.14:.2;
-      float ground=step(fy,4.4)*step(5.,W)*(st>3.5?step(.3,h11(seed*2.9)):1.);
+      float ground=step(fy,4.4)*step(5.,W)*(st>3.5?step(3.,mod(seed+.5,10.)):1.);
       vec2 aa=vec2(fwidth(u),fwidth(fy));float far=smoothstep(.35,1.,max(aa.x/bs.x,aa.y/bs.y));vec2 id,m;vec3 paint=a;
       if(ground>.5){float nb=max(1.,floor(W/4.7+.5));bs=vec2(W/nb,4.4);id=vec2(floor(u/bs.x),-1.);m=vec2((fract(u/bs.x)-.5)*bs.x,fy);far=smoothstep(.2,.7,aa.x);float t=h11(seed*1.3+floor(id.x/2.)*7.);paint=t<.2?vec3(.02,.045,.035):t<.4?vec3(.03,.03,.032):t<.55?vec3(.09,.02,.016):t<.7?vec3(.018,.03,.06):t<.85?vec3(.2,.17,.12):vec3(.1,.06,.032);}
       else{vec2 g=vec2(u,fy)/bs;id=floor(g);m=(fract(g)-.5)*bs;}
@@ -60,7 +60,9 @@ void main(){
       vec2 vt=vec2(dot(V,tu),V.y)/max(-dot(V,n),.06),su=vec2(dot(uSun,tu),uSun.y)/max(dot(uSun,n),.06);
       // the opening, and where the line of sight ends up inside it
       vec2 c0=vec2(0.),H=hw;bool door=false;if(ground>.5){door=h11(id.x*5.1+seed)<.34;c0=vec2(0.,1.86);H=vec2(bs.x*.5-.24,1.34);dp=.22;if(door){c0.y=1.64;H=vec2(bs.x*.5-.24,1.56);}}
-      vec2 q=m-c0;float open=edge(H.x-abs(q.x),aa.x)*edge(H.y-abs(q.y),aa.y);if(far>.99)open=ground>.5?.55:hw.x*hw.y*4./(bs.x*bs.y);
+      // a house with a stoop: solid wall behind its front door (city.js #front puts one every 16 m)
+      bool blank=false;if(st>3.5&&ground<.5&&!xf&&fy<4.4&&W>5.&&mod(seed+.5,10.)<3.){float ns=max(1.,floor(W/16.+.5)),uc=(id.x+.5)*bs.x/W*ns;blank=abs(fract(uc)-.5)*W/ns<1.4+hw.x;if(blank)c0.y=-40.;}
+      vec2 q=m-c0;float open=edge(H.x-abs(q.x),aa.x)*edge(H.y-abs(q.y),aa.y);if(far>.99)open=ground>.5?.55:hw.x*hw.y*4./(bs.x*bs.y);if(blank)open=0.;
       vec3 wn=n;vec3 wall=a*(.86+.24*h11(seed));float soot=vn(vec2(u*.35,fy*.1)+seed)*.6+vn(vec2(u*1.3,fy*.3)+seed*3.)*.4;
       if(!metal){
         vec2 B=brick?vec2(4.4,13.3):vec2(.95,1.9);vec2 b=vec2(u,fy)*B;b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float bw=max(aa.x*B.x,aa.y*B.y),nr=1.-smoothstep(.2,.75,bw);

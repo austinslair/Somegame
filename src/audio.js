@@ -4,7 +4,7 @@ import { recipes } from './foley.js';
 import { HOUSE, NEXT } from './city.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R = Math.random;
 // what the game asks for: [recipe, loudness, how much echo]
-const MAP = { line: ['shot', .5, .16], splat: ['splat', .55, .3], release: ['release', .2, .1], zip: ['zip', .42, .2], jump: ['jump', .2, .06], swish: ['swish', .2, .05], sling: ['sling', .55, .3], bite: ['grab', .3, .06], grab: ['grab', .26, .08], mantle: ['mantle', .32, .1], bend: ['rub', .1, .1], cloth: ['cloth', .22, .03], stick: ['grab', .34, .1],
+const MAP = { line: ['shot', .5, .16], splat: ['splat', .55, .3], release: ['release', .2, .1], zip: ['zip', .42, .2], jump: ['jump', .2, .06], swish: ['swish', .2, .05], sling: ['sling', .55, .3], bite: ['grab', .3, .06], grab: ['grab', .26, .08], mantle: ['mantle', .32, .1], bend: ['rub', .1, .1], cloth: ['cloth', .22, .03], glide: ['cloth', .7, .1], stick: ['grab', .34, .1],
   land: ['rubber', .4, .1], crate: ['crate', .5, .18], clang: ['drum', .42, .3], hit: ['punch', .6, .16], break: ['smash', .6, .35], hurt: ['punch', .55, .1], aim: ['servo', .08, .1], bolt: ['zap', .35, .25], pulse: ['boom', .8, .5], splash: ['splash', .5, .2], ring: ['vibrate', .24, .03], key: ['tap', .3, .02], shutter: ['shutter', .4, .06], radio: ['squelch', .1, 0], knock: ['knock', .4, .2], stop: ['knock', .3, .15], latch: ['latch', .3, .15], shut: ['door', .55, .3], creak: ['creak', .12, .12], rub: ['rub', .06, .05], window: ['slide', .3, .15], wash: ['washer', .4, .2], lift: ['latch', .3, .3], buoy: ['bell', .34, .5], done: ['chime', .3, .5] };
 const TAKES = { shot: 6, splat: 4, release: 3, cloth: 4, grab: 4, punch: 4, crate: 3, creak: 5, tap: 4, whoosh: 3, swish: 3, bird: 5, horn: 3 };
 // what is under your feet
@@ -40,7 +40,7 @@ export class Sound {
     n.connect(this.dry); if (send) { const q = c.createGain(); q.gain.value = send * 1.6; n.connect(q).connect(this.send); } this.live++; s.onended = () => { this.live--; n.disconnect(); }; s.start(c.currentTime + wait);
   }
   // a line leaves the hand now, and lands over there when it gets there
-  shoot(side, l, from) { const d = Math.hypot(l.x - from.x, l.y - from.y, l.z - from.z) || 0; this.take('shot', .5, { pan: side ? .28 : -.28, send: .16 }); if (!l.body && Number.isFinite(l.x)) this.take('splat', .75, { at: { x: l.x, y: l.y, z: l.z }, send: .22, wait: Math.min(.5, d / 210 + d / 700), near: 7, low: 9000 - Math.min(6500, d * 70) }); }
+  shoot(side, l, from, fly = .15) { const d = Math.hypot(l.x - from.x, l.y - from.y, l.z - from.z) || 0, pan = side ? .28 : -.28; this.take('shot', .55, { pan, send: .16 }); this.take('payout', .3, { pan: pan * .7, send: .08, wait: .02, rate: clamp(.42 / Math.max(.1, fly), .8, 2.4) }); if (!l.body && !l.miss && Number.isFinite(l.x)) this.take('splat', .8, { at: { x: l.x, y: l.y, z: l.z }, send: .24, wait: fly + d / 700, near: 8, low: 9500 - Math.min(6500, d * 65) }); }
   // everything that follows from where you are and what you are doing
   hear(g, dt) {
     if (!this.on) return; const c = this.c, t = c.currentTime, p = g.player, P = p.pos, cam = g.camera, L = c.listener, e = cam.matrixWorld.elements, set = (a, v, k = .08) => a.setTargetAtTime(v, t, k); this.out.gain.setTargetAtTime(this.vol * 1.1, t, .1); this.mg.gain.setTargetAtTime(this.music * .55, t, .3);
@@ -50,7 +50,7 @@ export class Sound {
     if ((this.inT = (this.inT || 0) - dt) < 0) { this.inT = .25; const h = g.city.ray(P.x, P.y + 1.9, P.z, 0, 1, 0, 5); this.inside = !!h && (P.y > 1 || h.t < 4.5) && g.city.ray(P.x + .01, P.y + 1.2, P.z, 1, 0, 0, 14) && g.city.ray(P.x, P.y + 1.2, P.z, -1, 0, 0, 14) ? 1 : 0; set(this.rooms[0].gain, this.inside ? 0 : 1, .2); set(this.rooms[1].gain, this.inside ? 1 : 0, .2); }
     const I = this.inside, B = this.bed, day = g.day.hour > 6 && g.day.hour < 21 ? 1 : .55, H = Math.max(0, P.y), k = clamp(sp / 45, 0, 1), rain = g.day.wet ?? 0;
     set(B.city.g, (I ? .09 : .3 / (1 + H / 90)) * day, .5); set(B.city.f, I ? 260 : 5000 / (1 + H / 120), .5); set(B.room.g, I ? .05 : 0, .4); set(B.rain.g, rain > .3 ? (I ? .05 : .22) * rain : 0, .6); set(B.rain.f, I ? 900 : 9000, .4);
-    set(B.air.g, I ? 0 : .012 + .05 * clamp(H / 120, 0, 1) + k ** 1.7 * .62, .12); set(B.air.f, 500 + k * 4800, .12); set(B.air.r, .8 + k * .75, .15); set(B.gust.g, I ? 0 : .01 + .05 * clamp(H / 100, 0, 1) + k * k * .3, .2); set(B.gust.f, 700 + k * 3500, .2); set(B.flap.g, air ? clamp((sp - 13) / 30, 0, 1) ** 1.3 * .34 : 0, .12); set(B.flap.r, .8 + k * .6, .2);
+    set(B.air.g, I ? 0 : .012 + .05 * clamp(H / 120, 0, 1) + k ** 1.7 * .62, .12); set(B.air.f, 500 + k * 4800, .12); set(B.air.r, .8 + k * .75, .15); set(B.gust.g, I ? 0 : .01 + .05 * clamp(H / 100, 0, 1) + k * k * .3, .2); set(B.gust.f, 700 + k * 3500, .2); set(B.flap.g, air ? clamp((sp - 13) / 30, 0, 1) ** 1.3 * .34 + (p.state === 'glide' ? .07 + .2 * k : 0) : 0, .12); set(B.flap.r, .8 + k * .6, .2);
     if (!live) return;
     // the bottom of a swing, and turning over in the air
     const vy = p.vel.y; if (air && this.vy < -1.5 && vy >= -1.5 && sp > 14) this.take('whoosh', clamp((sp - 10) / 32, .08, .55), { send: .06, rate: .85 + k * .35 }); this.vy = vy; if ((this.swT = (this.swT || 0) - dt) < 0 && g.vr.on && g.vr.spin.length() > 2.8) { this.swT = .5; this.take('swish', .14); }

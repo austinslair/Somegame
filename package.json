@@ -7,6 +7,6 @@
   "description": "An original open-world line-swinging game for the browser, with WebXR VR.",
   "scripts": {
     "start": "node serve.mjs",
-    "test": "node --test tests/city.test.mjs tests/vrswing.test.mjs tests/lines.test.mjs tests/social.test.mjs tests/hinges.test.mjs tests/wire.test.mjs tests/cloth.test.mjs tests/sound.test.mjs tests/wallrun.test.mjs"
+    "test": "node --test tests/city.test.mjs tests/vrswing.test.mjs tests/lines.test.mjs tests/social.test.mjs tests/hinges.test.mjs tests/wire.test.mjs tests/cloth.test.mjs tests/sound.test.mjs tests/wallrun.test.mjs tests/glide.test.mjs"
   }
 }
