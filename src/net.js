@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Hero, SUITS } from './hero.js';
 import { Web } from './web.js';
 import { coarse } from './shading.js';
-import { readPose, newer, num, STATES } from './wire.js';
+import { readPose, readBalls, newer, num, STATES } from './wire.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), now = () => performance.now();
 const COLORS = ['#7fe0d0', '#ff8a5c', '#ffc24a', '#9fd4f5', '#d7a0ff', '#b5e27a', '#ff9fc0', '#e9dcb8'];
 const DELAY = 115, DRAWN = 6;
@@ -59,7 +59,7 @@ class Friend {
 
 const r3 = v => Math.round(v * 1000) / 1000, r2 = v => Math.round(v * 100) / 100;
 export class Net {
-  constructor(g) { this.g = g; this.friends = new Map(); this.me = ''; this.status = 'joining'; this.acc = 0; this.tagS = { n: 0, it: '' }; this.clock = { n: 0, mine: false }; this.hinges = []; this.fives = 0; this.t0 = now(); this.#join(); }
+  constructor(g) { this.g = g; this.friends = new Map(); this.me = ''; this.status = 'joining'; this.acc = 0; this.tagS = { n: 0, it: '' }; this.clock = { n: 0, mine: false }; this.hinges = []; this.balls = new Map(); this.fives = 0; this.t0 = now(); this.#join(); }
   get list() { return [...this.friends.values()].filter(f => f.has && f.playing); }
   async #join() {
     let room = null, user = null; try { if (window.claude?.use) { room = await window.claude.use('room'); user = await window.claude.use('user'); } } catch { /* alone, then */ }
@@ -70,12 +70,30 @@ export class Net {
     const here = new Set(); let ask = false; for (const q of list) { if (q.sameTab) { this.me = q.peer; continue; } if (q.kind === 'agent' || !this.g.set.online) continue; here.add(q.peer); let f = this.friends.get(q.peer); if (!f) { f = new Friend(this, q.peer); f.by = typeof q.by === 'string' ? q.by : null; f.no = (this.nos ||= new Map()).get(q.peer) || this.nos.size + 2; this.nos.set(q.peer, f.no); f.name = `Player ${f.no}`; this.friends.set(q.peer, f); ask = true; } if (f.pres === q.presence) continue; f.pres = q.presence; const was = f.playing; f.hear(q.presence || {}); if (f.playing && f.has && !was) f.hello = .8; this.#shared(f, q.presence || {}); }
     for (const k of [...this.friends.keys()]) if (!here.has(k)) this.#gone(k); if (ask) this.#names();
   }
-  #gone(k) { const f = this.friends.get(k); if (f.greeted) this.g.ui.toast(`${f.name} left`); f.leave(); this.friends.delete(k); }
+  #gone(k) { const f = this.friends.get(k); if (f.greeted) this.g.ui.toast(`${f.name} left`); for (const [id, q] of this.balls) if (q.by === k) this.#burst(id); f.leave(); this.friends.delete(k); }
   async #names() { try { const ids = [...this.friends.values()].map(f => f.by).filter(Boolean); if (!ids.length || !this.user?.profiles) return; const p = await this.user.profiles(ids); for (const f of this.friends.values()) { const n = f.by && p[f.by]?.name; if (n) f.name = String(n).replace(/[^\p{L}\p{N} .'_-]/gu, '').trim().split(' ')[0].slice(0, 14) || f.name; } } catch { /* numbers will do */ } }
-  setOnline(on) { this.g.set.online = on; this.g.persist(); if (!on) { for (const k of [...this.friends.keys()]) this.#gone(k); this.room?.presence({ g: null, pl: null, d: null, c: null, tag: null }).catch(() => {}); } else if (this.room) this.#peers(this.room.peers()); }
+  setOnline(on) { this.g.set.online = on; this.g.persist(); if (!on) { for (const k of [...this.friends.keys()]) this.#gone(k); this.room?.presence({ g: null, pl: null, d: null, c: null, tag: null, b: null }).catch(() => {}); } else if (this.room) this.#peers(this.room.peers()); }
+
+  // ---- web balls. Whoever last held one looks after it and says where it is; catch it and it is yours to look after. In the air everybody works out the
+  // same flight from the same throw, so it leaves one hand and arrives in the other without waiting on the line.
+  ball(b, id = null) { b.id = id || `${this.me || 'me'}-${this.bn = (this.bn || 0) + 1}-${Math.random().toString(36).slice(2, 6)}`; const q = { b, n: 1, by: this.me, was: false }; this.balls.set(b.id, q); this.soon = true; return q; }
+  // your hand is on it now
+  claim(b) { const q = this.balls.get(b.id); if (!q) return; if (q.by !== this.me) { q.n++; q.by = this.me; } this.soon = true; }
+  #burst(id) { const q = this.balls.get(id); if (!q) return; this.balls.delete(id); this.g.letBall(q.b); this.g.bodies.remove(q.b); }
+  #hearBalls(f, a) {
+    const seen = new Set(); for (const e of readBalls(a)) { seen.add(e.id); let q = this.balls.get(e.id); if (q && !(newer(e.n, f.peer, q.n, q.by) || e.n === q.n && q.by === f.peer)) continue; const fresh = !q; if (!q) { if (this.balls.size > 24) continue; const b = this.g.bodies.add('web', ...e.p); b.held = e.held; q = this.ball(b, e.id); this.soon = false; } const b = q.b, taken = q.by !== f.peer; if (taken && !fresh) this.g.letBall(b); q.by = f.peer; q.n = e.n; b.r = e.r;
+      if (e.held) { b.held = true; b.goal = e.p; } else if (b.goal || b.held || fresh) { const w = f.H?.root.visible ? .05 : .02; b.held = false; b.goal = null; b.sleep = false; b.rest = 0; b.pos.x = e.p[0] + e.v[0] * w; b.pos.y = e.p[1] + e.v[1] * w; b.pos.z = e.p[2] + e.v[2] * w; b.vel.x = e.v[0]; b.vel.y = e.v[1]; b.vel.z = e.v[2]; b.w = [e.v[2] * 2, 0, -e.v[0] * 2]; if (!fresh && Math.hypot(...e.v) > 4) this.g.sound.play('swish', 1, { at: { ...b.pos } }); }
+      else { const D = Math.hypot(b.pos.x - e.p[0], b.pos.y - e.p[1], b.pos.z - e.p[2]), k = D > 6 ? 1 : D > .5 ? .2 : 0; ['x', 'y', 'z'].forEach((c, i) => { b.pos[c] += (e.p[i] - b.pos[c]) * k; b.vel[c] += (e.v[i] - b.vel[c]) * k; }); if (k) b.sleep = false; } }
+    for (const [id, q] of this.balls) if (q.by === f.peer && !seen.has(id)) this.#burst(id);
+  }
+  #ballSync(dt) {
+    let busy = false; for (const [id, q] of this.balls) { const b = q.b; if (!b.alive) { this.#burst(id); this.soon = true; continue; } if (q.by !== this.me) { if (b.goal) { const k = 1 - Math.exp(-dt * 16); ['x', 'y', 'z'].forEach((c, i) => { b.pos[c] += (b.goal[i] - b.pos[c]) * k; }); } continue; } const h = !!b.held || this.g.tow?.b === b; if (h !== q.was) { q.was = h; this.soon = true; } if (h || !b.sleep) busy = true; } return busy;
+  }
+  #ballList() { const out = [], B = b => !!b.held || this.g.tow?.b === b; for (const [id, q] of this.balls) if (q.by === this.me && out.length < 5) out.push([id, q.n, B(q.b) ? 1 : 0, r2(q.b.pos.x), r2(q.b.pos.y), r2(q.b.pos.z), r2(q.b.vel.x), r2(q.b.vel.y), r2(q.b.vel.z), r3(q.b.r)]); return out; }
 
   // ---- doors, windows, the clock and tag
   #shared(f, p) {
+    this.#hearBalls(f, p.b);
     if (Array.isArray(p.d)) p.d.slice(0, 16).forEach(e => { if (!Array.isArray(e)) return; const [i, n, a] = e, h = this.hinges[i]; if (!h || !Number.isInteger(n) || n < 1 || n > 1e9 || !num(a, 2)) return; const held = h.o.held !== null; if (newer(n, f.peer, h.n, h.by) || n === h.n && f.peer === h.by) { if (held) { h.n = Math.max(h.n, n); return; } if (n !== h.n || h.a !== a) h.t = .6; h.n = n; h.by = f.peer; h.a = Math.max(0, Math.min(h.max, a)); } });
     const c = p.c; if (Array.isArray(c) && Number.isInteger(c[0]) && c[0] < 1e9 && num(c[1], 24) && c[1] >= 0 && (newer(c[0], f.peer, this.clock.n, this.clock.by || '') || c[0] === this.clock.n && f.peer === this.clock.by)) { this.clock.n = c[0]; this.clock.by = f.peer; if (!this.g.story.active && Math.abs(this.g.day.hour - c[1]) > .12) this.g.day.hour = c[1]; this.hour = this.g.day.hour; }
     const t = p.tag; if (t && Number.isInteger(t.n) && t.n < 1e9 && typeof t.it === 'string' && t.it.length < 40 && newer(t.n, f.peer, this.tagS.n, this.tagS.by || '')) this.#tagged({ n: t.n, it: t.it, by: f.peer });
@@ -102,13 +120,13 @@ export class Net {
     if (vr) { const c = g.camera.getWorldQuaternion(this.wq ||= Q()), W = g.vr.wrists || []; o.r = { b: H.body.position.toArray().map(r3), h: c.toArray().map(r3), w: [0, 1].map(i => W[i] ? [r3(W[i].p.x - P.x), r3(W[i].p.y - P.y), r3(W[i].p.z - P.z), ...W[i].q.toArray().map(r3)] : 0) }; } return o;
   }
   update(dt) {
-    const g = this.g; if (!this.room || !g.set.online) return; this.#hingeSync(dt); this.#clockSync(); const F = [...this.friends.values()], p = g.player.pos;
+    const g = this.g, busy = this.#ballSync(dt); if (!this.room || !g.set.online) { this.soon = false; return; } this.#hingeSync(dt); this.#clockSync(); const F = [...this.friends.values()], p = g.player.pos;
     F.sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9)); F.forEach((f, i) => { f.update(dt, i < DRAWN, f.peer === this.it); if (f.hello > 0 && (f.hello -= dt) <= 0 && !f.greeted) { f.greeted = true; g.ui.toast(`${f.name} is here`); g.sound.play('buoy'); } });
     // tag, and a palm against a palm
     if (this.it === this.me && this.me && now() - this.tagS.at > 2500) for (const f of F) if (f.has && f.playing && Math.hypot(f.pos.x - p.x, f.pos.y - p.y, f.pos.z - p.z) < 2.3) { if (f.peer === this.tagS.by && now() - this.tagS.at < 9000) continue; this.#tag(f.peer); break; }
     if ((this.fives -= dt) < 0 && g.vr.on) for (const f of F) if (f.H?.root.visible && f.d < 4) for (const [i, w] of (g.vr.wrists || []).entries()) if (w) for (const j of [0, 1]) if (f.H.hand(j, this.hv ||= V()).distanceTo(w.p) < .17) { this.fives = .8; g.vr.haptic(i, .9, 70); g.sound.play('knock', .8); }
     // twenty times a second on the move, twice when nothing happens
-    const still = p.x === this.px && p.z === this.pz && p.y === this.py && !g.vr.on; this.acc += dt; if (this.acc < (F.length ? still ? .5 : .05 : 1.5)) return; this.acc = 0; this.px = p.x; this.py = p.y; this.pz = p.z; const o = { g: this.#pose(), pl: g.playing ? 1 : 0 }; if (this.dirtyD) { this.dirtyD = false; o.d = this.hinges.map((h, i) => [i, h.n, r3(h.a), h.by]).filter(e => e[1] > 0 && e[3] === this.me).map(e => e.slice(0, 3)); } this.room.presence(o).catch(() => {});
+    const still = p.x === this.px && p.z === this.pz && p.y === this.py && !g.vr.on && !busy; if (this.soon) this.acc = 9; this.acc += dt; if (this.acc < (F.length ? still ? .5 : .05 : 1.5)) return; this.acc = 0; this.px = p.x; this.py = p.y; this.pz = p.z; const o = { g: this.#pose(), pl: g.playing ? 1 : 0 }; if (busy || this.soon || (this.bt = (this.bt || 0) + 1) % 8 === 0) o.b = this.#ballList(); this.soon = false; if (this.dirtyD) { this.dirtyD = false; o.d = this.hinges.map((h, i) => [i, h.n, r3(h.a), h.by]).filter(e => e[1] > 0 && e[3] === this.me).map(e => e.slice(0, 3)); } this.room.presence(o).catch(() => {});
   }
   visit(f) { const g = this.g, c = g.city, y = c.floorBelow(f.pos.x, f.pos.y + .6, f.pos.z), s = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4], [0, 0]].find(([a, b]) => { let n = 0; c.query(f.pos.x + a - .4, y + .3, f.pos.z + b - .4, f.pos.x + a + .4, y + 1.8, f.pos.z + b + .4, () => n++); return !n && Math.abs(c.floorBelow(f.pos.x + a, y + 1, f.pos.z + b) - y) < .4; }) || [0, 0]; g.leavePhone(); g.goTo([f.pos.x + s[0], y, f.pos.z + s[1]], () => {}); }
 }

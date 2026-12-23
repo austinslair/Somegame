@@ -12,4 +12,5 @@ export function readPose(g, suits = 6) { // null unless every part of it makes s
 }
 // ---- things everybody agrees on: whoever touched it last wins, and the count says who was last
 export const newer = (n, peer, N, PEER) => n > N || n === N && peer > PEER;
-
+// web balls somebody is looking after: [name, count, held, x, y, z, vx, vy, vz, radius]
+export const readBalls = a => (Array.isArray(a) ? a.slice(0, 5) : []).filter(e => Array.isArray(e) && e.length === 10 && typeof e[0] === 'string' && e[0].length < 48 && Number.isInteger(e[1]) && e[1] > 0 && e[1] < 1e9 && vec(e.slice(3, 6), 3) && vec(e.slice(6, 9), 3, 90) && num(e[9], .2) && e[9] >= .05).map(e => ({ id: e[0], n: e[1], held: !!e[2], p: e.slice(3, 6), v: e.slice(6, 9), r: e[9] }));

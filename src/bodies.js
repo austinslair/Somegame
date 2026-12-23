@@ -1,13 +1,17 @@
 // Loose things and tied lines. Everything here can be hooked, dragged, swung, thrown, or tied to something else. Plain numbers, so it runs in Node.
 import { isLand } from './city.js';
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z) || 1e-6;
-export const KINDS = { crate: { r: .42, m: 22, b: .15 }, barrel: { r: .4, m: 26, b: .2 }, bin: { r: .36, m: 12, b: .25 }, cone: { r: .24, m: 4, b: .35 }, ball: { r: .17, m: 1.5, b: .72 }, tyre: { r: .34, m: 10, b: .5 } };
+export const KINDS = { crate: { r: .42, m: 22, b: .15 }, barrel: { r: .4, m: 26, b: .2 }, bin: { r: .36, m: 12, b: .25 }, cone: { r: .24, m: 4, b: .35 }, ball: { r: .17, m: 1.5, b: .72 }, tyre: { r: .34, m: 10, b: .5 }, web: { r: .115, m: .8, b: .5 } };
 export class Bodies {
   constructor(city) {
     this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + KINDS[kind].r, z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {};
   }
   #make(kind, x, y, z, yaw = 0) { return { kind, ...KINDS[kind], mass: KINDS[kind].m, pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], w: [0, 0, 0], sleep: true, alive: true, held: false }; }
   add(kind, x, y, z) { const b = this.#make(kind, x, y, z); b.sleep = false; this.all.push(b); this.near.push(b); return b; }
+  // somebody else's hand, or yours, let it go: gone for good
+  remove(b) { b.alive = false; b.held = false; for (const k of ['all', 'near']) { const i = this[k].indexOf(b); if (i >= 0) this[k].splice(i, 1); } }
+  // the loose web ball nearest a hand, close enough to close your fingers on
+  ballAt(x, y, z, reach) { let best = null, m = reach; for (const b of this.near) { if (b.kind !== 'web' || !b.alive || b.held) continue; const d = len3(b.pos.x - x, b.pos.y - y, b.pos.z - z) - b.r; if (d < m) { m = d; best = b; } } return best; }
   target(o, d, range, cone) { let best = null, s = 1e9; for (const b of this.near) { if (b.held) continue; const x = b.pos.x - o.x, y = b.pos.y - o.y, z = b.pos.z - o.z, l = len3(x, y, z); if (l > range) continue; const a = Math.acos(Math.min(1, (x * d.x + y * d.y + z * d.z) / l)) - b.r / l; if (a < cone && a * 3 + l * .02 < s) { s = a * 3 + l * .02; best = b; } } return best; }
   // One end of a line pulling on a thing: spring, damping, and the hand's own motion carried down the line
   tug(b, end, len, dt, gain = 1) {
@@ -24,18 +28,19 @@ export class Bodies {
     for (const c of this.cables) { if (c.a.b) this.tug(c.a.b, this.end(c.b), c.len, dt); if (c.b.b) this.tug(c.b.b, this.end(c.a), c.len, dt); for (const e of [c.a.b, c.b.b]) if (e?.kind && e.stun !== undefined) e.stun = Math.max(e.stun, .1); }
     for (const b of this.near) {
       if (b.held || !b.alive) continue; const q = b.pos, v = b.vel; let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = len3(dx, 0, dz);
+      if (b.kind === 'web' && !b.sleep && b.rest === 0 && q.y > p.pos.y + .45) d = 9;   // it is coming to your hands: your chest does not bat it away
       if (d < b.r + .38 && q.y > p.pos.y - b.r && q.y < p.pos.y + 1.9) { const push = Math.max(1.2, p.speed * (b.m < 6 ? 1.25 : .7)); dx /= d; dz /= d; if (v.x * dx + v.z * dz < push) { v.x += dx * push * .6; v.z += dz * push * .6; if (b.m < 6) v.y += push * .22; b.sleep = false; } }
       if (b.sleep) continue; const n = Math.max(1, Math.min(8, Math.ceil(len3(v.x, v.y, v.z) * dt / (b.r * .7)))), h = dt / n; let touch = false, sp = len3(v.x, v.y, v.z);
       for (let k = 0; k < n; k++) {
-        v.y -= 14 * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h;
-        const hit = (nx, ny, nz, pen) => { q.x += nx * pen; q.y += ny * pen; q.z += nz * pen; const r = v.x * nx + v.y * ny + v.z * nz; if (r < 0) { const j = -r * (1 + (r < -1.4 ? b.b : 0)); v.x += nx * j; v.y += ny * j; v.z += nz * j; if (r < -3) this.onHit(b, -r); } if (ny > .5) { touch = true; const f = Math.exp(-h * (b.kind === 'ball' || b.kind === 'tyre' ? .5 : 3.2)); v.x *= f; v.z *= f; } };
+        v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h;
+        const hit = (nx, ny, nz, pen) => { q.x += nx * pen; q.y += ny * pen; q.z += nz * pen; const r = v.x * nx + v.y * ny + v.z * nz; if (r < 0) { const j = -r * (1 + (r < -1.4 ? b.b : 0)); v.x += nx * j; v.y += ny * j; v.z += nz * j; if (r < -3) this.onHit(b, -r); } if (ny > .5) { touch = true; const f = Math.exp(-h * (b.kind === 'ball' || b.kind === 'tyre' ? .5 : b.kind === 'web' ? 1.4 : 3.2)); v.x *= f; v.z *= f; } };
         if (q.y < b.r && q.y > -1.5 && isLand(q.x, q.z)) hit(0, 1, 0, b.r - q.y);
         const B = this.city.cb; this.city.query(q.x - b.r, q.y - b.r, q.z - b.r, q.x + b.r, q.y + b.r, q.z + b.r, o => { const cx = Math.max(B[o], Math.min(q.x, B[o + 3])), cy = Math.max(B[o + 1], Math.min(q.y, B[o + 4])), cz = Math.max(B[o + 2], Math.min(q.z, B[o + 5])), x = q.x - cx, y = q.y - cy, z = q.z - cz, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-4) { if (l < b.r) hit(x / l, y / l, z / l, b.r - l); } else { const up = B[o + 4] - q.y; if (up < 1) hit(0, 1, 0, up + b.r); else { q.x -= v.x * h * 2; q.z -= v.z * h * 2; v.x *= -.3; v.z *= -.3; } } });
       }
       for (const f of foes) { if (!f.alive || f === b) continue; const x = f.pos.x - q.x, y = f.pos.y - q.y, z = f.pos.z - q.z; if (len3(x, y, z) < f.r + b.r + .15 && sp > 7 && (b.cd || 0) <= 0) { b.cd = .5; const l = len3(x, y, z); f.hit(Math.min(6, Math.ceil(sp * b.m / 160) + (sp > 18 ? 1 : 0)), { x: x / l, y: y / l, z: z / l }); v.x *= -.35; v.z *= -.35; v.y = Math.abs(v.y) * .4 + 2; } } b.cd = (b.cd || 0) - dt;
       if (q.y < -6) { b.alive = false; continue; }
       if (touch) { b.w[0] = v.z / b.r; b.w[2] = -v.x / b.r; b.w[1] *= .96; } const s = len3(...b.w); if (s > .05) { const a = s * dt / 2, k = Math.sin(a) / s, [x, y, z, w] = [b.w[0] * k, b.w[1] * k, b.w[2] * k, Math.cos(a)], [X, Y, Z, W] = b.q; b.q = [w * X + x * W + y * Z - z * Y, w * Y - x * Z + y * W + z * X, w * Z + x * Y - y * X + z * W, w * W - x * X - y * Y - z * Z]; }
-      sp = len3(v.x, v.y, v.z); if (touch && sp < 1.6 && b.kind !== 'ball') { const [X, Y, Z, W] = b.q, yaw = Math.atan2(2 * (W * Y + X * Z), 1 - 2 * (Y * Y + X * X)), t = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], g = (t[1] * Y + t[3] * W < 0 ? -1 : 1), m = Math.min(1, dt * 7); b.q = b.q.map((c, i) => c + (t[i] * g - c) * m); const L = Math.hypot(...b.q); b.q = b.q.map(c => c / L); }
+      sp = len3(v.x, v.y, v.z); if (touch && sp < 1.6 && b.kind !== 'ball' && b.kind !== 'web') { const [X, Y, Z, W] = b.q, yaw = Math.atan2(2 * (W * Y + X * Z), 1 - 2 * (Y * Y + X * X)), t = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], g = (t[1] * Y + t[3] * W < 0 ? -1 : 1), m = Math.min(1, dt * 7); b.q = b.q.map((c, i) => c + (t[i] * g - c) * m); const L = Math.hypot(...b.q); b.q = b.q.map(c => c / L); }
       b.rest = touch && sp < .35 ? (b.rest || 0) + dt : 0; if (b.rest > .9 && !b.line) { b.sleep = true; v.x = v.y = v.z = 0; }
     }
   }
