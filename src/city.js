@@ -75,7 +75,7 @@ export class City {
     this.loose = [];       // crates, barrels and so on: see bodies.js
     this.lamps = [];       // where the street light glows sit
     this.furniture = [];   // detailed models drawn by props.js
-    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = []; this.awnings = []; this.stoops = [];   // opening windows, fixed glass, pitched roofs
+    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = []; this.awnings = []; this.stops = []; this.stoops = [];   // opening windows, fixed glass, pitched roofs
     this.stats = { boxes: 0, enterable: 0, breezeways: 0 };
     this.#layout();
     this.#index();
@@ -348,7 +348,9 @@ export class City {
     const q = rng(Math.round(x0 * 13 + z0 * 7919) + 99); { const u = rng(Math.round(x0 * 31 + z0 * 101) + 5), n = Math.floor(u() * 5); for (let k = 0; k < n; k++) { const s = u() < .5, k2 = ['crate', 'crate', 'barrel', 'bin', 'bin', 'cone', 'tyre', 'ball'][Math.floor(u() * 8)], x = x0 + 8 + u() * (x1 - x0 - 16), z = s ? z0 + 2.6 : z1 - 2.6; if (x0 !== 2355 || z0 !== -171) this.loose.push([k2, x, z, 0, u() * 6]); if (k2 === 'crate' && u() < .5) this.loose.push(['crate', x + .1, z, .86, u() * .6]); } }
     if (q() < .42) { const s = q() < .5, z = s ? z0 + 1.5 : z1 - 1.5, x = x0 + 20 + q() * 90, n = 2 + Math.floor(q() * 3); for (let k = 0; k <= n; k++) { this.prop(x + k * .8, 0, z, .05, .8, .05, 0x8f9797); this.prop(x + k * .8, .78, z + .3, .05, .05, .65, 0x8f9797); this.prop(x + k * .8, 0, z + .6, .05, .8, .05, 0x8f9797); if (k < n) this.chunk(x, z).bikes.push(x + k * .8 + .25, 0, z + .3, (s ? 0 : Math.PI) + (q() - .5) * .16); } }
     r(); r();
-    if (r() < .3) { this.prop(x1 - 2.2, 0, (z0 + z1) / 2, .2, 2.5, 5, 0x8fb0b0); this.prop(x1 - 2.6, 2.5, (z0 + z1) / 2, 1.8, .14, 5.4, 0x33413f); }
+    if (r() < .3) { // a bus shelter, open to the avenue
+      const X = x1 - 1.1, Z = (z0 + z1) / 2, B = (a0, b0, c0, a1, b1, c1) => this.solid(X + c0, b0, Z - a1, X + c1, b1, Z - a0); this.stops.push([X + this.ox, Z, 1, 1, 0, Math.PI / 2]); this.glows.push([X, 2.3, Z, 1]);
+      B(-2.24, 0, -.74, 2.24, 2.5, -.66); B(-2.3, 0, -.68, -2.1, 2.5, .72); B(2.16, 0, -.7, 2.24, 2.5, .3); B(-1.72, 0, -.62, 1, .5, -.14); B(-2.44, 2.5, -.98, 2.44, 2.7, .77); B(2.71, 0, .91, 2.79, 3, .99); }
   }
   item(k, x, y, z, ry = 0, o = {}) { this.furniture.push({ k, x: x + this.ox, y, z, ry, ...o }); }
   tree(x, z, s = 1, y = 0) { x += this.ox; this.chunk(x, z).trees.push(x, y, z, s); }
