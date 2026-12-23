@@ -3,7 +3,7 @@ import { HOUSE, SPIRE, BRIDGE } from './city.js';
 import { Gantry, Truck } from './enemies.js';
 
 const say = (...lines) => ({ start(g) { lines.forEach(l => g.ui.say(...l)); }, done: () => true });
-// spoken face to face or down the helmet line, and waited for: use it for the moments that matter. Press use to move on.
+// spoken face to face or down the mask's radio, and waited for: use it for the moments that matter. Press use to move on.
 const hear = (...lines) => ({ text: '', start(g) { this.t = 0; lines.forEach(l => g.ui.say(l[0], l[1], true)); }, done(g, dt) { this.t += dt; return this.t > .4 && !g.ui.q.some(l => l[2]) && !g.ui.cur?.[2]; } });
 const run = f => ({ start(g) { f(g); }, done: () => true });
 // take a picture with the phone's camera that has a certain thing in it

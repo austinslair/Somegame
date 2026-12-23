@@ -13,43 +13,7 @@ export class Sound {
   }
   tone(f, len, type = 'sine', g = .2, slide = 0, when = 0, dest) { if (!this.on) return; const c = this.c, t = when || c.currentTime, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + len); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .008); a.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(a).connect(dest || this.out); o.start(t); o.stop(t + len + .05); return a; }
   hiss(f, len, g = .2, q = 1, type = 'bandpass', slide = 1) { if (!this.on) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * slide, t + len); b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(b).connect(a).connect(this.out); s.start(t, Math.random()); s.stop(t + len + .05); }
-  play(k, x = 1) {
-    if (!this.on) return;
-    if (k === 'line') { this.tone(150, .16, 'sawtooth', .07, 2.6); for (let i = 0; i < 4; i++) this.tone(900 - i * 90, .03, 'square', .025, 0, this.c.currentTime + i * .028); }   // winch ratchet
-    else if (k === 'bite') { this.tone(620, .12, 'triangle', .14, .6); this.hiss(2600, .06, .12); }
-    else if (k === 'release') this.tone(320, .18, 'triangle', .08, .5);
-    else if (k === 'zip') { this.tone(110, .45, 'sawtooth', .09, 3.4); this.hiss(900, .4, .1, 1, 'bandpass', 3); }
-    else if (k === 'jump') this.hiss(500, .14, .1, .8, 'bandpass', 2);
-    else if (k === 'land') { this.tone(90, .16, 'sine', Math.min(.4, .05 * x * .3), .5); this.hiss(260, .12, Math.min(.3, .02 * x)); }
-    else if (k === 'hit') { this.tone(190, .14, 'square', .14, .35); this.hiss(1700, .09, .28, .8); }
-    else if (k === 'break') { this.hiss(800, .5, .34, .6, 'lowpass', .2); this.tone(420, .4, 'sawtooth', .1, .12); }
-    else if (k === 'hurt') { this.tone(140, .25, 'sawtooth', .16, .5); }
-    else if (k === 'aim') this.tone(1250, .1, 'square', .035);
-    else if (k === 'bolt') this.tone(700, .22, 'sawtooth', .06, .3);
-    else if (k === 'pulse') { this.tone(60, .7, 'sine', .4, .5); this.hiss(400, .6, .25, .6, 'bandpass', 4); }
-    else if (k === 'ring') { this.tone(660, .25, 'triangle', .12); this.tone(990, .35, 'triangle', .1, 0, this.c.currentTime + .07); }
-    else if (k === 'buoy') [440, 554, 659, 880].forEach((f, i) => this.tone(f, .7, 'sine', .1, 0, this.c.currentTime + i * .09));
-    else if (k === 'done') [294, 370, 440, 587, 740].forEach((f, i) => this.tone(f, .9, 'triangle', .12, 0, this.c.currentTime + i * .13));
-    else if (k === 'radio') { this.hiss(2100, .07, .06, 4); this.tone(1050, .05, 'square', .02); }
-    else if (k === 'wash') this.hiss(500, 2.2, .18, .8, 'bandpass', 1.8);
-    else if (k === 'splash') this.hiss(700, .8, .35, .5, 'lowpass', .3);
-    else if (k === 'sling') { this.tone(95, .5, 'sawtooth', .16, 4); this.tone(210, .35, 'triangle', .2, .4); this.hiss(700, .6, .22, .7, 'bandpass', 3); }
-    else if (k === 'clang') { this.tone(310, .22, 'square', Math.min(.12, .012 * x), .8); this.tone(733, .3, 'triangle', Math.min(.12, .012 * x), .97); this.hiss(1900, .08, Math.min(.2, .02 * x)); }
-    else if (k === 'key') this.hiss(3200, .025, .05, 2);
-    else if (k === 'shutter') { this.hiss(4200, .04, .16, 1.5); setTimeout(() => this.hiss(2600, .05, .14, 1.5), 70); }
-    else if (k === 'bend') this.tone(240, .07, 'triangle', .06, .7);
-    else if (k === 'grab') this.hiss(360, .09, .09, 1.2);
-    else if (k === 'mantle') this.hiss(500, .2, .12, .8, 'bandpass', 2);
-    else if (k === 'latch') { this.hiss(3200, .03, .1 * x); this.tone(1150, .035, 'square', .035 * x, .7); }
-    else if (k === 'shut') { this.hiss(260, .13, .3 * x, 1.2, 'lowpass', .6); this.tone(96, .14, 'sine', .3 * x, .6); this.hiss(3000, .03, .08 * x); }
-    else if (k === 'stop' || k === 'knock') { this.hiss(420, .07, .16 * x, 1.2, 'lowpass', .6); this.tone(150, .07, 'triangle', .1 * x, .6); }
-    else if (k === 'creak') this.tone(310 + Math.random() * 90, .16, 'sawtooth', .008 * x, 1.18);
-    else if (k === 'rub') this.hiss(760 + Math.random() * 160, .13, .055 * x, 2, 'bandpass', 1.1);
-    else if (k === 'window') { this.hiss(420, .32, .12, 3, 'bandpass', 1.6); this.tone(170, .1, 'triangle', .12, .6); }
-    else if (k === 'maskOn') { this.hiss(900, .16, .14, 1); this.tone(520, .1, 'sine', .06, 1.5, this.c.currentTime + .1); this.tone(1040, .16, 'sine', .05, 0, this.c.currentTime + .2); }
-    else if (k === 'maskOff') { this.hiss(1500, .3, .13, .8, 'bandpass', .35); this.tone(700, .16, 'sine', .05, .5); }
-    else if (k === 'lift') { this.tone(520, .3, 'sine', .1); this.tone(660, .4, 'sine', .1, 0, this.c.currentTime + .18); }
-  }
+  play() {}   // no effects for now: every place that wants one still asks, ready for real recordings
   update(speed, air, load = 0) {
     if (!this.on) return; const c = this.c, t = c.currentTime; this.out.gain.setTargetAtTime(this.vol, t, .1); this.mg.gain.setTargetAtTime(this.music * .55, t, .3);
     this.wg.gain.setTargetAtTime(Math.min(.32, (speed / 62) ** 2 * .42) + (air ? .015 : .004), t, .15); this.wf.frequency.setTargetAtTime(260 + speed * 19, t, .12);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SoftMask, TUCK, BELT, thigh } from './mask.js';
 import { City, HOUSE, NEXT, LOFT, WINDOW } from './city.js';
 import { CityView } from './cityview.js';
 import { Daylight, U, litMaterial, merge, M } from './shading.js';
@@ -28,7 +29,7 @@ const phone = matchMedia('(pointer:coarse)').matches;
 
 class Game {
   constructor() {
-    const s = store.get(); this.set = { quality: phone ? 0 : 1, sens: 1, volume: .8, music: .5, comfort: true, smooth: false, vrAssist: .6, vrZip: 4.5, vrTilt: true, vrHand: 22, vrBody: true, vrCast: 0, dayMin: 24, vrHeight: 0, invert: false, vrSharp: 1.1, online: true, netNames: true, ...s.set };
+    const s = store.get(); this.set = { quality: phone ? 0 : 1, sens: 1, volume: .8, music: .5, comfort: true, smooth: false, vrAssist: .6, vrZip: 4.5, vrTilt: true, vrHand: 22, vrBody: true, vrCast: 0, dayMin: 24, vrHeight: 0, invert: false, vrSharp: 1.1, online: true, netNames: true, ...s.set }; if (!this.set.hush) { this.set.hush = true; this.set.music = 0; }   // the old score is off until it is replaced
     this.save = { mission: 1, suit: 'gannet', buoys: [], runs: {}, ...s.save }; if (!this.save.story) { const m = this.save.mission; Object.assign(this.save, { story: 2, mission: 1, best: m > 8 ? 11 : m > 6 ? 8 : m > 4 ? 6 : m }); }   // a new story: start it from the top, keep the suits
     this.grime = s.save?.grime ?? .55;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !phone, powerPreference: 'high-performance' }); r.xr.enabled = true; r.info.autoReset = true;
@@ -70,7 +71,7 @@ class Game {
       const w = d.x1 - d.x0 - .1, h = d.y1 - .33 - .02, o = new THREE.Group(), p = [{ g: bx(w, h, .05), m: M(w / 2, h / 2, 0), s: 0 }], E = (rx, ry, z, s, t) => ({ g: new THREE.CylinderGeometry(1, 1, t, 40), m: M(w / 2, 1.5, z, Math.PI / 2, 0, 0, rx, 1, ry), s }); for (const s of [-1, 1]) { p.push(E(.27, .53, s * .034, 1, .03), E(.215, .475, s * .045, 3, .03)); for (const x of [.42, w - .42]) p.push({ g: bx(.56, .56, .03), m: M(x, .45, s * .031), s: 1 }, { g: bx(.42, .42, .03), m: M(x, .45, s * .043), s: 0 }); p.push({ g: bx(.066, .24, .014), m: M(w - .09, .96, s * .031), s: 2 }, { g: new THREE.CylinderGeometry(.021, .021, .022, 18), m: M(w - .09, .98, s * .043, Math.PI / 2), s: 2 }, { g: new THREE.CylinderGeometry(.016, .016, .012, 16), m: M(w - .09, .885, s * .042, Math.PI / 2), s: 0 }); } for (const y of [.25, 1.15, 2.05]) p.push({ g: new THREE.CylinderGeometry(.012, .012, .11, 10), m: M(-.004, y, -.03), s: 2 }); p.push({ g: bx(.012, .13, .03), m: M(w + .002, .98, 0), s: 2 }); p.push({ g: bx(.3, .055, .024), m: M(w / 2, .84, .034), s: 2 }); const m = litMaterial(d.i ? [0x24504a, 0x1b3d39, 0xb9a26a, 0xffd9a0] : [0x7d2f2a, 0x642320, 0xb9a26a, 0xffd9a0], [0, 0, 0, .7]); o.add(new THREE.Mesh(merge(p), m)); o.position.set(d.x0 + .05, .33, d.z); S.add(o); const D = new Door(this.city, (k, s) => this.#hinge(k, s, d), d.i); D.m = o; this.doors.push(D);
       const bar = []; for (const s of [-1, 1]) bar.push({ g: new THREE.CylinderGeometry(.0115, .0115, .062, 12), m: M(0, 0, s * .063, Math.PI / 2), s: 2 }, { g: new THREE.CapsuleGeometry(.0125, .125, 6, 14), m: M(-.066, 0, s * .088, 0, 0, Math.PI / 2), s: 2 }, { g: new THREE.SphereGeometry(.0125, 12, 8), m: M(0, 0, s * .088), s: 2 }); D.lev = new THREE.Mesh(merge(bar), m); D.lev.position.set(w - .09, .98, 0); o.add(D.lev); }
     this.props = new Props(S, this.city.furniture); this.homes = buildHome(S, NEXT); this.net = new Net(this);
-    this.maskM = new THREE.Mesh(this.hero.helmet, this.hero.mat); this.maskM.visible = false; this.maskM.frustumCulled = false; S.add(this.maskM); this.maskV = V();
+    this.soft = new SoftMask(S, this.hero.maskMat); this.maskM = this.soft.mesh; this.hero.own = true;
     const folk = (c, o, x, y, z, a, sx, sy, inside = 1) => { const m = litMaterial(c); m.uniforms.uIn.value = inside; const f = new THREE.Mesh(figure(o), m); f.position.set(x, y, z); f.scale.set(sx, sy, sx); f.rotation.y = a; S.add(f); (this.folk ||= []).push(f); return f; };
     folk([0x243b5a, 0x22252b, 0xb07a52, 0x4a2418, 0x1c1a19, 0x7b3650, 0x14100e, 0x9a5348], { long: true }, 2413.9, .05, -138.45, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
     folk([0xb5552a, 0x3f4434, 0x5d3a26, 0x15110f, 0xb9b3a2, 0x2b3134, 0x0e0b0a, 0x7a4436], { bag: true, cap: true }, 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike
@@ -104,21 +105,30 @@ class Game {
   pulse() { const p = this.player; if (p.charge < 100) return; p.charge = 0; this.sound.play('pulse'); this.shake = .6; const o = V(p.pos.x, p.pos.y + 1, p.pos.z); for (const e of [...this.foes.list]) if (e.alive && e.pos.distanceTo(o) < 24) { e.hit(4, e.pos.clone().sub(o).normalize().multiplyScalar(2)); e.stun = 2.4; } this.foes.bolts.length = 0; this.wave = 0; if (!this.waveM) { this.waveM = new THREE.Mesh(new THREE.TorusGeometry(1, .05, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fe0d0, transparent: true })); this.scene.add(this.waveM); } this.waveM.position.copy(o); }
   look(v) { if (this.vr?.on) return this.camera.getWorldDirection(v); const c = Math.cos(this.pitch); return v.set(Math.sin(this.yaw) * c, -Math.sin(this.pitch), Math.cos(this.yaw) * c); }
 
-  // The helmet is worn ('on'), hanging at the hip, in a hand, flying back, or sitting somewhere in the world.
+  // The mask is worn ('on'), tucked in your belt ('hip'), in a hand, flying back, or lying somewhere in the world. Off your face it is cloth.
   setMask(on, now = false) {
-    if (on === this.mask) return; if (on && !now && (this.maskAt === 'world' || this.maskAt === 'fly') && this.maskM.position.distanceTo(this.player.pos) > 3.6) { if (this.maskAt === 'world') { this.maskAt = 'fly'; this.flyT = 0; this.flyA = this.maskM.position.clone(); this.sound.play('zip'); } return; }
-    this.mask = on; this.maskAt = on ? 'on' : 'hip'; this.maskM.visible = false; this.hero.mask(on); document.body.classList.toggle('nomask', !on); document.body.classList.remove('maskdown'); $('b-mask').textContent = on ? 'Mask off' : 'Mask on'; this.sound.play(on ? 'maskOn' : 'maskOff'); this.ui.dirty = true;
+    if (on === this.mask) return; const M = this.soft; if (on && !now && (this.maskAt === 'world' || this.maskAt === 'fly') && this.maskM.position.distanceTo(this.player.pos) > 3.6) { if (this.maskAt === 'world') { this.maskAt = 'fly'; this.flyT = 0; this.flyA = this.maskM.position.clone(); M.cloth.hold(TUCK); } return; }
+    if (!on) { M.wear(this.#headAt()); this.beltMask(); } this.mask = on; this.hero.mask(on); if (on) { this.maskAt = 'on'; this.maskM.visible = false; }
+    document.body.classList.toggle('nomask', !on); document.body.classList.remove('maskdown'); $('b-mask').textContent = on ? 'Mask off' : 'Mask on'; this.ui.dirty = true;
   }
-  holdMask() { this.maskAt = 'hand'; this.maskM.visible = false; this.hero.carry.visible = false; }
-  dropMask(at, vel, yaw) { this.maskAt = 'world'; this.hero.carry.visible = false; const m = this.maskM; m.geometry = this.hero.helmet; m.position.copy(at); m.rotation.set(0, yaw, 0); this.maskV.copy(vel); this.maskRest = false; m.visible = true; document.body.classList.add('maskdown'); $('b-place').textContent = 'Pick up'; }
-  placeMask() { // flat screen: set it down in front of you, or pick it back up
-    const p = this.player, m = this.maskM; if (this.mask) this.setMask(false); if (this.maskAt === 'hip') { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), h = this.city.ray(p.pos.x, p.pos.y + 1.25, p.pos.z, s, 0, c, .9), d = h ? Math.max(.3, h.t - .2) : .85; this.dropMask(V(p.pos.x + s * d, p.pos.y + 1.25, p.pos.z + c * d), V(), p.yaw); }
-    else if (this.maskAt === 'world' && m.position.distanceTo(p.pos) < 3.6) { this.maskAt = 'hip'; m.visible = false; this.hero.mask(false); document.body.classList.remove('maskdown'); $('b-place').textContent = 'Set down'; this.sound.play('jump'); }
+  // the head joint in the world: from the headset if you wear one, or from the figure on screen
+  #headAt() { const H = this.hero; if (this.vr.on) { const c = this.camera; c.updateWorldMatrix(true, false); return new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, -.175, .075).premultiply(c.matrixWorld); } H.head.updateWorldMatrix(true, false); return H.head.matrixWorld; }
+  beltMask() { this.maskAt = 'hip'; this.maskM.visible = true; this.soft.last = null; this.soft.cloth.hold(TUCK); document.body.classList.remove('maskdown'); $('b-place').textContent = 'Set down'; }
+  holdMask(at) { this.maskAt = 'hand'; this.maskM.visible = true; this.soft.last = null; this.soft.cloth.pinch(at.x, at.y, at.z); document.body.classList.remove('maskdown'); }
+  // let it go with a throw of its own on top of the speed you are travelling at
+  dropMask(x = 0, y = 0, z = 0) { this.maskAt = 'world'; this.maskM.visible = true; this.soft.release(x, y, z); document.body.classList.add('maskdown'); $('b-place').textContent = 'Pick up'; }
+  placeMask() { // flat screen: toss it down in front of you, or pick it back up
+    const p = this.player; if (this.mask) this.setMask(false); if (this.maskAt === 'hip') { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), h = this.city.ray(p.pos.x, p.pos.y + 1.15, p.pos.z, s, 0, c, .9), d = h ? Math.max(.25, h.t - .2) : .5, m = this.maskM.position; this.soft.cloth.move(p.pos.x + s * d - m.x, p.pos.y + 1.2 - m.y, p.pos.z + c * d - m.z); this.dropMask(h ? 0 : s * 1.8, 1, h ? 0 : c * 1.8); }
+    else if (this.maskAt === 'world' && this.maskM.position.distanceTo(p.pos) < 3.6) this.beltMask();
   }
   #maskPhysics(dt) {
-    const m = this.maskM, q = m.position, v = this.maskV; if (this.maskAt === 'fly') { this.flyT += dt / 1.1; const p = this.player.pos, k = Math.min(1, this.flyT), e = k * k * (3 - 2 * k); q.set(p.x, p.y + 1.7, p.z).sub(this.flyA).multiplyScalar(e).add(this.flyA); q.y += Math.sin(k * Math.PI) * 5; m.rotation.y += dt * 9; if (k >= 1) this.setMask(true, true); return; }
-    if (this.maskAt !== 'world' || this.maskRest) return; v.y -= 13 * dt; const s = v.length(), L = s * dt; if (s > .001) { const n = v.clone().divideScalar(s), h = this.city.ray(q.x, q.y + .1, q.z, n.x, n.y, n.z, L + .16); if (h && h.t < L + .16) { if (h.ny > .5) { q.set(h.x, h.y + .055, h.z); if (Math.abs(v.y) < 1.6) { this.maskRest = true; v.set(0, 0, 0); } else { v.y *= -.28; v.x *= .5; v.z *= .5; } this.sound.play('land', Math.min(8, s)); return; } if (h.nx) v.x *= -.35; if (h.nz) v.z *= -.35; if (h.ny < 0) v.y = 0; return; } }
-    q.addScaledVector(v, dt); m.rotation.y += v.x * dt * .6; if (q.y < U.uSea.value) { v.set(0, 0, 0); this.maskAt = 'fly'; this.flyT = 0; this.flyA = q.clone(); }
+    if (this.mask) return; const M = this.soft, c = M.cloth, m = c.mid, p = this.player, H = this.hero, R = this.vr, on = this.maskAt, bare = R.on && !this.set.vrBody; this.maskM.visible = on !== 'hip' || !bare; dt = Math.min(dt, .034);
+    const wind = { x: -M.vel.x * .7, y: -M.vel.y * .5, z: -M.vel.z * .7 }, balls = []; if (R.on) for (const h of R.hands) if (h.src && h !== R.held) { const q = h.gl.localToWorld(V(0, -.005, -.02)); if (q.distanceTo(this.maskM.position) < .5) balls.push({ x: q.x, y: q.y, z: q.z, r: .05 }); }
+    if (on === 'hip') { H.hips.updateWorldMatrix(true, false); const w = H.hips.matrixWorld; for (const b of thigh) { const q = V(b.x, b.y, b.z).applyMatrix4(w); balls.push({ x: q.x, y: q.y, z: q.z, r: b.r }); } M.step(dt, { ride: p.pos, hand: V(BELT.x, BELT.y, BELT.z).applyMatrix4(w), balls, wind, ground: false }); return; }
+    if (on === 'hand') { const h = R.held; if (!h) { this.beltMask(); return; } M.step(dt, { ride: p.pos, hand: h.fist ? h.fist.c : h.gl.position, balls, wind, city: this.city }); return; }
+    if (on === 'fly') { this.flyT += dt / 1.1; const k = Math.min(1, this.flyT), e = k * k * (3 - 2 * k), q = V(p.pos.x, p.pos.y + 1.7, p.pos.z).sub(this.flyA).multiplyScalar(e).add(this.flyA); q.y += Math.sin(k * Math.PI) * 5; M.step(dt, { ride: q, hand: q, ground: false }); if (k >= 1) this.setMask(true, true); return; }
+    if (p.speed > .8 && Math.abs(m.y - p.pos.y) < .4) balls.push({ x: p.pos.x, y: p.pos.y + .1, z: p.pos.z, r: .2 }); M.step(dt, { balls, city: this.city });   // your boots can catch it
+    if (m.y < U.uSea.value || m.y < -8) { this.maskAt = 'fly'; this.flyT = 0; this.flyA = V(m.x, m.y, m.z); c.hold(TUCK); }
   }
   // doors and windows are heard and felt, quieter the further off you are
   #hinge(k, s, q) { const p = this.player.pos, d = Math.hypot(p.x - q.x0, p.z - q.z); if (d < 14) this.sound.play(k, s * Math.min(1, 2.5 / (d + 1))); if (this.vr.on) this.vr.felt(k, s); }
@@ -170,7 +180,7 @@ class Game {
     else this.#lines(dt, i, D.swing);
     if (this.busy) i.mx = i.mz = 0; if (i.jump && p.swinging && !p.grounded && !p.stick && !p.wallNear(i)) { p.release(0); p.release(1); I.down.swing = false; i.jump = false; }
     if (i.dodge && p.dodge <= 0) { const m = Math.hypot(i.mx, i.mz), a = m > .1 ? [i.mx / m, i.mz / m] : [-f[0], -f[1]]; p.drop(); p.cling = null; p.dodge = .5; p.vel.x = a[0] * 25; p.vel.z = a[1] * 25; if (!p.grounded) p.vel.y = Math.max(p.vel.y, 2); this.sound.play('jump'); if (this.foes.bolts.some(b => b.p.distanceTo(V(p.pos.x, p.pos.y + 1, p.pos.z)) < 6) || this.foes.list.some(e => e.alive && (e.lunge > 0 || e.wind > 0 && e.wind < .3) && e.pos.distanceTo(p.pos) < 9)) { this.slow = .55; this.charge(10); this.ui.toast('Clean dodge'); } }
-    if (i.pulse) this.pulse(); if (I.take('mask')) this.setMask(!this.mask); if (I.take('place')) this.placeMask(); this.#maskPhysics(dt); this.props.update(p.pos); for (const h of this.homes) h.userData.see(p.pos); for (const f of this.folk) f.visible = Math.hypot(f.position.x - p.pos.x, f.position.y - p.pos.y, f.position.z - p.pos.z) < 95;
+    if (i.pulse) this.pulse(); if (I.take('mask')) this.setMask(!this.mask); if (I.take('place')) this.placeMask(); this.props.update(p.pos); for (const h of this.homes) h.userData.see(p.pos); for (const f of this.folk) f.visible = Math.hypot(f.position.x - p.pos.x, f.position.y - p.pos.y, f.position.z - p.pos.z) < 95;
     if (I.take('strike')) { if (this.tow) this.throwTow(); else this.strike(); } if (I.take('yank')) this.toggleTow(); if (I.take('tie') && !this.vr.on) this.tieUp();
     if (this.lunge) { const L = this.lunge, d = L.e.pos.clone().sub(V(p.pos.x, p.pos.y + 1, p.pos.z)), n = d.length(); L.t += dt; if (!L.e.alive || L.t > .5) this.lunge = null; else if (n < L.e.r + 1.5) { this.combo = this.time - (this.comboT || 0) < 1.6 ? (this.combo || 0) + 1 : 1; this.comboT = this.time; const big = this.combo % 4 === 0; d.normalize(); L.e.hit(big ? 3 : 1, d); this.charge(big ? 12 : 7); this.shake = big ? .35 : .14; if (big) this.slow = .16; p.vel.x = -d.x * 2; p.vel.z = -d.z * 2; p.vel.y = p.grounded ? 0 : 5; this.lunge = null; } else { d.multiplyScalar(1 / n); const s = Math.min(46, n / .11); p.vel.x = d.x * s; p.vel.y = d.y * s; p.vel.z = d.z * s; p.grounded = false; p.dodge = Math.max(p.dodge, .3); } }
     p.update(dt, i); this.#tethers(dt); this.grime = Math.min(1, this.grime + dt * (.0009 + p.speed * .00004)); this.hero.mat.uniforms.uGrime.value = this.grime * .95; if (p.speed > 20) this.charge(dt * 1.6);
@@ -178,7 +188,7 @@ class Game {
     let best = null, bd = 3.1; const see = (q, x, y, z, r = 0) => { const d = Math.hypot(x - p.pos.x, z - p.pos.z) - r; if (Math.abs(y - p.pos.y) < 2.6 && d < bd) { bd = d; best = q; } };
     for (const q of this.city.points) see(q, q.x, q.y, q.z);
     if (!this.story.active) { const m = this.nextMission, l = []; if (m) { l.push(m.start); see({ kind: 'mission', label: `Start mission: ${m.name}`, m }, ...m.start, 3); } if (this.way) { if (Math.hypot(this.way[0] - p.pos.x, this.way[2] - p.pos.z) < 9) { this.setWay(null); this.ui.toast('You have reached your pin'); } else l.unshift(this.way); } if (this.call) l.push(this.call); if (this.save.mission > 1) for (const r of RUNS) { if (Math.hypot(r.start[0] - p.pos.x, r.start[2] - p.pos.z) < 500 || !m) l.push(r.start); see({ kind: 'run', label: `Line run: ${r.name}`, r }, ...r.start, 2); } if (l.length !== this.marks.length || l.some((q, i) => q !== this.marks[i])) this.mark(l); this.#calls(dt); }
-    if (this.maskAt === 'world' && this.maskRest && !this.vr.on) see({ kind: 'mask', label: 'Put your mask on' }, this.maskM.position.x, this.maskM.position.y - .6, this.maskM.position.z, -.9);
+    if (this.maskAt === 'world' && this.soft.cloth.still > .15 && !this.vr.on) see({ kind: 'mask', label: 'Put your mask on' }, this.maskM.position.x, this.maskM.position.y - .6, this.maskM.position.z, -.9);
     if (best) { if (best.kind === 'door') best.label = this.doors[best.door].open ? 'Close the door' : 'Open the door'; else if (best.kind === 'window' && this.win[best.win].sash) best.label = this.win[best.win].sash.open ? 'Close the window' : 'Open the window'; this.ui.prompt(best.label); if (i.use) this.use(best); } else if (i.use && this.ui.cur) this.ui.skip();
     if (p.speed > 41) this.squall.event('fast'); if (p.grounded && p.pos.y > 400) this.squall.event('high');
     this.story.update(dt); this.foes.update(dt, { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z }, this.time);
@@ -186,7 +196,7 @@ class Game {
     for (const d of this.doors) { d.update(dt, p); d.m.rotation.y = d.a; d.lev.rotation.z = d.lever * .62; }
     for (const w of this.win) { if (w.sash) { w.sash.update(dt, p); w.mesh.position.y = w.y + w.sash.a * w.sash.lift; continue; } w.a += ((w.open ? 1.75 : 0) - w.a) * Math.min(1, dt * 7); w.leaf[0].rotation.y = w.a; w.leaf[1].rotation.y = -w.a; }
     if (this.waveM) { this.wave += dt * 2.4; this.waveM.visible = this.wave < 1; this.waveM.scale.setScalar(1 + this.wave * 24); this.waveM.material.opacity = 1 - this.wave; }
-    this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
+    this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#maskPhysics(dt); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
   }
   // hold Swing and Gannet keeps casting; let go to fly
   #lines(dt, i, held) {

@@ -149,7 +149,7 @@ export function litMaterial(colors, glow = [], extra = {}) {
       // polyester: diagonal twill, soft creases, and the slightly slick sheen of synthetic cloth
       float cloth=uFabric*((k==0||k==1||k==3||k==6)?1.:0.);
       if(cloth>.5){vec3 q=vL*vec3(1.,.8,1.);float c1=vn(q.xy*13.+q.z*9.),c2=vn(q.zy*17.+4.);n=normalize(n+vec3(c1-.5,(c2-.5)*.5,c1-c2)*.42);
-        float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.035*sin(tw)*(1.-smoothstep(.6,1.8,ta));
+        float tw=(vL.x+vL.z+vL.y)*900.;float ta=fwidth(tw);a*=1.+.035*sin(tw)*(1.-smoothstep(.25,.9,ta));
         }
       float sh=sunLit(vP,vec3(0.,1.,0.));
       vec3 col=shadeO(a,n,vP,sh,.95);col+=a*uIn*vec3(1.,.82,.6)*.55;

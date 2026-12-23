@@ -21,7 +21,7 @@ export class Lens {
   }
   render() { // the scene as the lens sees it, without markers, displays or the phone itself
     const g = this.g, r = g.renderer, rt = this.target(), hid = [], off = o => { if (o?.visible) { o.visible = false; hid.push(o); } }; this.#aim();
-    [g.phone.mesh, ...g.beams, ...g.ringM, g.vr.hud, g.vr.tag?.mesh, g.vr.vig, g.vr.lid, ...g.vr.hands.map(h => h.aim)].forEach(off); const H = g.hero; for (const h of g.vr.hands) if (!this.front || h === g.phone.hand) off(h.gl); const root = H.root.visible, hm = H.headMesh.visible, bm = H.bareMesh.visible;
+    [g.phone.mesh, ...g.beams, ...g.ringM, g.vr.hud, g.vr.tag?.mesh, g.vr.vig, ...g.vr.hands.map(h => h.aim)].forEach(off); const H = g.hero; for (const h of g.vr.hands) if (!this.front || h === g.phone.hand) off(h.gl); const root = H.root.visible, hm = H.headMesh.visible, bm = H.bareMesh.visible;
     if (this.front) { H.root.visible = true; H.headMesh.visible = g.mask; H.bareMesh.visible = !g.mask; } else H.root.visible = false;
     const xr = r.xr.enabled, was = r.getRenderTarget(); r.xr.enabled = false; r.setRenderTarget(rt); r.clear(); try { r.render(g.scene, this.cam); } finally { r.setRenderTarget(was); r.xr.enabled = xr; H.root.visible = root; H.headMesh.visible = hm; H.bareMesh.visible = bm; for (const o of hid) o.visible = true; } this.fresh = true;
   }

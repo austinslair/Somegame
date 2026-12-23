@@ -4,7 +4,7 @@ import { HOUSE, isLand, PARK, AV, ST } from './city.js';
 const $ = id => document.getElementById(id);
 export class UI {
   constructor() { this.q = []; this.cur = null; this.t = 0; this.obj = ''; this.stat = ''; this.toastT = 0; this.titleT = 0; this.pr = ''; this.dirty = true; this.line = ''; }
-  say(who, text, face = false) { // face to face talk jumps ahead of the radio and works without the helmet
+  say(who, text, face = false) { // face to face talk jumps ahead of the radio and works without the mask
     if (!face) return void this.q.push([who, text]); if (!this.cur?.[2]) this.t = 0; const i = this.q.findIndex(l => !l[2]); this.q.splice(i < 0 ? this.q.length : i, 0, [who, text, true]); }
   skip() { this.t = 0; }
   quiet() { this.q.length = 0; this.t = 0; }   // whoever was on the radio about a job you have left stops talking
@@ -13,7 +13,7 @@ export class UI {
   hint(k) { this.wantHint = k; }
   prompt(t, k = 0) { this.pr = t; this.pk = k; this.prT = .12; }
   update(dt, g) {
-    if ((g.mask || (this.t > 0 ? this.cur?.[2] : this.q[0]?.[2] || this.cur)) && (this.t -= dt) <= 0) {   // the radio is in the helmet: calls wait until it is back on
+    if ((g.mask || (this.t > 0 ? this.cur?.[2] : this.q[0]?.[2] || this.cur)) && (this.t -= dt) <= 0) {   // the radio is in the mask: calls wait until it is back on
       const n = g.mask || this.q[0]?.[2] ? this.q.shift() : null; if (n) { $('say').classList.toggle('face', !!n[2]); this.cur = n; this.t = 1.7 + n[1].length * .052; $('who').textContent = n[0]; $('txt').textContent = n[1]; $('say').classList.add('on'); g.sound.play('radio'); this.dirty = true; } else if (this.cur) { this.cur = null; $('say').classList.remove('on'); this.dirty = true; } }
     if (this.titleT > 0 && (this.titleT -= dt) <= 0) { $('banner').classList.remove('on'); this.vrTitle = ''; this.dirty = true; }
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) { $('toast').classList.remove('on'); this.vrToast = ''; this.dirty = true; }

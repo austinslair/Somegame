@@ -28,7 +28,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 - Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door on a real hinge with a handle you grip, three upstairs sash windows you pull up and down by hand (climb in from the porch roof), and a bed that changes the time of day
 - People to talk to: his sister Dalia, a night-shift ferry pilot; his friend Bash, a cargo-bike courier; and Teo, the old tug captain
 - Suits get visibly dirty, dirty suits charge your pulse more slowly, and the washing machine at home fixes both
-- A helmet you can take off. Its display (objective, minimap, health, radio captions) disappears with it
+- A polyester mask you can pull off, drop and throw, simulated as cloth. Its display (objective, minimap, health, radio captions) disappears with it
 - Lines with real behaviour: they wrap around corners, drape on the ground, stretch under load, and can drag, swing, throw or tie objects and machines. String one between two points and walk it
 - A moving sun and moon with dawn, dusk, night skies and street light; the length of a day is a setting
 - Cafes, diners, bookshops, florists, galleries, arcades, grocers and lobbies, dressed as you come near

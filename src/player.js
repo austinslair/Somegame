@@ -14,7 +14,7 @@ export class Player {
   get swinging() { return this.lines.some(l => l.on && !l.body); }
   place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
   drop() { for (const l of this.lines) { l.on = l.vr = false; l.by = null; } }
-  // ---- the shape that touches things. Upright it is a box; leaning, flipped or lying down it is a row of spheres from boots to helmet.
+  // ---- the shape that touches things. Upright it is a box; leaning, flipped or lying down it is a row of spheres from boots to head.
   // `pos` is always the lowest point of the body, below its middle. `reachOf` is how far the body sticks out from its middle along an axis.
   reachOf(c, L = this.body.L) { return Math.abs(c) * (L / 2 - BR) + BR; }
   get tilted() { return this.body.u.y < .985; }
