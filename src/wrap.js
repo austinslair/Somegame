@@ -23,6 +23,8 @@ export function coil(g, l, f, from) {
   if (!g?.a && g?.a !== 0) return []; const a = g.a, u = (a + 1) % 3, v = (a + 2) % 3, p = [l.x, l.y, l.z], q = [from.x, from.y, from.z], at = [p[u] - g.c[u], p[v] - g.c[v]], d = [q[u] - p[u], q[v] - p[v]], dir = g.dir ||= at[0] * d[1] - at[1] * d[0] > 0 ? -1 : 1;
   return ring(g.h, g.round, at, g.turns, f, dir).map(o => { const r = [0, 0, 0]; r[u] = g.c[u] + o[0]; r[v] = g.c[v] + o[1]; r[a] = Math.max(g.lo[a] + .02, Math.min(g.hi[a] - .02, p[a] + o[2])); return { x: r[0], y: r[1], z: r[2] }; });
 }
+// the last of a line that has sunk into the thing it is tied to
+export function clear(b, pts) { const R = basis(b), S = SOLID[b.kind], y = S?.rings ? Math.max(...S.rings.map(q => Math.abs(q[0]))) : S?.box?.[1] ?? b.r, r = S?.rings ? Math.max(...S.rings.map(q => q[1])) : S?.box?.[0] ?? b.r; while (pts.length > 2) { const e = pts[pts.length - 1], q = into(R, e.x - b.pos.x, e.y - b.pos.y, e.z - b.pos.z); if (Math.abs(q[1]) > y + .03 || Math.hypot(q[0], q[2]) > r + .03) break; pts.pop(); } return pts; }
 // the same round something loose, turning with it
 export function lash(b, at, f, from) {
   const S = SOLID[b.kind], y = S ? Math.max(-1, at[1]) : at[1]; let h, round = true; if (S?.box && !S.rings) { h = [S.box[2], S.box[0]]; round = false; } else if (S?.rings) { let r = Math.max(...S.rings.map(q => q[1])); for (let i = 1; i < S.rings.length; i++) { const [y0, r0] = S.rings[i - 1], [y1, r1] = S.rings[i]; if (y >= y0 && y <= y1) r = r0 + (r1 - r0) * (y - y0) / (y1 - y0 || 1); } h = [r, r]; } else { const r = Math.sqrt(Math.max(.2 * b.r * b.r, b.r * b.r - y * y)); h = [r, r]; }

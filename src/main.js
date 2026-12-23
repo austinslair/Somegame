@@ -12,7 +12,7 @@ import { Sound } from './audio.js';
 import { carGeo, carMat } from './cars.js';
 import { Bodies, Drape, Cord, spot, where } from './bodies.js';
 import { Web, Threads } from './web.js'; import { canvasHits } from './fronts.js'; import { glassGeo, glassMat, indoors } from './glass.js'; import { Air } from './air.js'; import { Rays, skyTiles } from './rays.js';
-import { gripOf, coil, lash } from './wrap.js'; import { along, span, nearest, strung } from './strand.js';
+import { gripOf, coil, lash, clear } from './wrap.js'; import { along, span, nearest, strung } from './strand.js';
 import { roofs } from './street.js';
 import { Phone } from './phone.js';
 import { Squall } from './social.js';
@@ -310,7 +310,7 @@ class Game {
       // out it goes: quick at first, slowing as it lands
       const fly = l.fly || .1, k = Math.min(1, l.age / fly), end = V(e.x, e.y, e.z).lerp(a, 1 - k), full = end.distanceTo(a) || .01, still = l.loose || p.grounded && !p.sl && !l.body, len = k < 1 ? full : still ? l.max ? Math.max(full, Math.min(l.max, full * 1.35 + .3)) : full * 1.02 + .1 : !l.vr && l.age > .35 ? full : Math.max(full, Math.min(l.len, full * 1.5)), h = this.vr.on && this.inp.hands?.[i];
       const N = C.step(a, end, { dt, len, soft: k < 1, load: l.vr ? Math.max(l.max && p.grounded && full > l.max - .05 ? .75 : 0, l.tension || 0, 0) / (p.grounded && full > (l.max || 1e9) - .05 ? 1 : 45) : l.age > .35 ? .35 + p.speed / 90 : 0, vel: p.vel, hand: h ? { x: h.vx, y: h.vy, z: h.vz } : null, floor: p.grounded ? p.pos.y + .03 : -1e9 }), pts = k < 1 || !P.length ? [...foot, ...N.map(q => ({ ...q }))] : [...foot, ...N.map(q => ({ ...q })), ...[...P].reverse().slice(1), { x: l.x, y: l.y, z: l.z }], land = Math.min(1, Math.max(0, l.age - fly) / .16), slap = 1 + .45 * Math.sin(Math.PI * land) * (1 - land); l.last = foot.length ? pts.slice(foot.length) : pts;
-      const W = this.#wrap(l, l, k < 1 ? 0 : l.age - fly, pts[Math.max(0, pts.length - 8)] || a, l.body ? l.track : null, l.at); if (W.round && W.pts.length) pts.pop(); if (W.pts.length) pts.push(...W.pts);
+      const W = this.#wrap(l, l, k < 1 ? 0 : l.age - fly, pts[Math.max(0, pts.length - 8)] || a, l.body ? l.track : null, l.at); if (W.round && W.pts.length) clear(l.track, pts); if (W.pts.length) pts.push(...W.pts);
       this.#web(R, pts, 1 / Math.sqrt(1 + (l.stretch || 0) * 5), { loose: k < 1 ? .9 : Math.max(0, .9 - (l.age - fly) * 5) + (len > full * 1.01 ? .45 : .06), spray: k < 1 ? .15 + .6 * k : l.body ? 0 : W.pts.length ? slap * .4 : slap, n: k < 1 ? null : W.n || l.n, box: k < 1 ? null : W.box });
     }
     // a line you have let go stays on the wall, falls away and thins out to nothing
@@ -324,7 +324,7 @@ class Game {
       const busy = !free && c.loads?.length, len = free ? Math.max(d, c.len) : d, load = free ? d > c.len ? Math.min(1, .35 + (d - c.len)) : 0 : busy ? .7 : .35, N = S.C.step(a, b, { dt, len, load, vel: { x: -this.air.x * 1.6 + 1.6 * Math.sin(this.time * .7 + i), y: 0, z: -this.air.z * 1.6 + 1.6 * Math.cos(this.time * .53 + i * 2) }, floor: free ? .03 : -1e9 }), land = Math.min(1, S.t / .16), sp = land + .4 * Math.sin(Math.PI * land) * (1 - land);
       // a line between two walls: its own shape, bent by whatever is on it, with the string's shiver laid over that
       if (free) S.last = N.map(q => ({ x: q.x, y: q.y, z: q.z })); else { const U = N.map((_, k) => k / (n - 1)); for (const l of c.loads || []) if (l.u > .002 && l.u < .998) U.push(Math.max(0, l.u - .5 / d), l.u, Math.min(1, l.u + .5 / d)); U.sort((a, b) => a - b); S.last = U.slice(0, 48).map(u => { const q = along(c, u), f = Math.min(n - 2, u * (n - 1) | 0), t = u * (n - 1) - f, W = S.C.u; let k = 1; for (const l of c.loads || []) if (l.who) k = Math.min(k, Math.abs(u - l.u) * d / 1.2); for (const [o, x] of [['x', 0], ['y', 1], ['z', 2]]) q[o] += (W[f * 3 + x] * (1 - t) + W[f * 3 + 3 + x] * t) * k; return q; }); }
-      const L = S.last, WA = this.#wrap(S.wa ||= {}, { ...a, n: c.a.n }, S.t, L[Math.min(7, L.length - 1)], c.a.b, c.a.on), WB = this.#wrap(S.wb ||= {}, { ...b, n: c.b.n }, S.t, L[Math.max(0, L.length - 8)], c.b.b, c.b.on), all = WA.pts.length || WB.pts.length ? [...WA.pts.reverse(), ...L.slice(WA.round && WA.pts.length ? 1 : 0, WB.round && WB.pts.length ? -1 : undefined), ...WB.pts] : L;
+      const L = S.last, WA = this.#wrap(S.wa ||= {}, { ...a, n: c.a.n }, S.t, L[Math.min(7, L.length - 1)], c.a.b, c.a.on), WB = this.#wrap(S.wb ||= {}, { ...b, n: c.b.n }, S.t, L[Math.max(0, L.length - 8)], c.b.b, c.b.on), tidy = () => { let Q = L.slice(); if (WB.round && WB.pts.length) clear(c.b.b, Q); if (WA.round && WA.pts.length) Q = clear(c.a.b, Q.reverse()).reverse(); return Q; }, all = WA.pts.length || WB.pts.length ? [...WA.pts.reverse(), ...tidy(), ...WB.pts] : L;
       this.#web(m, all, 1.15, { loose: len > d * 1.03 ? .25 : .06, spray: c.b.b && WB.pts.length ? 0 : WB.pts.length ? sp * .4 : sp, n: WB.n || c.b.n || null, spray0: c.a.b && WA.pts.length ? 0 : WA.pts.length ? sp * .4 : sp, n0: WA.n || c.a.n || null, box: WB.box, box0: WA.box }); });
   }
   #web(m, pts, thin = 1, o = {}) { const vr = this.vr.on; m.draw(pts, (vr ? .0052 : .011) * thin, { loose: .1, ...o, spray: (o.spray || 0) * (vr ? .34 : .46), spray0: (o.spray0 || 0) * (vr ? .34 : .46) }); }
