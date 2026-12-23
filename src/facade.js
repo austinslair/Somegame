@@ -228,8 +228,11 @@ void main(){
   else {
     float road=any1?max(roadX,roadZ):0.;
     // pavement: poured slabs, no two alike, with joints, gum, stains and a worn granite kerb
-    vec2 sl=p/1.52,si=floor(sl),sf=min(fract(sl),1.-fract(sl))*1.52;float h=h21(si);vec3 walk=vec3(.25,.24,.225)*(.78+.34*h)*(.8+.4*big);{vec4 t=det((h>.5?p:p.yx)/2.+h*5.,1.);walk*=.42+1.16*t.b;walk*=mix(1.,.6+.55*t.a,near);bump=(h>.5?t.rg-.5:t.gr-.5)*.8;}walk*=1.-.55*(1.-clamp((min(sf.x,sf.y)-.006)/max(A,.006),0.,1.))*(1.-smoothstep(14.,60.,d));walk*=1.-.35*smoothstep(.62,.8,vn(p*.7+9.));{vec2 gq=p*1.9,gi=floor(gq);float gr=length(fract(gq)-vec2(h21(gi),h21(gi+5.))*.8-.1);walk*=1.-.4*step(.8,h21(gi+2.))*(1.-smoothstep(.03,.05,gr))*near;}
-    if(!any1)walk=mix(walk*.8,vec3(.07,.09,.036)*(.7+.6*vn(p*3.)),smoothstep(.45,.6,big));
+    vec2 sl=p/1.52,si=floor(sl),sf=min(fract(sl),1.-fract(sl))*1.52;float h=h21(si);vec3 walk=vec3(.25,.24,.225)*(.78+.34*h)*(.8+.4*big);{vec4 t=det((h>.5?p:p.yx)/2.+h*5.,1.);walk*=.42+1.16*t.b;walk*=mix(1.,.6+.55*t.a,near);bump=(h>.5?t.rg-.5:t.gr-.5)*.8;}walk*=1.-.55*(1.-clamp((min(sf.x,sf.y)-.006)/max(A,.006),0.,1.))*(1.-smoothstep(14.,60.,d));walk*=1.-(any1?.22:.1)*smoothstep(.5,.95,vn(p*.7+9.));{vec2 gq=p*1.9,gi=floor(gq);float gr=length(fract(gq)-vec2(h21(gi),h21(gi+5.))*.8-.1);walk*=1.-.4*step(.8,h21(gi+2.))*(1.-smoothstep(.03,.05,gr))*near;}
+    if(!any1){ // the riverside: paving, with lawns set out in it behind low stone kerbs
+      const vec2 BD=vec2(27.,19.);vec2 bi=floor(p/BD),bq=abs(p-(bi+.5)*BD)-vec2(8.6,5.2)+1.4;float bd=length(max(bq,0.))+min(max(bq.x,bq.y),0.)-1.4;
+      if(h21(bi+4.)>.42){float gr=clamp(-(bd+.24)/A+.5,0.,1.),kb=clamp((.12-abs(bd+.12))/A+.5,0.,1.);vec4 t=mix(det(p/1.3,2.),det(vec2(p.y,-p.x)/1.9,2.),smoothstep(.35,.65,vn(p*.3+3.)));vec3 lawn=mix(vec3(.036,.054,.016),vec3(.066,.082,.028),vn(p*.35)*.6+.4*vn(p*1.7))*(.35+1.3*t.b)*mix(1.,.5+.7*t.a,near);
+        walk*=1.-.4*smoothstep(.45,.0,bd)*step(0.,bd);walk=mix(walk,lawn,gr);bump=mix(bump,(t.rg-.5)*.9*mid,gr);float kj=1.-smoothstep(.006,.006+A,abs(fract((bq.x>bq.y?p.y:p.x)/1.2)-.5)*1.2);walk=mix(walk,vec3(.31,.3,.28)*(.8+.35*det(p/1.7,3.).b)*(1.-.5*kj*near),kb);}}
     float kx=step(9.,am.y),kz=step(15.,am.x);float kd=min(kx>.5?abs(am.x-15.):99.,kz>.5?abs(am.y-9.):99.);float ks=am.x>15.&&kx>.5||am.y>9.&&kz>.5?1.:-1.;
     if(any1&&road<.5){float kb=1.-clamp((kd-.24)/A+.5,0.,1.);float kj=step(.49,abs(fract((am.x>15.&&am.y<9.6?p.x:p.y)/2.4)-.5));walk=mix(walk,vec3(.3,.29,.275)*(.8+.35*vn(p*5.))*(1.-.5*kj*near),kb);}
     // the wall line: buildings stand 4 m in, and the pavement darkens towards them

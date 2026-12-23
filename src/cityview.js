@@ -18,22 +18,24 @@ import { CHUNK, NEXT, BRIDGE, landPolygons, isLand, rng } from './city.js';
 const waterMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vP.y=uSea;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
 varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2 p=vP.xz;float t=uTime;
   float k=1.-smoothstep(200.,2600.,d);
-  vec2 g=vec2(vn(p*.05+t*.12)-.5,vn(p*.05+7.-t*.1)-.5)*.16+vec2(vn(p*.32+t*.5)-.5,vn(p*.32+4.-t*.45)-.5)*.17*k+vec2(vn(p*1.6+t)-.5,vn(p*1.6+2.-t)-.5)*.1*(1.-smoothstep(30.,200.,d));
-  vec3 n=normalize(vec3(g.x,1.,g.y));vec3 r=reflect(V,n);r.y=abs(r.y);
+  // three sizes of the same wave pattern, turned against each other so that no repeat shows; far off they blur into a sheen
+  vec2 a=texture2D(uSwell,p*.0091+t*vec2(.007,.004)).rg-.5,b=texture2D(uSwell,vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)*.043+t*vec2(-.016,.021)).rg-.5,c0=texture2D(uSwell,vec2(p.x*.5+p.y*.866,-p.x*.866+p.y*.5)*.19+t*vec2(.05,.031)).rg-.5;
+  float ch=.7+.7*uAir.z;vec2 g=a*.17+vec2(b.x*.8+b.y*.6,-b.x*.6+b.y*.8)*.26*ch+vec2(c0.x*.5-c0.y*.866,c0.x*.866+c0.y*.5)*.24*ch*(1.-smoothstep(40.,260.,d));
+  vec3 n=normalize(vec3(g.x,1.,g.y));vec3 r=reflect(V,n);r.y=abs(r.y)+.05*(1.-k*.6);r=normalize(r);
   float f=.04+.96*pow(1.-clamp(dot(-V,n),0.,1.),4.);vec3 deep=mix(vec3(.018,.06,.065),vec3(.03,.1,.1),vn(p*.01))*(uAmb+.25*uSunCol+.05);
   float sh=sunLit(vec3(vP.x,2.,vP.z),vec3(0.));
-  vec3 col=mix(deep,clouds(skyBase(r),normalize(vec3(r.x,max(r.y,.03),r.z)))*.92,f)+pow(max(dot(r,uSun),0.),160.)*uSunCol*2.*sh;
+  vec3 col=mix(deep,clouds(skyBase(r),normalize(vec3(r.x,max(r.y,.03),r.z)))*.92,f)+(pow(max(dot(r,uSun),0.),220.)*2.2+pow(max(dot(r,uSun),0.),34.)*.1)*uSunCol*sh*mix(1.,2.,uNight);
   col=fogged(col,vP);float alpha=1.;${END}}`);
 
 const skyMat = () => mat(`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(position*5000.+cameraPosition,1.);gl_Position=p.xyww;}`, `
 varying vec3 vD;
 void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
-  float s=max(dot(d,uSun),0.);vec3 disc=uSunCol*smoothstep(.99955,.9998,s)*5.;
-  if(uNight>.5){float m=smoothstep(.99935,.99945,s);vec3 mr=normalize(cross(uSun,vec3(0.,1.,0.)));vec2 mp=vec2(dot(d,mr),dot(d,cross(mr,uSun)))*70.;disc=vec3(.95,.97,1.)*m*(.62+.4*vn(mp*1.4+3.))+vec3(.2,.26,.4)*pow(s,500.)*.7;}
+  float s=max(dot(d,uSun),0.),face=0.;vec3 disc=uSunCol*smoothstep(.99955,.9998,s)*5.;
+  if(uNight>.5){float on=smoothstep(.5,.9,uNight);disc=vec3(.2,.26,.4)*(pow(s,900.)*.5+pow(s,90.)*.12)*on;if(s>.9985){vec3 mr=normalize(cross(uSun,vec3(0.,1.,0.)));vec2 mp=vec2(dot(d,mr),dot(d,cross(mr,uSun)))/.036;vec4 mt=texture2D(uMoon,mp*.5+.5);if(max(abs(mp.x),abs(mp.y))<1.){face=mt.a*on;col*=1.-face;disc=mix(disc,pow(mt.rgb,vec3(1.7))*vec3(.8,.83,.9)*.62+.006,mt.a*on);}}}
   col+=disc*(1.-uRain);
   if(d.y>.01){vec2 q=d.xz/(d.y+.12);
     vec2 sg=d.xz/(1.+d.y)*300.;vec2 sc=floor(sg);float sh1=h21(sc);vec2 so=fract(sg)-.5-(vec2(h21(sc+7.),h21(sc+13.))-.5)*.6;float st=step(.985,sh1)*smoothstep(.16*h11(sh1*99.)+.05,.0,length(so))*(.55+.45*sin(uTime*(1.+3.*h11(sh1*7.))+sh1*90.));
-    float mw=exp(-pow(dot(d,normalize(vec3(.6,.25,-.75)))*3.4,2.));col+=(st*(1.3+mw)*mix(vec3(.8,.9,1.),vec3(1.,.85,.7),h11(sh1*31.))+vec3(.05,.05,.075)*mw*(.4+.8*vn(d.xz*9.)))*uStars*smoothstep(.03,.28,d.y);
+    float mw=exp(-pow(dot(d,normalize(vec3(.6,.25,-.75)))*3.4,2.));col+=(st*(1.3+mw)*mix(vec3(.8,.9,1.),vec3(1.,.85,.7),h11(sh1*31.))+vec3(.05,.05,.075)*mw*(.4+.8*vn(d.xz*9.)))*uStars*(1.-face)*smoothstep(.03,.28,d.y);
 }
   col=clouds(col,d);
   col=mistSky(col,d);float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });

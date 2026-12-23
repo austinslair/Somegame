@@ -8,7 +8,7 @@ export const U = {
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
   uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 }, uMist: { value: .0008 }, uClA: { value: null }, uClB: { value: null }, uWx: { value: null }, uClK: { value: 0 }, uClT: { value: new THREE.Vector2() },
   uPL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color(1, .62, .3)) }, uExp: { value: 1 },
-  uDet: { value: null }, uNz: { value: null }, uPLn: { value: 4 }, uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector4(1, 0, .3, 0) },
+  uDet: { value: null }, uNz: { value: null }, uPLn: { value: 4 }, uShadow: { value: null }, uCells: { value: null }, uMoon: { value: null }, uSwell: { value: null }, uCam: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector4(1, 0, .3, 0) },
 };
 
 // The surface tiles (detail.js): a flat grey stands in until the worker has them ready
@@ -18,7 +18,7 @@ U.uDet.value = tiles({ data: new Uint8Array(24).map((_, i) => i >= 20 ? [255, 25
 if (typeof Worker !== 'undefined') try { const w = new Worker(new URL('./detail-worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const o = U.uDet.value; U.uDet.value = tiles(e.data); o.dispose(); w.terminate(); }; w.onerror = () => w.terminate(); } catch { /* the plain tiles stay */ }
 
 export const COMMON = /* glsl */`
-uniform sampler2DArray uDet;uniform sampler2D uNz;uniform float uPLn;uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
+uniform sampler2DArray uDet;uniform sampler2D uNz;uniform float uPLn;uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uMoon,uSwell,uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
 uniform vec4 uAir;   // which way it blows, how hard, and how far it has blown
 vec4 det(vec2 u,float l){return texture(uDet,vec3(u,l));}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}

@@ -50,7 +50,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Sling with a strung web | Carry something onto the line with F, back away, F or click to let go | Same | Hold a thing against the line, step back, open your hand |
 | Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold. Look down for speed, up to climb | A, hold | A, hold. Arms wide, tip them to turn |
-| Reel a web in or out | | | with a web out, right stick up or down |
+| Reel a web, or a thing on the end of it, in or out | | | with a web out, right stick up or down |
 | Dive | C | RB | right stick down, with no web out |
 | Slide on the ground | | | only while flipping: press the right stick, lie down on the move |
 | Climb over a roof edge | | | grip the edge, pull yourself up |

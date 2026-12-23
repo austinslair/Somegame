@@ -3,28 +3,31 @@
 // is done on the graphics chip, with most of the detail near your hands.
 import * as THREE from 'three';
 import { mat, END } from './shading.js';
-export const MAXP = 48;
+export const MAXP = 80;
 const SPOKES = 11, RINGS = 3, HAIRS = 70;
 let shared = null;
 function geometry() {
   if (shared) return shared; const v = [], ix = [], tube = (id, rows, sides) => { const o = v.length / 3; for (let i = 0; i <= rows; i++) for (let k = 0; k <= sides; k++) v.push(i / rows, k / sides * Math.PI * 2, id); for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) { const a = o + i * (sides + 1) + k, b = a + sides + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } };
-  tube(0, 90, 5); for (let s = 1; s < 4; s++) tube(s, 260, 5); for (let i = 0; i < SPOKES; i++) tube(10 + i, 9, 4); for (let i = 0; i < RINGS; i++) tube(30 + i, SPOKES * 4, 3); for (let i = 0; i < SPOKES; i++) tube(120 + i, 7, 3); for (let i = 0; i < RINGS; i++) tube(140 + i, SPOKES * 3, 3);
+  tube(0, 90, 5); for (let s = 1; s < 4; s++) tube(s, 260, 5); for (let i = 0; i < SPOKES; i++) tube(10 + i, 14, 4); for (let i = 0; i < RINGS; i++) tube(30 + i, SPOKES * 4, 3); for (let i = 0; i < SPOKES; i++) tube(120 + i, 7, 3); for (let i = 0; i < RINGS; i++) tube(140 + i, SPOKES * 3, 3);
   for (let i = 0; i < HAIRS; i++) { const o = v.length / 3; for (let c = 0; c < 4; c++) v.push((i + .5) / HAIRS, c, 40 + i); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   shared = new THREE.BufferGeometry(); shared.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); shared.setIndex(ix); return shared;
 }
 const VS = /* glsl */`
-uniform vec4 uP[${MAXP}];uniform float uN,uW,uLoose,uSpray;uniform vec3 uRef,uA,uNrm,uDir,uA0,uN0,uD0;uniform float uSpray0;vec3 gA,gN,gD;float gS;varying vec3 vN,vQ,vW;varying vec3 vT;varying float vO;
+uniform vec4 uP[${MAXP}];uniform float uN,uW,uLoose,uSpray;uniform vec3 uRef,uA,uNrm,uDir,uA0,uN0,uD0;uniform float uSpray0;uniform vec3 uLo,uHi,uLo0,uHi0;vec3 gLo,gHi;vec3 gA,gN,gD;float gS;varying vec3 vN,vQ,vW;varying vec3 vT;varying float vO;
 const float A0=.45;
 // a point L metres along the line, and which way the line runs there
 vec3 along(float L,out vec3 T){int n=int(uN),i=0;for(int j=1;j<${MAXP - 1};j++){if(j>=n-1||uP[j].w>L)break;i=j;}vec4 a=uP[i],b=uP[i+1],o=uP[max(i-1,0)],e=uP[min(i+2,n-1)];float s=max(b.w-a.w,1e-5),u=clamp((L-a.w)/s,0.,1.);
   T=b.xyz-a.xyz;vec3 q=u<.5?a.xyz-o.xyz:e.xyz-b.xyz;if(dot(q,q)>1e-10&&dot(q,T)>0.)T=mix(normalize(T),normalize(q),abs(u-.5));T=normalize(T+1e-7);return mix(a.xyz,b.xyz,u);}
 // spoke number id of the web on the wall, from where it leaves the line (0) to its foot (1)
+vec3 lie(vec3 p){vec3 w=abs(gN);if(gHi.x<gLo.x||max(w.x,max(w.y,w.z))<.9)return p;float dep=dot(gHi-gLo,w);vec3 o=max(p-gHi,0.)*(1.-w),u=max(gLo-p,0.)*(1.-w),e=max(o,u);float m=max(e.x,max(e.y,e.z));if(m<1e-5)return p;
+  vec3 k=step(m-1e-6,e),s=k*(step(u,o)*2.-1.);float ax=dot(k,vec3(1.));if(ax>1.5){k=k.x>.5?vec3(1,0,0):vec3(0,1,0);s*=k;}float h=max(dot(p-gA,gN),.004);vec3 r=mix(p,mix(gLo,gHi,step(0.,s)),k);r-=gN*dot(r-gA,gN);
+  if(m<dep)return r+s*h-gN*m;return r-gN*(dep+h)-s*min(m-dep,dot(gHi-gLo,k));}
 vec3 spoke(float id,float t){float h=h11(id*7.3+floor(gA.x*3.)+floor(gA.z*3.)),g=(id+h*.45)*6.2832/${SPOKES}.;vec3 x=normalize(abs(gN.y)>.8?vec3(1,0,0)-gN*gN.x:cross(vec3(0,1,0),gN)),y=cross(gN,x);
   vec3 s=gA+(x*cos(g)+y*sin(g))*gS*(.75+.5*h11(id+floor(gA.y*3.)))+gN*.008,ap=gA+gD*gS*.75,m=mix(ap,gA+gN*gS*.16,.72);return mix(mix(ap,m,t),mix(m,s,t),t);}
-void main(){float t=position.x,an=position.y,k=position.z;gA=uA;gN=uNrm;gD=uDir;gS=uSpray;if(k>119.){k-=110.;gA=uA0;gN=uN0;gD=uD0;gS=uSpray0;}vec3 p,T,ct=vec3(0.);float L=0.,r=0.,tot=uP[int(uN)-1].w,hair=0.;
+void main(){float t=position.x,an=position.y,k=position.z;gA=uA;gN=uNrm;gD=uDir;gS=uSpray;gLo=uLo;gHi=uHi;if(k>119.){gLo=uLo0;gHi=uHi0;k-=110.;gA=uA0;gN=uN0;gD=uD0;gS=uSpray0;}vec3 p,T,ct=vec3(0.);float L=0.,r=0.,tot=uP[int(uN)-1].w,hair=0.;
   if(k<9.){L=A0*(pow(1.+tot/A0,t)-1.);p=along(L,T);}
-  else if(k<29.){float id=k-10.;p=spoke(id,t);T=normalize(spoke(id,t+.02)-spoke(id,t-.02)+1e-6);L=t*gS*2.;}
-  else if(k<39.){float f=.52+.19*(k-30.),q=t*${SPOKES}.,i=floor(min(q,${SPOKES}.-.001)),u=q-i;vec3 a=spoke(i,f),b=spoke(mod(i+1.,${SPOKES}.),f),c=spoke(i,f-.1);p=mix(a,b,u)+(gA-mix(a,b,u))*.1*4.*u*(1.-u)*step(.001,gS);T=normalize(b-a+1e-6);L=t*gS*4.;}
+  else if(k<29.){float id=k-10.;p=lie(spoke(id,t));T=normalize(lie(spoke(id,t+.02))-lie(spoke(id,t-.02))+1e-6);L=t*gS*2.;}
+  else if(k<39.){float f=.52+.19*(k-30.),q=t*${SPOKES}.,i=floor(min(q,${SPOKES}.-.001)),u=q-i;vec3 a=spoke(i,f),b=spoke(mod(i+1.,${SPOKES}.),f),c=spoke(i,f-.1);p=mix(a,b,u)+(gA-mix(a,b,u))*.1*4.*u*(1.-u)*step(.001,gS);p=lie(p);T=normalize(lie(b)-lie(a)+1e-6);L=t*gS*4.;}
   else {float id=k-40.;L=A0*(pow(1.+min(tot,9.)/A0,fract(t+h11(id)*.02))-1.);p=along(L,T);hair=1.;}
   float d=distance(p,cameraPosition),w=uW*(1.+min(d,140.)*.04);
   vec3 S=normalize(cross(T,uRef)+1e-6),B=cross(S,T);
@@ -52,15 +55,17 @@ void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vQ),T=normalize(vW);
   col+=a*(.03+.1*uNight);col=fogged(col,vQ);float alpha=1.;${END}}`;
 export class Web {
   constructor(scene) {
-    this.u = { uP: { value: Array.from({ length: MAXP }, () => new THREE.Vector4()) }, uN: { value: 2 }, uW: { value: .006 }, uLoose: { value: 0 }, uSpray: { value: 0 }, uRef: { value: new THREE.Vector3(1, 0, 0) }, uA: { value: new THREE.Vector3() }, uNrm: { value: new THREE.Vector3(0, 0, 1) }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uSpray0: { value: 0 }, uA0: { value: new THREE.Vector3() }, uN0: { value: new THREE.Vector3(0, 0, 1) }, uD0: { value: new THREE.Vector3(0, 0, 1) } };
+    this.u = { uP: { value: Array.from({ length: MAXP }, () => new THREE.Vector4()) }, uN: { value: 2 }, uW: { value: .006 }, uLoose: { value: 0 }, uSpray: { value: 0 }, uRef: { value: new THREE.Vector3(1, 0, 0) }, uA: { value: new THREE.Vector3() }, uNrm: { value: new THREE.Vector3(0, 0, 1) }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uSpray0: { value: 0 }, uA0: { value: new THREE.Vector3() }, uLo: { value: new THREE.Vector3(1, 1, 1) }, uHi: { value: new THREE.Vector3() }, uLo0: { value: new THREE.Vector3(1, 1, 1) }, uHi0: { value: new THREE.Vector3() }, uN0: { value: new THREE.Vector3(0, 0, 1) }, uD0: { value: new THREE.Vector3(0, 0, 1) } };
     this.mesh = new THREE.Mesh(geometry(), mat(VS, FS, { uniforms: this.u, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.visible = false; scene.add(this.mesh);
   }
   set visible(v) { this.mesh.visible = v; }
   // pts run from the hand to the anchor. `spray` is the reach of the gripping filaments, `n` the surface they lie on
-  draw(pts, w, { loose = 0, spray = 0, n = null, spray0 = 0, n0 = null } = {}) {
+  draw(pts, w, { loose = 0, spray = 0, n = null, spray0 = 0, n0 = null, box = null, box0 = null } = {}) {
+    if (pts.length > MAXP) { const cut = pts.length - MAXP, m = pts.length >> 1; pts = pts.filter((_, i) => !(i > m - cut && i < m + cut && (i - m + cut) % 2)); }
     const u = this.u, P = u.uP.value, N = Math.min(MAXP, pts.length), a = pts[0], z = pts[N - 1], y = pts[N - 2]; let L = 0;
     for (let i = 0; i < N; i++) { const q = pts[i]; if (i) { const o = pts[i - 1]; L += Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z); } P[i].set(q.x, q.y, q.z, L); }
     u.uN.value = N; u.uW.value = w; u.uLoose.value = loose; u.uSpray.value = spray; u.uA.value.copy(z); const d = u.uDir.value.set(y.x - z.x, y.y - z.y, y.z - z.z); if (d.lengthSq() < 1e-8) d.set(0, 0, 1); d.normalize(); if (n && (n.x || n.y || n.z)) u.uNrm.value.set(n.x, n.y, n.z); else u.uNrm.value.copy(d);
+    for (const [b, x, y] of [[box, u.uLo, u.uHi], [box0, u.uLo0, u.uHi0]]) if (b) { x.value.set(...b.lo); y.value.set(...b.hi); } else { x.value.set(1, 1, 1); y.value.set(0, 0, 0); }
     u.uSpray0.value = spray0; if (spray0) { const o = pts[1]; u.uA0.value.copy(a); u.uD0.value.set(o.x - a.x, o.y - a.y, o.z - a.z).normalize(); if (n0 && (n0.x || n0.y || n0.z)) u.uN0.value.set(n0.x, n0.y, n0.z); else u.uN0.value.copy(u.uD0.value); }
     const x = Math.abs(z.x - a.x), Y = Math.abs(z.y - a.y), Z = Math.abs(z.z - a.z); u.uRef.value.set(+(x <= Y && x <= Z), +(Y < x && Y <= Z), +(Z < x && Z < Y)); this.mesh.visible = true;
   }

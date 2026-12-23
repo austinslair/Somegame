@@ -67,19 +67,33 @@ export class Player {
     return best;
   }
   // Bending. A line that meets a building wraps the corner: the corner becomes the point you swing from, and it unwraps when you come back.
+  // Lines go round things. Each corner remembers which way the line turned there, so it can be wound round and round a beam, over the top and under
+  // again, and comes off only by going back the other way.
   #bend(l, x, y, z) {
-    const c = this.city, last = () => l.pts.length ? l.pts[l.pts.length - 1] : l, see = (q, slack = .35) => { const dx = q.x - x, dy = q.y - y, dz = q.z - z, d = len3(dx, dy, dz); if (d < .6) return { clear: true }; const h = c.ray(x, y, z, dx / d, dy / d, dz / d, d); return { clear: !h || h.t > d - slack || h.o < 0, h, d }; };
     if (l.body) { l.pts.length = 0; return; }
-    if (l.pts.length) { const a = last(), b = l.pts[l.pts.length - 2] || l; if (see(b).clear) { l.pts.pop(); l.len += len3(b.x - a.x, b.y - a.y, b.z - a.z); l.min = Math.max(l.min || 0, l.len * .8); } }
-    if (l.pts.length < 6) {
-      const A = last(), s = see(A, .5); if (!s.clear) {
-        const b = c.cb, o = s.h.o, lo = [b[o], b[o + 1], b[o + 2]], hi = [b[o + 3], b[o + 4], b[o + 5]], P = [x, y, z], Q = [A.x, A.y, A.z], ax = s.h.nx ? 0 : s.h.ny ? 1 : 2, sg = [s.h.nx, s.h.ny, s.h.nz][ax], hit = [s.h.x, s.h.y, s.h.z]; let best = null, bd = 1e9;
-        // the edges round the face it ran into: pick the shortest way past
-        for (let e = 0; e < 3; e++) if (e !== ax) for (const u of [-1, 1]) { if (e === 1 && u < 0) continue; const q = hit.slice(); q[ax] = sg > 0 ? hi[ax] + .07 : lo[ax] - .07; q[e] = u > 0 ? hi[e] + .07 : lo[e] - .07; const f = 3 - ax - e, t = len3(P[0] - q[0], P[1] - q[1], P[2] - q[2]), w = len3(Q[0] - q[0], Q[1] - q[1], Q[2] - q[2]); q[f] = P[f] + (Q[f] - P[f]) * t / (t + w); const L = len3(P[0] - q[0], P[1] - q[1], P[2] - q[2]) + len3(Q[0] - q[0], Q[1] - q[1], Q[2] - q[2]); if (L < bd) { bd = L; best = { x: q[0], y: q[1], z: q[2], nx: ax === 0 ? sg : e === 0 ? u : 0, ny: ax === 1 ? sg : e === 1 ? u : 0, nz: ax === 2 ? sg : e === 2 ? u : 0 }; } }
-        if (best && len3(best.x - A.x, best.y - A.y, best.z - A.z) > .3) { const w = len3(best.x - A.x, best.y - A.y, best.z - A.z); if (bd < s.d * 1.6 + 6) { l.pts.push(best); l.len = Math.max(1.2, l.len - w); l.min = Math.min(l.min ?? 6, l.len); this.emit('bend'); } }
-      }
+    const c = this.city, P = [x, y, z], arr = q => [q.x, q.y, q.z], side = (q, a, f) => { const u = (f + 1) % 3, v = (f + 2) % 3, Q = arr(q), A = arr(a); return (A[u] - Q[u]) * (P[v] - A[v]) - (A[v] - Q[v]) * (P[u] - A[u]); };
+    const see = (q, slack) => { const dx = q.x - x, dy = q.y - y, dz = q.z - z, d = len3(dx, dy, dz); if (d < .6) return { clear: true, d }; const h = c.ray(x, y, z, dx / d, dy / d, dz / d, d); return { clear: !h || h.t > d - slack || h.o < 0, h, d }; };
+    for (let k = 0; k < 3 && l.pts.length; k++) {
+      const a = l.pts[l.pts.length - 1], q = l.pts[l.pts.length - 2] || l, w = len3(q.x - a.x, q.y - a.y, q.z - a.z), e = len3(x - a.x, y - a.y, z - a.z) || 1, back = side(q, a, a.f) * a.s < -.004 * w * e, turn = ((a.x - q.x) * (x - a.x) + (a.y - q.y) * (y - a.y) + (a.z - q.z) * (z - a.z)) / (w * e || 1);
+      if (!back && !(turn > -.8 && see(q, .35).clear)) break; l.pts.pop(); l.len += w; if (l.max != null) l.max += w; l.min = Math.max(l.min || 0, l.len * .8);
     }
-    const e = last(); l.ax = e.x; l.ay = e.y; l.az = e.z;
+    for (let k = 0; k < 2 && l.pts.length < 24; k++) {
+      const A = l.pts[l.pts.length - 1] || l, s = see(A, k || l.pts.length ? .12 : .5); if (s.clear) break;
+      const b = c.cb, o = s.h.o, lo = [b[o], b[o + 1], b[o + 2]], hi = [b[o + 3], b[o + 4], b[o + 5]], Q = arr(A), ax = s.h.nx ? 0 : s.h.ny ? 1 : 2, sg = [s.h.nx, s.h.ny, s.h.nz][ax], hit = [s.h.x, s.h.y, s.h.z]; let best = null, bd = 1e9;
+      // the edges round the face it ran into: the shortest way past, but never back the way it came round this same thing
+      for (let e = 0; e < 3; e++) if (e !== ax) for (const u of [-1, 1]) {
+        if ((e === 1 && u < 0 || ax === 1 && sg < 0) && lo[1] < 1) continue; const q = hit.slice(); q[ax] = sg > 0 ? hi[ax] + .05 : lo[ax] - .05; q[e] = u > 0 ? hi[e] + .05 : lo[e] - .05; const f = 3 - ax - e, t = len3(P[0] - q[0], P[1] - q[1], P[2] - q[2]), w = len3(Q[0] - q[0], Q[1] - q[1], Q[2] - q[2]); q[f] = P[f] + (Q[f] - P[f]) * t / (t + w || 1);
+        if (e === 1 && u < 0) { let n = 0; c.query(q[0] - .01, q[1] - .01, q[2] - .01, q[0] + .01, q[1] + .01, q[2] + .01, () => n++); if (n) continue; }
+        const L = len3(P[0] - q[0], P[1] - q[1], P[2] - q[2]) + len3(Q[0] - q[0], Q[1] - q[1], Q[2] - q[2]); if (L >= bd) continue; const g = { x: q[0], y: q[1], z: q[2], nx: ax === 0 ? sg : e === 0 ? u : 0, ny: ax === 1 ? sg : e === 1 ? u : 0, nz: ax === 2 ? sg : e === 2 ? u : 0, f, o, lo, hi }; g.s = Math.sign(side(A, g, f)) || 1;
+        const near = i => A.lo && A.lo[i] < hi[i] + .3 && A.hi[i] > lo[i] - .3; if (A.f === f && A.s !== g.s && (A.o === o || near((f + 1) % 3) && near((f + 2) % 3))) continue; bd = L; best = g; }
+      if (!best) break; const w = len3(best.x - A.x, best.y - A.y, best.z - A.z); if (w < .08 || bd > s.d * 1.6 + 6 || l.pts.length > 5 && l.len - w < 1.6) break;
+      l.pts.push(best); l.len = Math.max(1.2, l.len - w); if (l.max != null) l.max = Math.max(1.2, l.max - w); l.min = Math.min(l.min ?? 6, l.len); this.emit('bend');
+    }
+    const e = l.pts[l.pts.length - 1] || l; l.ax = e.x; l.ay = e.y; l.az = e.z;
+  }
+  // Over the top: swinging fast on a tight line, the last of the way up is made a little easier, so a good run takes you right round
+  #loop(dt) {
+    if (this.grounded) return; const p = this.pos, v = this.vel; for (const l of this.lines) { if (!l.on || l.body || !l.bond) continue; const x = p.x - l.ax, y = p.y + 1.4 - l.ay, z = p.z - l.az, d = len3(x, y, z); if (d < 1 || d < l.len * .9 || y < -d * .35) continue; const s = this.speed, r = (v.x * x + v.y * y + v.z * z) / d, t = Math.sqrt(Math.max(0, s * s - r * r)); if (t < 6) continue; const k = Math.min(1, (t - 6) / 5) * Math.min(1, (y / d + .35) * 1.8) * 12.5 * dt; v.y += k; return; }
   }
   attach(i, h, stay = false) {
     if (this.stick && !stay) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
@@ -365,6 +379,7 @@ export class Player {
   }
 
   move(dt) {
+    this.#loop(dt);
     const v = this.vel, p = this.pos, dist = this.speed * dt, n = Math.max(1, Math.ceil(dist / (this.tilted ? .13 : .3))), h = dt / n, was = this.grounded;
     this.rad = this.tilted || this.climbing || this.city.narrow(p) ? BR : Math.min(R, this.rad + dt * .9);   // room to stand up again beside a wall
     this.grounded = false; this.onG = was && v.y <= 1.2; let fall = v.y;

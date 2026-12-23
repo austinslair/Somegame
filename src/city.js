@@ -473,7 +473,7 @@ export class City {
     // Only what a body or a line can touch, and what casts a shadow. Everything you see is modelled in bridge.js to the same numbers.
     const F = (x0, y0, z0, x1, y1, z1) => { this.solid(x0, y0, z0, x1, y1, z1); if (y1 > 6) this.heights.push(x0, z0, x1, z1, y1); };
     this.box(B.x1, B.y - 2.2, B.z - B.half, B.x2, B.y - .02, B.z + B.half, dk, 0); this.solid(B.x1, B.y - .5, B.z - B.half, B.x2, B.y, B.z + B.half);
-    for (const s of [-1, 1]) { this.solid(B.x1, B.y, B.z + s * B.half - .3, B.x2, B.y + 1.1, B.z + s * B.half + .3); this.solid(B.x1, B.y - 7.5, B.z + s * 14.1 - .35, B.x2, B.y - 6.8, B.z + s * 14.1 + .35); }
+    for (const s of [-1, 1]) { this.solid(B.x1, B.y, B.z + s * B.half - .05, B.x2, B.y + 1.09, B.z + s * B.half + .05); this.solid(B.x1, B.y + 1.09, B.z + s * B.half - .065, B.x2, B.y + 1.245, B.z + s * B.half + .065); this.solid(B.x1, B.y - 7.5, B.z + s * 14.1 - .35, B.x2, B.y - 6.8, B.z + s * 14.1 + .35); }
     for (const x of [B.t1, B.t2]) {
       for (const s of [-1, 1]) { for (const [a, b, hx, hz] of BRIDGE_LEG) F(x - hx, a, B.z + s * 17 - hz, x + hx, b, B.z + s * 17 + hz); this.solid(x - 3.2, B.top, B.z + s * 17 - 2.7, x + 3.2, B.top + 3.6, B.z + s * 17 + 2.7); }
       for (const [y, h] of [[12, 6], [60, 6], [94, 6], [124, 8]]) F(x - 2.1, y, B.z - 14, x + 2.1, y + h, B.z + 14);
@@ -731,6 +731,8 @@ export class City {
 
   // ---- spatial index
   #index() {
+    // lamp posts and signal poles: thin enough to catch a line and swing round
+    for (const c of this.chunks.values()) for (const k of ['posts', 'signals']) for (let q = 0; q < c[k].length; q += 4) { const [x, y, z] = [c[k][q], c[k][q + 1], c[k][q + 2]]; this.col.push(x - .08, y, z - .08, x + .08, y + (k === 'posts' ? 6.1 : 5), z + .08); }
     this.cb = new Float32Array(this.col); this.col = null;
     this.n = this.cb.length / 6;
     this.G = 45; this.gx = -1400; this.gz = -4200; this.gw = Math.ceil(5900 / this.G); this.gh = Math.ceil(8400 / this.G);
