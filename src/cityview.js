@@ -1,6 +1,6 @@
 // Draws the city. Each 540 m chunk is one instanced draw for buildings and one for street-level detail.
 import * as THREE from 'three';
-import { mat, merge, mergeRaw, weld, coarse, M, END, U, litMaterial } from './shading.js';
+import { lighten, mat, merge, mergeRaw, weld, coarse, M, END, U, litMaterial } from './shading.js';
 import { bike, DECOR } from './props.js';
 import { carGeo, CAR_V, CAR_F } from './cars.js';
 import { letters } from './signs.js';
@@ -84,7 +84,7 @@ export class CityView {
   constructor(scene, city, quality) {
     this.city = city; this.group = new THREE.Group(); scene.add(this.group);
     this.matB = buildingMat(); this.chunks = [];
-    const cube = new THREE.BoxGeometry(1, 1, 1);
+    const cube = new THREE.BoxGeometry(1, 1, 1); { const a = [...cube.index.array]; cube.setIndex([...a.slice(0, 18), ...a.slice(24), ...a.slice(18, 24)]); }   // undersides last, so that far blocks can leave them out
     const make = (arr, c, top) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = cube.index; g.setAttribute('position', cube.attributes.position); g.setAttribute('normal', cube.attributes.normal);
       const b = new THREE.InstancedInterleavedBuffer(new Float32Array(arr), 11);
@@ -113,7 +113,7 @@ export class CityView {
 
     // small stuff is sorted into finer squares, so a headset only draws what is close enough to see
     this.fine = []; const FS = 180, split = (key, n, sort) => { for (const c of city.chunks.values()) { const A = c[key]; for (let i = 0; i < A.length; i += n) { const k = Math.floor(A[i] / FS) + ',' + Math.floor(A[i + 2] / FS); (sort.get(k) || sort.set(k, []).get(k)).push(...A.slice(i, i + n)); } } }, N = new Map(), T = new Map(); split('near', 11, N); split('trees', 4, T);
-    for (const [S, near] of [[N, true], [T, false]]) for (const [k, arr] of S) { const [i, j] = k.split(',').map(Number), o = { x: (i + .5) * FS, z: (j + .5) * FS, near }; if (near) { let top = 0; for (let q = 0; q < arr.length; q += 11) top = Math.max(top, arr[q + 1]); o.m = [make(arr, o, top + 8)]; o.m[0].geometry.boundingSphere.radius = Math.hypot(150, 150, top / 2 + 10); } else { o.m = [inst(arr, treeG, treeM, o, 14)]; o.m[0].boundingSphere.radius = 150; o.dark = treeShade(arr, o, this.group); } this.fine.push(o); }
+    for (const [S, near] of [[N, true], [T, false]]) for (const [k, arr] of S) { const [i, j] = k.split(',').map(Number), o = { x: (i + .5) * FS, z: (j + .5) * FS, near }; if (near) { let top = 0; const big = [], bit = []; for (let q = 0; q < arr.length; q += 11) { top = Math.max(top, arr[q + 1]); const b = arr.slice(q, q + 11); (Math.max(b[3], b[4], b[5]) > 5 || b[9] === 7 ? big : bit).push(...b); } o.m = [make(big, o, top + 8)]; if (bit.length) { o.bit = make(bit, o, top + 8); o.bit.geometry.boundingSphere.radius = Math.hypot(150, 150, top / 2 + 10); } o.m[0].geometry.boundingSphere.radius = Math.hypot(150, 150, top / 2 + 10); } else { o.m = [inst(arr, treeG, treeM, o, 14)]; o.m[0].boundingSphere.radius = 150; o.dark = treeShade(arr, o, this.group); } this.fine.push(o); }
 
     // land, sea, sky
     const gm = groundMat();
@@ -138,9 +138,10 @@ export class CityView {
   }
   #sortLods(p, look) {
     const t = U.uTime.value, R = [55, 110, 190][this.q ?? 2]; for (const l of this.lods) {
-      const N = l.m.userData.full, F = l.f.geometry, T = l.t?.geometry, W = l.u?.geometry, H = (!this.q || l.always) && l.h?.geometry, G = [N, F, H, T, W], n = [0, 0, 0, 0, 0], lite = T && !this.q && !l.car, r1 = l.car ? [19, 34, 55][this.q] : lite ? 18 : R, r2 = l.car ? [58, 120, 220][this.q] : lite ? 46 : this.q === 1 ? 190 : 320, rh = l.car ? [8.5, 13, 18][this.q] : lite ? 7 : 17, nh = H ? Math.min(l.h.userData.n, l.car ? [1, 3, 5][this.q] : lite ? 2 : 9) : 0;
+      const N = l.m.userData.full, F = l.f.geometry, T = l.t?.geometry, W = l.u?.geometry, H = (!this.q || l.always) && l.h?.geometry, G = [N, F, H, T, W], n = [0, 0, 0, 0, 0], lite = T && !this.q && !l.car, r1 = l.car ? [12, 34, 55][this.q] : lite ? 11 : R, r2 = l.car ? [40, 120, 220][this.q] : lite ? 30 : this.q === 1 ? 190 : 320, rh = l.car ? [0, 13, 18][this.q] : lite ? 5 : 17, nh = H ? Math.min(l.h.userData.n, l.car ? [1, 3, 5][this.q] : lite ? 2 : 9) : 0;
       for (let i = 0; i < l.max; i++) {
         const o = l.set[i], e = l.where(o, p, t), hid = lite && look && e > 2.5 && AT[0] * look.x + AT[1] * look.z < e * .1;   // behind you: kept, but only as a light shape, in case you turn
+        if (l.car && !this.q && e > (this.trimmed ? 170 : 270)) continue;   // a car that far down the avenue is a few dots
         const k = hid || lite && e > 105 ? 4 : H && e < rh && n[2] < nh ? 2 : e < r1 ? 0 : T && e > r2 ? 3 : 1, g = G[k], j = n[k]++; g.attributes.iA.setXYZW(j, o[0], o[1], o[2], o[3]); g.attributes.iB.setXY(j, o[4], o[5]); }
       N.instanceCount = l.m.userData.lite.instanceCount = n[0]; F.instanceCount = n[1]; if (l.h) { l.h.visible = n[2] > 0; l.h.geometry.instanceCount = n[2]; } if (T) { l.t.visible = n[3] > 0; T.instanceCount = n[3]; if (W) { l.u.visible = n[4] > 0; W.instanceCount = n[4]; } }
       G.forEach((g, k) => { if (g && n[k]) for (const a of ['iA', 'iB']) { const A = g.attributes[a]; A.clearUpdateRanges(); A.addUpdateRange(0, n[k] * A.itemSize); A.needsUpdate = true; } }); }
@@ -156,7 +157,7 @@ export class CityView {
     const M4 = this.pm ||= new THREE.Matrix4(); this.pools.forEach((q, k) => J.push(() => { const D = k > 9 && k < 13 ? (this.q ? 260 : 150) : k > 3 ? (this.q ? 230 : 125) : k === 3 ? (this.q ? 260 : 140) : k ? 55 : this.q ? 260 : 120, l = []; if (p.y < 260 || k > 3) for (const o of near(q.all, 2, p, D)) { const d = Math.max(Math.abs(o[0] - p.x), Math.abs(o[2] - p.z)); if (d < D) l.push([k > 3 ? d + Math.abs(o[1] - p.y) * .5 : d, o]); } l.sort((a, b) => a[0] - b[0]); const n = Math.min(l.length, q.n), R = q.R * (this.q ? 2.6 : 1); let a = 0, b = 0; q.near = l.slice(0, 6).map(e => e[1]); for (let i = 0; i < n; i++) { const o = l[i][1]; if (k === 9) M4.makeScale(o[3], o[3], o[3]); else M4.makeRotationY(o[3]); M4.setPosition(o[0], o[1], o[2]); if (q.fm && l[i][0] > R) q.fm.setMatrixAt(b++, M4); else q.im.setMatrixAt(a++, M4); } q.im.count = a; q.im.instanceMatrix.needsUpdate = true; if (q.fm) { q.fm.count = b; q.fm.instanceMatrix.needsUpdate = true; } }));
     const C = this.pc ||= new THREE.Color(); for (const f of this.fronts) J.push(() => { const D = f.D * (this.q ? 2 : this.trimmed > 1 ? .7 : 1), l = []; if (p.y < 200) for (const o of near(f.all, 1, p, D)) { const d = Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.z)); if (d < D) l.push([d, o]); } l.sort((a, b) => a[0] - b[0]); const n = Math.min(l.length, f.n); for (let i = 0; i < n; i++) { const [x, z, side, w, c, yaw] = l[i][1]; M4.makeRotationY(yaw ?? (side > 0 ? 0 : Math.PI)).scale(new THREE.Vector3(w, 1, 1)).setPosition(x, 0, z); f.im.setMatrixAt(i, M4); f.im.setColorAt(i, C.set(c)); } f.im.count = n; if (f.also) f.also.count = n; f.im.instanceMatrix.needsUpdate = f.im.instanceColor.needsUpdate = true; });
     J.push(() => { const R = this.q ? 170 : 105, L = [[], [], []]; for (const c of near(this.city.parked, 1, p, R)) { const d = Math.max(Math.abs(c[0] - p.x), Math.abs(c[1] - p.z)); if (d < R) L[c[3]].push([d, c]); }
-    this.still.forEach((s, k) => { const l = L[k].sort((a, b) => a[0] - b[0]).slice(0, Math.floor(s.n * (this.q ? 1 : .6))), T = [s.h, s.m, s.g, s.f], R = [[8, 19, 48], [13, 34, 90], [18, 55, 130]][this.q], c = [0, 0, 0, 0], D = s.dm.geometry; l.forEach(([d, q], i) => { D.attributes.iA.setXYZW(i, q[0], q[1], q[2], q[4]); const t = d < R[0] && c[0] < (this.q ? 3 : 1) ? 0 : d < R[1] ? 1 : d < R[2] ? 2 : 3; T[t].geometry.attributes.iA.setXYZW(c[t]++, q[0], q[1], q[2], q[4]); });
+    this.still.forEach((s, k) => { const l = L[k].sort((a, b) => a[0] - b[0]).slice(0, Math.floor(s.n * (this.q ? 1 : .6))), T = [s.h, s.m, s.g, s.f], R = [[0, 11, 34], [13, 34, 90], [18, 55, 130]][this.q], c = [0, 0, 0, 0], D = s.dm.geometry; l.forEach(([d, q], i) => { D.attributes.iA.setXYZW(i, q[0], q[1], q[2], q[4]); const t = d < R[0] && c[0] < (this.q ? 3 : 1) ? 0 : d < R[1] ? 1 : d < R[2] ? 2 : 3; T[t].geometry.attributes.iA.setXYZW(c[t]++, q[0], q[1], q[2], q[4]); });
       T.forEach((m, t) => { m.geometry.instanceCount = c[t]; m.visible = c[t] > 0 && p.y < 260; m.geometry.attributes.iA.needsUpdate = true; }); D.instanceCount = l.length; D.attributes.iA.needsUpdate = true; s.dm.visible = l.length > 0 && p.y < 260; }); });
     return J;
   }
@@ -231,11 +232,11 @@ this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dc
     for (const [k, a] of Object.entries(s.decor)) { const n = a.length / 4, im = new THREE.InstancedMesh(this.decorG[k], this.decorM[k], n); for (let i = 0; i < n; i++) { M4.makeRotationY(a[i * 4 + 3]); M4.setPosition(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); im.setMatrixAt(i, M4); } im.boundingSphere = m.geometry.boundingSphere; this.group.add(im); out.push(im); } this.rooms.set(q, out);
   }
   // lighten the scene in steps if a headset cannot hold its frame rate
-  trim(n) { this.trimmed = n; this.nearD = [190, 120, 60][n]; this.matB.uniforms.uSee.value = [46, 26, 14][n]; this.farD = [3200, 2300, 1600][n]; this.cars.children.forEach((m, i) => { const c = Math.floor(this.carN[i] * [.5, .25, .15][n]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 90, 50][n]; this.lodT = 0; }
-  quality(q) { this.trimmed = 0; this.bridge.quality(q); this.walkers.geometry = q ? this.walkers.userData.full : this.walkers.userData.lite;   // 0 headset/phone, 1 balanced, 2 high
-    this.q = q; this.nearD = [175, 480, 760][q]; this.farD = [3200, 5200, 9000][q];
-    this.matB.uniforms.uSee.value = q ? 130 : 46;
-    this.parkT = 0; this.parked = null; this.jobs = null; this.cars.children.forEach((m, i) => { m.geometry = q ? m.userData.full : m.userData.lite; const c = Math.floor(this.carN[i] * [.5, .8, 1][q]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 320, 520][q]; this.lodT = 0;
+  trim(n) { this.trimmed = n; this.nearD = [150, 110, 60][n]; this.matB.uniforms.uSee.value = [16, 10, 6][n]; this.farD = [2600, 2100, 1500][n]; this.cars.children.forEach((m, i) => { const c = Math.floor(this.carN[i] * [.5, .25, .15][n]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 90, 50][n]; this.lodT = 0; }
+  quality(q) { lighten(!q); this.trimmed = 0; this.bridge.quality(q); this.walkers.geometry = q ? this.walkers.userData.full : this.walkers.userData.lite;   // 0 headset/phone, 1 balanced, 2 high
+    this.q = q; this.nearD = [150, 480, 760][q]; this.farD = [2600, 5200, 9000][q];
+    this.matB.uniforms.uSee.value = q ? 130 : 16;
+    this.parkT = 0; this.parked = null; this.jobs = null; this.cars.children.forEach((m, i) => { m.geometry = q ? m.userData.full : m.userData.lite; const c = Math.floor(this.carN[i] * [.5, .8, 1][q]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [130, 320, 520][q]; this.lodT = 0;
   }
   // Draw what is in front first: the wall you see then hides everything behind it before the GPU has painted it. One block a frame, only when you have moved.
   #order(p) {
@@ -249,9 +250,9 @@ this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dc
     U.uCam.value.copy(p); const lx = p.x > 2419.6 ? p.x - NEXT : p.x, home = !this.q && lx > 2402.3 && lx < 2417.7 && p.z > -139.7 && p.z < -126.3 && p.y > -1 && p.y < 8, far = home ? 420 : this.farD, nearD = home ? 45 : this.nearD;   // from inside the house, only what its windows can show
     for (const c of this.chunks) {
       const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - CHUNK / 2;
-      if (c.main) c.main.visible = d < far; if (c.halo) c.halo.visible = d < 380 && U.uLit.value > .12; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < nearD; 
+      if (c.main) { c.main.visible = d < far; c.main.geometry.setDrawRange(0, d > 350 ? 30 : 36); } if (c.halo) c.halo.visible = d < 380 && U.uLit.value > .12; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < nearD; 
     }
-    for (const c of this.fine) { const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - 90; c.m[0].visible = c.near ? d < nearD && p.y < 520 : d < nearD * 1.5; if (c.dark) c.dark.visible = d < 110 && p.y < 260; }
+    for (const c of this.fine) { const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - 90; c.m[0].visible = c.near ? d < nearD && p.y < 520 : d < nearD * 1.5; if (c.bit) c.bit.visible = d < Math.min(nearD, [36, 160, 400][this.q]) && p.y < 200; if (c.dark) c.dark.visible = d < 110 && p.y < 260; }
     for (const m of this.city.markMeshes || []) m.visible = !home && Math.hypot(m.position.x - p.x, m.position.z - p.z) < [900, 2000, 4000][this.q];
     const low = p.y < 260; this.cars.visible = p.y < 420; this.walkers.visible = low && p.y < 160;
     // dress the nearest rooms, one per frame, and pack away the ones you leave
@@ -261,11 +262,11 @@ this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dc
     { const w = this.parked, mv = w ? Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z) : 1e9; this.parkT = (this.parkT || 0) - dt; if (this.parkT < 0 && !this.jobs?.length && (mv > 1 || this.parkT < -4)) { this.parkT = .1; this.jobs = this.#park({ x: p.x, y: p.y, z: p.z }); this.parked = { x: p.x, y: p.y, z: p.z }; if (mv > 45) while (this.jobs.length) this.jobs.shift()(); } this.jobs?.shift()?.(); }
     // porch lamps and the like: the four nearest really light what is round them. The first slot belongs to the phone's torch.
     if ((this.glowT = (this.glowT || 0) - dt) < 0) { this.glowT = .3; this.lit = [...this.city.glows, ...(this.pools[8].near || []).map(o => [o[0] + .92, o[1] + 1.75, o[2] + .6, .7])].map(g => [(g[0] - p.x) ** 2 + (g[1] - p.y) ** 2 + (g[2] - p.z) ** 2, g]).filter(q => q[0] < 2500).sort((a, b) => a[0] - b[0]).slice(0, 4).map(q => q[1]); }
-    for (let i = 0; i < 4; i++) { const g = this.torch ? i === 0 ? this.torch : this.lit[i - 1] : this.lit[i], v = U.uPL.value[i]; if (g) v.set(g[0], g[1], g[2], g === this.torch ? g[3] : g[3] * U.uLit.value); else v.set(0, -999, 0, 0); U.uPC.value[i].setRGB(...(g === this.torch && g ? [1, .97, .9] : [1, .62, .3])); }
+    U.uPLn.value = this.torch || this.lit[0] && U.uLit.value > .02 ? 4 : 0; for (let i = 0; i < 4; i++) { const g = this.torch ? i === 0 ? this.torch : this.lit[i - 1] : this.lit[i], v = U.uPL.value[i]; if (g) v.set(g[0], g[1], g[2], g === this.torch ? g[3] : g[3] * U.uLit.value); else v.set(0, -999, 0, 0); U.uPC.value[i].setRGB(...(g === this.torch && g ? [1, .97, .9] : [1, .62, .3])); }
     const next = this.want?.find(q => !this.rooms.has(q)); if (next) this.#dress(next);
     if ((this.keepT -= dt) < 0) {
-      this.keepT = .7; const a = []; for (const q of this.city.people) { const d = (q[0] - p.x) ** 2 + (q[2] - p.z) ** 2; if (d < 19000) a.push([d, q]); }
-      a.sort((x, y) => x[0] - y[0]); const N = Math.min(24, a.length), near = Math.min(2, a.filter(q => q[0] < 200).length); this.keep.count = N - near; this.keep1.count = near; const m = new THREE.Matrix4();
+      this.keepT = .7; const a = []; for (const q of this.city.people) { const d = (q[0] - p.x) ** 2 + (q[2] - p.z) ** 2; if (d < (this.q ? 19000 : 3000)) a.push([d, q]); }
+      a.sort((x, y) => x[0] - y[0]); const N = Math.min(this.q ? 24 : 10, a.length), near = Math.min(2, a.filter(q => q[0] < (this.q ? 200 : 16)).length); this.keep.count = N - near; this.keep1.count = near; const m = new THREE.Matrix4();
       for (let i = 0; i < N; i++) { const q = a[i][1]; m.makeRotationY(q[3]); m.setPosition(q[0], q[1] + .06, q[2]); i < near ? this.keep1.setMatrixAt(i, m) : this.keep.setMatrixAt(i - near, m); }
       this.keep.instanceMatrix.needsUpdate = this.keep1.instanceMatrix.needsUpdate = true;
     }

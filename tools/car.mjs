@@ -109,7 +109,7 @@ const CARS = {
 };
 // tag numbers used while cutting: 0 paint, 1 glass, 2 frame round glass, 3 shut line, 4 cladding, 5 headlamp, 6 tail lamp, 7 grille, 8 intake, 9 gone, 10 plate recess, 11 roof glass, 12 skid plate, 13 reflector, 14 inner tail lamp
 function build(kind, q) {
-  const c = CARS[kind], S = new Skin(body(c), [-.12, .1, -c.L - .2, 1.15, c.belt + 1.45, c.L + .2], [.062, .125, .27][q]), o = new Out(), L = c.L;
+  const c = CARS[kind], cell = [.062, .125, .22][q], S = new Skin(body(c), [-.12, .1, -c.L - .2 - cell * 1.7, 1.15 + cell, c.belt + 1.45, c.L + .2 + cell * 1.7], cell), o = new Out(), L = c.L;   // room past both ends, or a coarse grid loses them
   S.mark((x, y, z) => x, 9, null); S.drop(9); for (const p of S.P) if (abs(p[0]) < 1e-3) p[0] = 0;
   const side = (f, x0 = .5) => (x, y, z) => max(f(z, y), x0 - x), frontV = (f, z0 = 1) => (x, y, z) => max(f(x, y), z0 - z), rearV = (f, z0 = -1) => (x, y, z) => max(f(x, y), z - z0), topV = (f, y0) => (x, y, z) => max(f(x, z), y0 - y), sF = (x, z) => x + (L - .06 - z) * .85, sR = (x, z) => x + (L - .05 + z) * .85;
   const front = f => (x, y, z) => max(f(sF(x, z), y), 1.2 - z), rear = f => (x, y, z) => max(f(sR(x, z), y), z + 1.2), arch = (R, p = 2) => (x, y, z) => { let d = 9; for (const w of [c.wf, c.wr]) d = min(d, (abs(z - w) ** p + abs(y - c.r) ** p) ** (1 / p) - R); return max(d, .4 - x); }, sq = kind === 'suv' ? 2.35 : 2.08;

@@ -34,7 +34,7 @@ void main(){vec2 p=q*1.03;float r2=dot(p,p);if(r2>1.05){gl_FragColor=vec4(0.);re
   }
   // everything again, soon: the hour or the weather has jumped
   update(r, dt) {
-    if (!this.m) return; const sun = U.uSun.value, n = (SIZE / TILE) ** 2; if (sun.angleTo(this.sun) > .25 && this.fast < 1) { this.fast = 2; this.tile = 0; }
+    if (!this.m) return; if (r.xr.isPresenting && !this.fast && (this.beat = !this.beat)) return; const sun = U.uSun.value, n = (SIZE / TILE) ** 2; if (sun.angleTo(this.sun) > .25 && this.fast < 1) { this.fast = 2; this.tile = 0; }
     if (this.tile === 0) { this.sun.copy(sun); this.m.uniforms.uS.value.copy(sun); this.m.uniforms.uT.value = U.uTime.value; U.uClT.value[this.at ? 'x' : 'y'] = U.uTime.value; this.wx = U.uCloud.value; }
     const cx = r.xr.enabled, ac = r.autoClear, rt = r.getRenderTarget(), t = this.rt[this.at ^ 1]; r.xr.enabled = false; r.autoClear = false;
     for (let k = this.fast ? (SMALL ? 12 : 10) : 1; k > 0 && this.tile < n; k--) { const x = this.tile % (SIZE / TILE) * TILE, y = Math.floor(this.tile / (SIZE / TILE)) * TILE; t.viewport.set(0, 0, SIZE, SIZE); t.scissor.set(x, y, TILE, TILE); t.scissorTest = true; r.setRenderTarget(t); r.render(this.scene, this.cam); this.tile++; }

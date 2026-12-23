@@ -16,10 +16,15 @@ float edge(float d,float a){return clamp(d/max(a,1e-4)+.5,0.,1.);}
 // meets, so the picture in the glass slides past as you do.
 vec3 mirror(vec3 rd,vec3 p,vec3 n,float seed){vec3 s=skyBase(vec3(rd.x,abs(rd.y)+.02,rd.z));float rn=dot(rd,n);if(rn<.02||rd.y>.97)return s;bool xf=abs(n.x)>.5;
   float dn=(p.x>1500.?.25:max(exp(-pow((p.z-350.)/700.,2.)),.95*exp(-pow((p.z-3100.)/620.,2.)))*exp(-p.x*p.x/810000.)),sn=max(-dot(n,uSun),0.);
-  for(int i=0;i<2;i++){float f=float(i),D=mix(33.,125.,f),t=D/rn;vec3 h=p+rd*t;float u=xf?h.z:h.x,w=mix(23.,37.,f),q=u/w+.37*f,id=floor(q)+f*57.+floor((xf?p.x+n.x*20.:p.z+n.z*20.)/90.)*13.7+(n.x+n.z)*31.;float r=h11(id*1.37),H=(15.+18.*h11(id*2.1)+dn*(60.+150.*f)*r*r*1.5+f*18.*dn)*(1.-.12*step(.7,abs(fract(q)-.5)*2.)*step(.5,h11(id*5.)));
+  #ifdef LITE
+  for(int i=0;i<1;i++){
+  #else
+  for(int i=0;i<2;i++){
+  #endif
+  float f=float(i),D=mix(33.,125.,f),t=D/rn;vec3 h=p+rd*t;float u=xf?h.z:h.x,w=mix(23.,37.,f),q=u/w+.37*f,id=floor(q)+f*57.+floor((xf?p.x+n.x*20.:p.z+n.z*20.)/90.)*13.7+(n.x+n.z)*31.;float r=h11(id*1.37),H=(15.+18.*h11(id*2.1)+dn*(60.+150.*f)*r*r*1.5+f*18.*dn)*(1.-.12*step(.7,abs(fract(q)-.5)*2.)*step(.5,h11(id*5.)));
     if(h.y<H){float k=h11(id*3.7);vec3 a=k<.34?vec3(.2,.1,.07):k<.62?vec3(.34,.3,.24):k<.8?vec3(.16,.13,.11):vec3(.1,.13,.15);vec2 g=vec2(u/(2.6+k),h.y/3.8),da=fwidth(g);float fd=1.-smoothstep(.35,1.,max(da.x,da.y));float win=step(.27,fract(g.x))*step(fract(g.x),.75)*step(.25,fract(g.y))*step(fract(g.y),.8);
-      win=mix(.27,win,fd);float lit=step(.62,h21(floor(g)+id))*fd+.3*(1.-fd);vec3 b=a*(uAmb*.42+uSunCol*sn*.6*smoothstep(4.,30.,h.y+dn*8.)+vec3(1.,.63,.34)*uLit*.22*exp(-max(h.y,0.)*.08));b=mix(b,skyBase(vec3(-rd.x,.35,-rd.z))*.22+vec3(1.,.64,.34)*uLit*.45*lit,win*.85);if(h.y<4.)b=mix(b,uAmb*.08+vec3(1.,.66,.36)*uLit*.3,.7);
-      if(h.y<0.)b=vec3(.045)*(uAmb*.6+uSunCol*uSun.y*.5);float hz=1.-exp(-t*.0016);return mix(b,mix(s,uHor*.8,.5),hz);}}
+      win=mix(.27,win,fd);float lit=step(.62,h21(floor(g)+id))*fd+.3*(1.-fd);vec3 b=a*(uAmb*.42+uSunCol*sn*.6*smoothstep(4.,30.,h.y+dn*8.)+vec3(1.,.63,.34)*uLit*.22*exp(-max(h.y,0.)*.08));b=mix(b,skyBase(vec3(-rd.x,.35,-rd.z))*.16+vec3(1.,.62,.32)*uLit*.26*lit,win*.85);if(h.y<4.)b=mix(b,uAmb*.08+vec3(1.,.66,.36)*uLit*.3,.7);
+      if(h.y<0.)b=vec3(.045)*(uAmb*.6+uSunCol*uSun.y*.5);b*=mix(1.,.6,uNight);float hz=1.-exp(-t*.0016);return mix(b,mix(s,uHor*.8,.5)*mix(1.,.45,uNight),hz);}}
   return s;}
 void main(){
   vec3 n=normalize(vN),V=vP-cameraPosition;float dist=length(V);V/=dist;float st=vS.x,seed=vS.y;vec3 col;float alpha=1.;
@@ -85,10 +90,11 @@ void main(){
         if(ground<.5&&arc){float pl=bs.x*.5-abs(m.x);wn=normalize(wn+tu*sign(m.x)*-1.1*smoothstep(.0,.17,pl)*(1.-smoothstep(.17,.2,pl))*(1.-far));wall*=1.-.35*edge(.02-abs(pl-.2),aa.x)*(1.-far);float cp=abs(m.y-1.1);wall*=1.+.25*edge(.05-cp,aa.y)*edge(.22-pl,aa.x)-.3*edge(.02-abs(m.y-1.0),aa.y)*edge(.22-pl,aa.x);float bn=abs(abs(m.y)-1.78);wall*=1.-.35*edge(.018-bn,aa.y)*(1.-far);}
         if(ground<.5&&deco){float pl=bs.x*.5-abs(m.x);wall*=1.+.12*edge(.1-pl,aa.x)-.4*edge(.012-abs(pl-.1),aa.x)*(1.-far);}
       }else if(!metal){vec4 dt=det(vec2(u,fy)/1.5+seed*7.,3.);wall*=.45+1.1*dt.b;
+        if(max(aa.x*(brick?4.4:.95),aa.y*(brick?13.3:1.9))<.6){   // too far to make out a brick: leave the working out
         vec2 B=brick?vec2(4.4,13.3):vec2(.95,1.9);vec2 b=vec2(u,fy)*B;b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float bw=max(aa.x*B.x,aa.y*B.y),nr=1.-smoothstep(.18,.55,bw);
         vec2 ed=min(bf,1.-bf)/B;vec2 px2=max(aa,vec2(.0025));float jw=brick?.0058:.0035;vec2 jc=clamp((jw-ed)/px2+.5,0.,1.)*min(vec2(1.),2.*jw/px2);float mo=1.-max(jc.x,jc.y);vec2 rb=vec2(h21(bi+seed),h21(bi+seed+9.));
         wall*=mix(1.,.72+.5*rb.x,nr*(brick?1.:.35));if(brick)wall=mix(wall,wall*mix(vec3(.62,.6,.66),vec3(1.2,1.,.82),rb.y),nr*.55);wall=mix(mix(wall,vec3(.26,.24,.21),brick?.75:.0)*(brick?.9:.8),wall,mix(brick?.85:1.,mo,nr));
-        wn=normalize(n+(tu*(bf.x-.5)+vec3(0.,1.,0.)*(bf.y-.5))*(1.-mo)*nr*(brick?1.1:.25)+(tu*(rb.x-.5)+vec3(0.,rb.y-.5,0.))*.1*nr+(tu*(dt.r-.5)+vec3(0.,dt.g-.5,0.))*.9);
+        wn=normalize(n+(tu*(bf.x-.5)+vec3(0.,1.,0.)*(bf.y-.5))*(1.-mo)*nr*(brick?1.1:.25)+(tu*(rb.x-.5)+vec3(0.,rb.y-.5,0.))*.1*nr+(tu*(dt.r-.5)+vec3(0.,dt.g-.5,0.))*.9);}else if(brick)wall=mix(wall*.9,vec3(.234,.216,.189),.1);
         wall*=1.-.38*smoothstep(.35,.85,soot);float str=vn(vec2(u*6.,fy*.22+seed));wall*=1.-.3*str*edge(H.x+.1-abs(q.x),.08)*smoothstep(-H.y-1.5,-H.y,q.y)*step(q.y,-H.y)*step(ground,.5);
       }else wall*=.55;
       if(ground<.5&&!metal&&!plain){ // stone sill and lintel, and on some, tall piers with set-back panels between the floors
@@ -96,7 +102,8 @@ void main(){
         vec3 stone=mix(vec3(.4,.37,.32),wall,brick?.12:.6)*(.85+.3*soot);float sl=edge(H.x+.1-abs(q.x),aa.x)*edge(.07-abs(q.y+H.y+.07),aa.y),li=edge(H.x+.14-abs(q.x),aa.x)*edge(.13-abs(q.y-H.y-.13),aa.y);
         wall*=1.-.45*edge(H.x+.1-abs(q.x),aa.x)*(1.-smoothstep(0.,.13,-(q.y+H.y+.14)))*step(q.y,-H.y-.14)*(1.-far);if(arch>0.)li=0.;wall=mix(wall,stone,max(sl,li)*(1.-far));wn=normalize(mix(wn,normalize(n+vec3(0.,.8,0.)),sl*.7*(1.-far)));
         float band=edge(.16-abs(mod(fy,cs.y*4.)-.1),aa.y)*step(.5,h11(seed*9.1));wall=mix(wall,stone*1.05,band);
-        if(arch>0.&&q.y>H.y-arch-.1){float rg=edge(.2-abs(ar+.13),aa.y)*step(ar,.03);wall=mix(wall,stone,rg*(1.-far));}
+        if(arch>0.){ // an arch of cut stones: a ring the width of a brick, a keystone, and small blocks where it lands
+          float R=(H.x*H.x+arch*arch)/(2.*arch),oy=q.y-(H.y-R),an=atan(q.x,oy),en=asin(min(1.,H.x/R));float in1=step(abs(an),en+.09/R)*step(0.,oy),rg=edge(.115-abs(ar+.115),max(aa.x,aa.y))*in1;float n1=floor(R*en*2./.2)*.5+.5,vs=fract(an/en*n1*.5+.5*mod(n1,1.)+.5);float jt2=edge(abs(vs-.5)*2.-.94,.04)*(1.-smoothstep(.004,.02,aa.x));float key=step(abs(q.x),.085+.03*(oy-R))*step(-.02,-ar)*step(-ar,.3);vec3 vo=stone*(.8+.18*h11(floor(an/en*n1*.5+.5)+seed))*(1.-.45*jt2);wall=mix(wall,vo,rg*(1.-far));wall=mix(wall,stone*.98,key*(1.-far));}
         // corner stones, laid long and short, and a banded stone base under the brick
         if(!resi&&W>7.&&mod(seed,2.)>.5){float al=step(.5,fract(fy/.76)),qn=edge(mix(.34,.56,al)-ex,aa.x);wall=mix(wall,stone*(.92+.16*al),qn*step(4.4,fy));}
         if(pun&&W>9.&&mod(seed,3.)<1.5&&fy<8.2&&fy>4.4){float gv=abs(fract(fy/.63)-.5)*.63;wall=stone*(1.02-.55*edge(gv-.298,aa.y)*(1.-smoothstep(.05,.2,aa.y)));}

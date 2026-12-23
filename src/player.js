@@ -80,21 +80,28 @@ export class Player {
     }
     const e = last(); l.ax = e.x; l.ay = e.y; l.az = e.z;
   }
-  attach(i, h) {
-    if (this.stick) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
+  attach(i, h, stay = false) {
+    if (this.stick && !stay) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
     const p = this.pos, l = this.lines[i], d = len3(h.x - p.x, h.y - p.y - 1.4, h.z - p.z);
     Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, len: d, min: Math.max(6, d * .86), t: 0, ft: 0, fly: 0, bond: false, kept: false, going: false, tail: 0, cl: 0, by: null, low: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
     l.loose = this.grounded;   // cast from the ground: the line hangs slack until you jump or run
   }
   liftOff() { this.vel.y = Math.max(this.vel.y, 8.5); this.grounded = false; this.pos.y += .05; }
   // Let fly. The two webs haul you through the gap, faster and faster, and come off your hands as you pass between them.
-  sling(dir, c) {
-    const y = Math.max(.3, Math.min(.96, dir.y)), h = Math.hypot(dir.x, dir.z) || 1e-3, k = Math.sqrt(1 - y * y) / h; this.sl = null; this.webbed = null; this.fl = { t: 0, T: .14 + .12 * c, x: dir.x * k, y, z: dir.z * k, s: 15 + 41 * c, c }; for (const l of this.lines) { l.going = false; l.hauled = 0; }
+  sling(dir, c, free = false) {
+    const y = free ? Math.max(-.96, Math.min(.96, dir.y)) : Math.max(.3, Math.min(.96, dir.y)), h = Math.hypot(dir.x, dir.z) || 1e-3, k = Math.sqrt(1 - y * y) / h; this.sl = null; this.webbed = null; this.fl = { t: 0, T: .14 + .12 * c, x: dir.x * k, y, z: dir.z * k, s: 15 + 41 * c, c }; for (const l of this.lines) { l.going = false; l.hauled = 0; }
     this.grounded = this.onG = false; this.pos.y += .06; this.air = 0; this.emit('sling', c);
   }
   #fling(dt) {
     const f = this.fl, v = this.vel; f.t += dt; const u = Math.min(1, f.t / f.T), s = f.s * (.22 + .78 * u * u * (3 - 2 * u)); v.x = f.x * s; v.y = f.y * s; v.z = f.z * s; this.state = 'air'; this.air += dt; for (const l of this.lines) if (l.on) { l.t += dt; l.tension = 90 * f.c * (1 - u); l.stretch = f.c * .5 * (1 - u); } this.move(dt); if (u < 1 && this.speed > s * .4 && !this.grounded) return;
     this.fl = null; for (let i = 0; i < 2; i++) { const l = this.lines[i]; if (l.on) { l.on = l.vr = false; l.by = null; this.emit('snap', i); } }
+  }
+  // The thumb winch: the web winds in and takes you, or whatever is on its end, along with it; or pays out and lets you down.
+  reel(l, k, dt, dx, dy, dz, d) {
+    const v = this.vel; if (k > 0) { if (d < 1.7) { l.len = l.max = Math.max(l.len, d); return; }
+      if (this.grounded) { if (dy / d < .22) { const w = 9 * k, r = (v.x * dx + v.z * dz) / d; if (r < w) { const a = Math.min(w - r, dt * 60); v.x += dx / d * a; v.z += dz / d * a; } l.len = l.max = Math.max(1.5, Math.min(l.len, d)); return; } this.grounded = this.onG = false; this.pos.y += .03; l.loose = false; }
+      const s = 14 * k, r = (v.x * dx + v.y * dy + v.z * dz) / d; l.len = l.max = Math.max(1.5, Math.min(l.len, d + .4) - s * dt); if (r < s * .9) { const a = Math.min(s * .9 - r, dt * 55); v.x += dx / d * a; v.y += dy / d * a; v.z += dz / d * a; } l.armed = false; l.tail = (l.tail || 0) * .98;
+    } else { if (d > 1 && !this.grounded) { const r = (v.x * dx + v.y * dy + v.z * dz) / d; if (r > 0) { const a = r * Math.min(1, dt * 7); v.x -= dx / d * a; v.y -= dy / d * a; v.z -= dz / d * a; } } l.len = Math.min(170, Math.max(l.len, d - .5) - 12 * k * dt); l.max = Math.max(l.max ?? 0, l.len); }
   }
   // One fist takes a line from the other hand. `t` is how much of it is left hanging between the two.
   grasp(q, by, t) { const l = this.lines[q]; l.by = by; l.low = t; l.cl = 1.5; if (!l.body) { l.max = Math.max(1, (l.max ?? l.len) - t); l.len = Math.max(1, l.len - t); l.min = Math.min(l.min ?? 6, l.len); } }
@@ -155,7 +162,10 @@ export class Player {
     if (i.jump) { i.jump = false; this.wrOff = true; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
     if (i.dive || this.dodge > .28) return this.leave(n.x * 3 + w.x, w.y, n.z * 3 + w.z);
     for (const l of this.lines) if (l.on && !l.vr && !l.body) { l.t += dt; this.#bend(l, p.x + n.x, p.y + n.y, p.z + n.z); l.len = len3(l.ax - p.x, l.ay - p.y - 1.4, l.az - p.z); l.min = Math.max(6, l.len * .86); }   // a web you came in on runs out behind you, and has you again when you leave
-    if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; if (this.wr && l.bond && !l.kept && l.t > .12) { this.webbed = { t: 0 }; this.emit('jump'); this.leave(n.x * 6 + w.x, Math.max(2, w.y * .8 + 3), n.z * 6 + w.z); l.len = l.max = Math.max(3, len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z)); return; } this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = l.max = D; l.tension = l.kept ? 5 : 0; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
+    if (i.hands && i.wind > 0) { const L = this.lines.find((l, q) => l.on && l.bond && !l.body && i.hands[q]); if (L) { const x = L.ax - p.x, y = L.ay - p.y - 1, z = L.az - p.z, D = len3(x, y, z) || 1; this.webbed = { t: 0 }; return this.leave(x / D * 7 + n.x * 4, y / D * 7 + 1.5, z / D * 7 + n.z * 4); } }   // wind in and the web lifts you off the wall
+    // a web from each hand and you are the stone, on a wall as on the ground
+    const pair = i.hands && !this.wr && this.lines.every((l, q) => l.on && l.bond && !l.body && i.hands[l.by ?? q]); if (pair) { for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); l.len = l.max = len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z); } this.#draw(dt, i); if (!this.stick) return; const k = 1 - .8 * (this.sl?.c || 0); w.x *= k ** (dt * 9); w.y *= k ** (dt * 9); w.z *= k ** (dt * 9); } else if (this.sl) this.sl = null;
+    if (i.hands && !pair) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; if (i.wind < 0) this.reel(l, i.wind, dt, 0, 0, 0, l.len); if (this.wr && l.bond && !l.kept && l.t > .12) { this.webbed = { t: 0 }; this.emit('jump'); this.leave(n.x * 6 + w.x, Math.max(2, w.y * .8 + 3), n.z * 6 + w.z); l.len = l.max = Math.max(3, len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z)); return; } this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = l.max = D; l.tension = l.kept ? 5 : 0; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
     let left = len3(w.x, w.y, w.z) * dt; const steps = Math.max(1, Math.ceil(left / .14)); left /= steps;
     for (let q = 0; q < steps; q++) {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
@@ -241,7 +251,7 @@ export class Player {
     Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0, len: d, t: 0, ft: 0, fly: 0, bond: false, kept: false, going: false, tail: 0, cl: 0, tension: 0, pull: 0, by: null, low: 0, max: d, f: null }); this.emit('line', i);
   }
   letGo(i) {   // you keep exactly the speed you had
-    const l = this.lines[i]; if (!l.on) return false; if (this.fl) return false; if (this.sl && this.sl.c > .1 && this.grounded) { if (l.going) return false; l.going = true; this.sl.wait = .3; return true; }   // loaded: wait for the other hand
+    const l = this.lines[i]; if (!l.on) return false; if (this.fl) return false; if (this.sl && this.sl.c > .1 && (this.grounded || this.stick)) { if (l.going) return false; l.going = true; this.sl.wait = .3; return true; }   // loaded: wait for the other hand
     l.on = l.vr = l.going = false; l.by = null; this.emit('release', i); return true;
   }
   #vr(dt, i, W) {
@@ -270,7 +280,7 @@ export class Player {
       const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; if (!l.bond) { l.len = l.max = len3(l.ax - this.pos.x - h.x, l.ay - this.pos.y - h.y, l.az - this.pos.z - h.z); l.f = null; continue; }
       // turning over swings your hand round you. That is not a pull: pay the line out and take it in to match, so it hangs from your middle
       const f = l.f, w = l.by ?? q; if (f && f.w === w && (i.flip || this.tilted)) { const X = l.ax - this.pos.x - h.x, Y = l.ay - this.pos.y - h.y, Z = l.az - this.pos.z - h.z, n = len3(X, Y, Z) || 1, k = ((h.x - f.x - h.vx * dt) * X + (h.y - f.y - h.vy * dt) * Y + (h.z - f.z - h.vz * dt) * Z) / n; if (Math.abs(k) < 1) { l.len = Math.max(1.5, l.len - k); l.max = Math.max(1.5, l.max - k); } } l.f = { x: h.x, y: h.y, z: h.z, w };
-      this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
+      this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1; if (i.wind) this.reel(l, i.wind, dt, dx, dy, dz, d);
       if (i.haul?.[q] && l.by != null) { const m = i.haul[q], was = l.len, G = this.grounded; l.len = Math.max(1.2, Math.min(l.len, d) - m * (G ? 1.5 : .8)); l.max = Math.min(l.max, Math.max(l.len, 1.5)); l.tail += Math.max(0, was - l.len); if (G && dy > 1.5 && m > .01) { this.grounded = this.onG = false; this.pos.y += .02; } if (G) { v.x += dx / d * m * 7; v.y += dy / d * m * 9; v.z += dz / d * m * 7; } }   // the web comes in through your fist and hangs down behind
       // a sharp tug with the second fist: off you go, up the line
       if (i.yank?.[q]) { const s = Math.min(20, 4 + i.yank[q] * this.arm * .7), r = (v.x * dx + v.y * dy + v.z * dz) / d, e = Math.max(s * .45, s - Math.max(0, r) * .5) - Math.min(0, r) * .6; v.x += dx / d * e; v.y += dy / d * e + 1.5; v.z += dz / d * e; if (this.grounded) { this.grounded = this.onG = false; this.pos.y += .02; } }
@@ -283,12 +293,13 @@ export class Player {
   // harder and drag at your feet. Open both hands together and they throw you. You fly from your hands to the middle of the two webs, so low hands go high.
   #draw(dt, i) {
     const L = this.lines, p = this.pos, v = this.vel, h = i.hands, both = L.every(l => l.on && l.bond && !l.body) && h[0] && h[1], end = () => { this.sl = null; for (let q = 0; q < 2; q++) { const l = L[q]; l.stretch = 0; if (l.on && l.going) { l.on = l.vr = l.going = false; l.by = null; this.emit('release', q); } } };
-    if (!this.grounded || !both) { if (this.sl) end(); return; }
-    const m = k => (h[0][k] + h[1][k]) / 2, x = (L[0].x + L[1].x) / 2 - p.x - m('x'), y = (L[0].y + L[1].y) / 2 - p.y - m('y'), z = (L[0].z + L[1].z) / 2 - p.z - m('z'), D = len3(x, y, z), f = Math.hypot(x, z); if (D < 3 || f < 1.5) { if (this.sl) end(); return; }
-    const d = { x: x / D, y: y / D, z: z / D }, X = x / f, Z = z / f, s = this.sl ||= { x: p.x, z: p.z, h: h.map(q => ({ x: q.x, y: q.y, z: q.z })), c: 0, d }, arm = [0, 1].reduce((t, k) => t + (s.h[k].x - h[k].x) * d.x + (s.h[k].y - h[k].y) * d.y + (s.h[k].z - h[k].z) * d.z, 0) / 2;
-    let back = (s.x - p.x) * X + (s.z - p.z) * Z; if (back < 0) { s.x = p.x; s.z = p.z; back = 0; } if (arm < -.05) for (let k = 0; k < 2; k++) for (const q of ['x', 'y', 'z']) s.h[k][q] += (h[k][q] - s.h[k][q]) * Math.min(1, dt * 6);   // step up or reach out and it starts afresh from there
-    if (L.every(l => l.going)) return this.sling(s.d, s.c); if (L.some(l => l.going)) { if ((s.wait -= dt) < 0) return end(); return; }
-    const want = Math.min(1, back / 4.2 + Math.max(0, arm - .04) / .5 * .6); s.c += (want - s.c) * (1 - Math.exp(-dt * (want > s.c ? 14 : 9))); s.d = d; const c = s.c, o = -(v.x * X + v.z * Z); if (o > 0) { const k = back > 4.2 ? 1 : 1 - Math.exp(-dt * 11 * c * c); v.x += X * o * k; v.z += Z * o * k; }   // the further back, the harder each step
+    const W = this.stick; if (!this.grounded && !W || !both) { if (this.sl) end(); return; }
+    const m = k => (h[0][k] + h[1][k]) / 2, x = (L[0].x + L[1].x) / 2 - p.x - m('x'), y = (L[0].y + L[1].y) / 2 - p.y - m('y'), z = (L[0].z + L[1].z) / 2 - p.z - m('z'), D = len3(x, y, z), f = Math.hypot(x, z); if (D < 3 || f < 1.5 && !W) { if (this.sl) end(); return; }
+    const d = { x: x / D, y: y / D, z: z / D }, X = x / f, Z = z / f, s = this.sl ||= { x: p.x, y: p.y, z: p.z, h: h.map(q => ({ x: q.x, y: q.y, z: q.z })), c: 0, d }, arm = [0, 1].reduce((t, k) => t + (s.h[k].x - h[k].x) * d.x + (s.h[k].y - h[k].y) * d.y + (s.h[k].z - h[k].z) * d.z, 0) / 2;
+    let back = W ? (s.x - p.x) * d.x + (s.y - p.y) * d.y + (s.z - p.z) * d.z : (s.x - p.x) * X + (s.z - p.z) * Z; if (back < 0) { s.x = p.x; s.y = p.y; s.z = p.z; back = 0; } if (arm < -.05) for (let k = 0; k < 2; k++) for (const q of ['x', 'y', 'z']) s.h[k][q] += (h[k][q] - s.h[k][q]) * Math.min(1, dt * 6);   // step up or reach out and it starts afresh from there
+    if (L.every(l => l.going)) { if (!W) return this.sling(s.d, s.c); // off a wall you may go any way but into it
+      const q = { ...s.d }, k = q.x * W.x + q.y * W.y + q.z * W.z; if (k < .3) { q.x += W.x * (.3 - k); q.y += W.y * (.3 - k); q.z += W.z * (.3 - k); } const n = len3(q.x, q.y, q.z) || 1, c = s.c; this.leave(0, 0, 0); return this.sling({ x: q.x / n, y: q.y / n, z: q.z / n }, c, true); } if (L.some(l => l.going)) { if ((s.wait -= dt) < 0) return end(); return; }
+    const want = Math.min(1, back / 4.2 + Math.max(0, arm - .04) / .5 * .6); s.c += (want - s.c) * (1 - Math.exp(-dt * (want > s.c ? 14 : 9))); s.d = d; const c = s.c, o = W ? 0 : -(v.x * X + v.z * Z); if (o > 0) { const k = back > 4.2 ? 1 : 1 - Math.exp(-dt * 11 * c * c); v.x += X * o * k; v.z += Z * o * k; }   // the further back, the harder each step
     for (const l of L) { l.tension = c * 90; l.stretch = c * .6; }
   }
   // A springy line. It stretches as it takes your weight instead of stopping you dead, and turns your fall into forward speed.

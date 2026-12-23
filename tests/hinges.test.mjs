@@ -34,3 +34,6 @@ test('locked is locked: the handle, a shove and the use key all fail until the b
   d.grab(0, ...b, .1); assert.ok(d.hold(0, ...b, .9)); assert.ok(!d.locked, 'a turn of the wrist'); d.update(dt, p); d.release(0); assert.ok(!d.locked); d.toggle(); steps(d, p, .5); assert.ok(!d.shut && !d.lock(true), 'no bolting an open door'); d.goal = 0; steps(d, p, 3); assert.ok(d.shut);
   const i = city.windows.findIndex(w => w.sash), w = new Sash(city, i); assert.equal(w.grab(0, w.cx, w.cy, w.q.z + .1), null, 'not from outside'); assert.ok(w.grab(0, w.cx, w.cy, w.q.z - .05)); w.update(dt); w.release(0); assert.ok(w.locked); w.toggle(); steps(w, p, .5); assert.equal(w.a, 0); w.lock(false); w.toggle(); steps(w, p, 2); assert.equal(w.a, 1); w.goal = 0; steps(w, p, 2);
 });
+test('pulled from the porch the door comes out to you, and still shuts', () => {
+  const d = new Door(city), p = new Player(city); p.place(2409.3, .35, -124.4); const g = d.at(d.hs, .085); assert.ok(d.grab(0, g.x, d.hy, g.z)); steps(d, p, 1, idle, t => d.hold(0, g.x - t * .15, d.hy, g.z + t * .5)); assert.ok(d.a < -.25, `out ${d.a}`); d.release(0); d.toggle(); steps(d, p, 3); assert.ok(d.shut && d.a === 0, `shut ${d.a}`);
+});

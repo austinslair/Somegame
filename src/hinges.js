@@ -5,9 +5,9 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math
 export class Door {
   constructor(city, on = () => {}, i = 0) {
     const d = city.doors[i]; this.d = d; this.i = i; this.city = city; this.on = on; this.x = d.x0 + .05; this.z = d.z; this.w = d.x1 - d.x0 - .1; this.y0 = d.y0 + .33; this.y1 = d.y1 - .02;
-    this.max = 1.62; this.a = 0; this.v = 0; this.shut = true; this.goal = null; this.held = null; this.want = 0; this.lever = 0; this.hy = this.y0 + .98; this.hs = this.w - .17; this.bs = this.w - .09; this.by = this.hy + .2; this.locked = false; this.bolt = 0;
+    this.max = 1.62; this.a = 0; this.v = 0; this.shut = true; this.goal = null; this.held = null; this.want = 0; this.lever = 0; this.hy = this.y0 + .98; this.hs = this.w - .17; this.bs = this.w - .09; this.by = this.hy + .2; this.locked = false; this.bolt = 0; this.dir = 1;   // which way it is swinging: in when pushed, out when pulled
   }
-  get open() { return this.goal !== null ? this.goal > 0 : this.a > .5; }
+  get open() { return this.goal !== null ? this.goal !== 0 : Math.abs(this.a) > .5; }
   // a spot on the leaf: s along it from the hinge, t out from its middle, + is the porch side
   at(s, t) { const c = Math.cos(this.a), n = Math.sin(this.a); return { x: this.x + s * c + t * n, z: this.z - s * n + t * c }; }
   // how far away the hinge is, and which leaf angle would point at this spot
@@ -17,29 +17,29 @@ export class Door {
   // the deadbolt: it only throws into the frame with the door shut
   lock(on = !this.locked) { if (on && !this.shut || on === this.locked) return false; this.locked = on; this.goal = null; this.on('bolt', .9, on); return true; }
   unlatch() { if (this.locked) return; if (this.shut) { this.shut = false; this.on('latch', .7); } }
-  toggle() { if (this.locked) return this.on('stuck', .6); const o = !this.open; this.unlatch(); this.goal = o ? 1.55 : 0; }
+  toggle() { if (this.locked) return this.on('stuck', .6); const o = !this.open; if (o) this.dir = 1; this.unlatch(); this.goal = o ? 1.55 : 0; }
   // take hold: the lever on either face, or the free edge once it stands ajar
   grab(id, x, y, z, roll = 0) {
     const c = Math.cos(this.a), n = Math.sin(this.a), dx = x - this.x, dz = z - this.z, s = dx * c - dz * n, t = dx * n + dz * c, side = t >= 0 ? 1 : -1; let k = null; const L = Math.hypot(s - this.hs, y - this.hy, t - side * .085), T = Math.hypot(s - this.bs, y - this.by, t - side * .06);
     if (T < .13 && T < L && this.shut) { this.held = id; this.k = { kind: 'bolt', s: this.bs, t: side * .06, y: this.by }; this.roll = roll; this.kt = 0; this.done = false; return this; }
     if (L < .18) k = { kind: 'lever', s: this.hs, t: side * .085, y: this.hy };
-    else if (!this.shut && this.a > .12 && Math.abs(s - this.w) < .13 && Math.abs(t) < .13 && y > this.y0 && y < this.y1) k = { kind: 'edge', s: this.w, t: 0, y };
+    else if (!this.shut && Math.abs(this.a) > .12 && Math.abs(s - this.w) < .13 && Math.abs(t) < .13 && y > this.y0 && y < this.y1) k = { kind: 'edge', s: this.w, t: 0, y };
     if (!k) return null; if (this.locked) this.on('stuck', .6); this.unlatch(); this.goal = null; this.held = id; this.k = k; this.off = wrap(this.a - this.#polar(x, z).f); this.want = this.a; return this;
   }
   // the hand holding it has moved: false once it has been pulled clean off the handle
-  hold(id, x, y, z, roll = 0) { if (this.held !== id) return false; if (this.k.kind === 'bolt') { if (!this.done && Math.abs(wrap(roll - this.roll)) > .5) { this.done = true; this.lock(); } return Math.hypot(x - this.x - this.k.s, y - this.k.y, z - this.z - this.k.t) < .35; } const g = this.at(this.k.s, this.k.t); if (Math.hypot(x - g.x, y - this.k.y, z - g.z) > .6) return false; this.want = cl(wrap(this.#polar(x, z).f + this.off), -.1, this.max + .1); return true; }
+  hold(id, x, y, z, roll = 0) { if (this.held !== id) return false; if (this.k.kind === 'bolt') { if (!this.done && Math.abs(wrap(roll - this.roll)) > .5) { this.done = true; this.lock(); } return Math.hypot(x - this.x - this.k.s, y - this.k.y, z - this.z - this.k.t) < .35; } const g = this.at(this.k.s, this.k.t); if (Math.hypot(x - g.x, y - this.k.y, z - g.z) > .6) return false; { const w = wrap(this.#polar(x, z).f + this.off); if (Math.abs(this.a) < .03 && Math.abs(w) > .04) this.dir = Math.sign(w); this.want = this.dir * cl(w * this.dir, -.1, this.max + .1); } return true; }
   release(id) { if (this.held !== id) return; if (this.k.kind === 'bolt' && !this.done && this.kt < .6) this.lock(); this.held = null; }   // turn your wrist, or just give it a quick squeeze
   // where a glove closes on it
   grip() { const k = this.k, g = this.at(k.s, k.t), c = Math.cos(this.a), n = Math.sin(this.a), o = Math.sign(k.t); if (k.kind === 'bolt') { const q = this.bolt * 1.57; return { p: [g.x, k.y, g.z], dir: [Math.sin(q), Math.cos(q), 0], n: [0, 0, o] }; } return k.kind === 'edge' ? { p: [g.x, k.y, g.z], dir: [0, 1, 0], n: [c, 0, -n] } : { p: [g.x, k.y, g.z], dir: [c, 0, -n], n: [n * o, 0, c * o] }; }
   // an open palm against the leaf pushes it. m remembers which face the palm is on. Returns where the palm is stopped.
   touch(m, x, y, z, dt, vx = 0, vz = 0) {
     if (y < this.y0 || y > this.y1) { m.face = 0; return null; }
-    if (this.shut) { m.face = 0; if (this.locked) return null; const s = x - this.x; if (s > .35 && s < this.w && z > this.z - .05 && z < this.z + .2 && vz < -1.5) { this.unlatch(); this.v = Math.min(2.6, -vz * .9); } return null; }
+    if (this.shut) { m.face = 0; if (this.locked) return null; const s = x - this.x; if (s > .35 && s < this.w && z > this.z - .05 && z < this.z + .2 && vz < -1.5) { this.dir = 1; this.unlatch(); this.v = Math.min(2.6, -vz * .9); } return null; }
     const { D, f } = this.#polar(x, z), e = wrap(this.a - f), G = this.#gap(D, .045); if (!G || D < .12 || Math.abs(e) > .9) { m.face = 0; return null; }
     if (!m.face) m.face = e >= 0 ? 1 : -1; if (m.face * e >= G) return null; this.goal = null; this.#shove(f + m.face * G, dt, 7);
     const q = this.a - m.face * this.#gap(D, .045); return { x: this.x + D * Math.cos(q), z: this.z - D * Math.sin(q), n: [m.face * Math.sin(this.a), 0, m.face * Math.cos(this.a)] };
   }
-  #shove(to, dt, top) { const a = cl(to, 0, this.max), d = a - this.a; this.a = a; const v = cl(d / Math.max(dt, .004), -top, top); if (Math.abs(v) > Math.abs(this.v) || v * this.v < 0) this.v = v; }
+  #shove(to, dt, top) { const a = this.dir * cl(to * this.dir, 0, this.max), d = a - this.a; this.a = a; const v = cl(d / Math.max(dt, .004), -top, top); if (Math.abs(v) > Math.abs(this.v) || v * this.v < 0) this.v = v; }
   // you and the leaf can't share a spot: walk into it and it swings; stand in its way while it is being pulled and it moves you aside
   #body(p, dt) {
     if (this.shut || p.stick || p.pos.y > this.y1 || p.pos.y + p.body.L < this.y0 - .3) return; const r = .44, P = p.pos; let { D, f } = this.#polar(P.x, P.z); if (D < .05) return; let e = wrap(this.a - f), G = this.#gap(D, r); if (!G || Math.abs(e) >= G) return; const side = e >= 0 ? 1 : -1;
@@ -50,15 +50,15 @@ export class Door {
   update(dt, p) {
     const was = this.a; this.kt += dt; this.bolt += ((this.locked ? 1 : 0) - this.bolt) * Math.min(1, dt * 18); if (this.shut && !this.locked && this.held !== null && this.k.kind === 'lever') this.unlatch(); if (!this.shut) {
       if (this.held !== null) this.v += (cl((this.want - this.a) * 20, -7, 7) - this.v) * Math.min(1, dt * 22);
-      else if (this.goal !== null) { const d = this.goal - this.a; this.v += (cl(d * 5, -2.6, 2.6) - this.v) * Math.min(1, dt * 7); if (Math.abs(d) < .02 && this.goal > 0) { this.goal = null; this.v = 0; } }
+      else if (this.goal !== null) { const d = this.goal - this.a; this.v += (cl(d * 5, -2.6, 2.6) - this.v) * Math.min(1, dt * 7); if (Math.abs(d) < .02 && this.goal !== 0) { this.goal = null; this.v = 0; } }
       else { this.v *= Math.exp(-dt * 1.5); this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), dt * .35); }
       this.a += this.v * dt;
-      if (this.a > this.max) { if (this.v > 1.2) this.on('stop', Math.min(1, this.v / 5)); this.a = this.max; this.v *= -.22; }
+      const q = this.dir; if (this.a * q > this.max) { if (this.v * q > 1.2) this.on('stop', Math.min(1, this.v * q / 5)); this.a = this.max * q; this.v *= -.22; }
       if (p) this.#body(p, dt);
-      if (this.held === null && (this.a <= 0 || this.a < .035 && this.v <= .05 && !(this.goal > 0))) { const hit = Math.min(1, .35 + Math.abs(this.v) / 5); this.a = this.v = 0; this.goal = null; this.shut = true; this.on('shut', hit); } else if (this.a < 0) { this.a = 0; this.v = Math.max(0, this.v); }
+      if (this.held === null && (this.a * q <= 0 || this.a * q < .035 && this.v * q <= .05 && !this.goal)) { const hit = Math.min(1, .35 + Math.abs(this.v) / 5); this.a = this.v = 0; this.goal = null; this.shut = true; this.on('shut', hit); } else if (this.a * q < 0) { this.a = 0; if (this.v * q < 0) this.v = 0; }
       if (Math.abs(this.a - was) > .001 && (this.creak = (this.creak || 0) - Math.abs(this.a - was)) < 0) { this.creak = .5; if (Math.abs(this.v) < 2.2) this.on('creak', .5); }
     }
-    this.lever += ((this.held !== null && this.k.kind === 'lever' || this.goal > 0 && this.a < .3 ? 1 : 0) - this.lever) * Math.min(1, dt * 16);
+    this.lever += ((this.held !== null && this.k.kind === 'lever' || this.goal && Math.abs(this.a) < .3 ? 1 : 0) - this.lever) * Math.min(1, dt * 16);
     if (this.d.open === this.shut) this.city.setDoor(!this.shut, this.i);
   }
 }

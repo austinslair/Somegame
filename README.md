@@ -22,8 +22,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 ## What is in it
 
 - About 19,400 buildings of a dozen kinds, from brick rows and cast-iron arcades to stepped stone and glass towers, on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
-- Buildings of note: Union Yard station (swing straight through the hall), the City Museum, the Meridian, the Halyard twins and their bridges, a stack of glass boxes, a tower still going up under its crane, and the lit screens of Crossway
-- Over 1,200 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
+- Buildings of note: Union Yard station (swing straight through the hall), the City Museum (walk in under the whale), the Meridian, the Halyard twins and their bridges, a stack of glass boxes, a tower still going up under its crane, and the lit screens of Crossway
+- Over 1,200 buildings with open ground-floor rooms, lifts to the roofs
 - Ten story missions in three parts, with a decision that changes the ending and a final boss, four timed line runs with best times, street calls, and thirty harbour lights to relight
 - A working phone: Squall (an in-game social feed whose people are made up and answer what you post), a camera with selfies, texts and calls, a map with pins, jobs, music, suits, and a keyboard you can touch or type on. Nothing leaves the game
 - Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door on a real hinge with a handle you grip, three upstairs sash windows you pull up and down by hand (climb in from the porch roof), and a bed that changes the time of day
@@ -47,7 +47,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Run along a wall | Hold Space as you reach it. Look up, along or down to steer, let go to jump off | Hold A | Hold A |
 | Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold. Look down for speed, up to climb | A, hold | A, hold. Arms wide, tip them to turn |
-| Dive | C | RB | right stick down |
+| Reel a web in or out | | | with a web out, right stick up or down |
+| Dive | C | RB | right stick down, with no web out |
 | Slide on the ground | | | only while flipping: press the right stick, lie down on the move |
 | Climb over a roof edge | | | grip the edge, pull yourself up |
 | Push off the floor | | | flipped or lying down, push with your hands |
@@ -62,7 +63,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |
 | Use | R | D-pad up | X |
-| Slingshot | hold V on the ground | hold left stick | a web from each hand, step or pull back, open both hands |
+| Slingshot, on the ground or on a wall | hold V | hold left stick | a web from each hand, step or pull back, open both hands |
 | Set the mask down | G | D-pad down | let go of it anywhere |
 | Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |
