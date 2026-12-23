@@ -9,7 +9,7 @@ import { Machines } from './enemies.js';
 import { Story, MISSIONS, RUNS, TALK } from './missions.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
-import { carGeo } from './cars.js';
+import { carGeo, carMat } from './cars.js';
 import { Bodies, Drape, Cord } from './bodies.js';
 import { Web } from './web.js';
 import { roofs } from './street.js';
@@ -66,7 +66,7 @@ class Game {
     const panes = [...this.city.panes, ...[[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]].map(([a, b]) => ['z', LOFT.z1 - .25, a, b, 7, 9.2])].map(([ax, p, a, b, lo, hi]) => ({ g: new THREE.PlaneGeometry(b - a, hi - lo), m: ax === 'z' ? M((a + b) / 2, (lo + hi) / 2, p) : M(p, (lo + hi) / 2, (a + b) / 2, 0, Math.PI / 2) })); S.add(new THREE.Mesh(merge(panes), glass));
     // pitched roofs on the home block, one mesh for the lot
     S.add(roofs(this.city.roofs));
-    for (const [x, c] of [[2415.8, 0x2f5f66], [2415.8 + NEXT, 0x8a3a2a]]) { const m = new THREE.Mesh(carGeo('suv'), litMaterial([c, 0x10181b, 0x0c0d0e, 0xf6ecd2, 0xa81d10, 0xa9adad], [0, 0, 0, .8, .7])); m.position.set(x, .04, -112); S.add(m); }   // the family car
+    for (const [x, c] of [[2415.8, 0x2f5f66], [2415.8 + NEXT, 0x8a3a2a]]) { const m = new THREE.Mesh(carGeo('suv'), carMat(c)); m.position.set(x, .04, -112); S.add(m); }   // the family car
     this.doors = []; for (const d of this.city.doors) { // the front doors: four panels, an oval light, brass, and hinges on the left
       const w = d.x1 - d.x0 - .1, h = d.y1 - .33 - .02, o = new THREE.Group(), p = [{ g: bx(w, h, .05), m: M(w / 2, h / 2, 0), s: 0 }], E = (rx, ry, z, s, t) => ({ g: new THREE.CylinderGeometry(1, 1, t, 40), m: M(w / 2, 1.5, z, Math.PI / 2, 0, 0, rx, 1, ry), s }); for (const s of [-1, 1]) { p.push(E(.27, .53, s * .034, 1, .03), E(.215, .475, s * .045, 3, .03)); for (const x of [.42, w - .42]) p.push({ g: bx(.56, .56, .03), m: M(x, .45, s * .031), s: 1 }, { g: bx(.42, .42, .03), m: M(x, .45, s * .043), s: 0 }); p.push({ g: bx(.066, .24, .014), m: M(w - .09, .96, s * .031), s: 2 }, { g: new THREE.CylinderGeometry(.021, .021, .022, 18), m: M(w - .09, .98, s * .043, Math.PI / 2), s: 2 }, { g: new THREE.CylinderGeometry(.016, .016, .012, 16), m: M(w - .09, .885, s * .042, Math.PI / 2), s: 0 }); } for (const y of [.25, 1.15, 2.05]) p.push({ g: new THREE.CylinderGeometry(.012, .012, .11, 10), m: M(-.004, y, -.03), s: 2 }); p.push({ g: bx(.012, .13, .03), m: M(w + .002, .98, 0), s: 2 }); p.push({ g: bx(.3, .055, .024), m: M(w / 2, .84, .034), s: 2 }); const m = litMaterial(d.i ? [0x24504a, 0x1b3d39, 0xb9a26a, 0xffd9a0] : [0x7d2f2a, 0x642320, 0xb9a26a, 0xffd9a0], [0, 0, 0, .7]); o.add(new THREE.Mesh(merge(p), m)); o.position.set(d.x0 + .05, .33, d.z); S.add(o); const D = new Door(this.city, (k, s) => this.#hinge(k, s, d), d.i); D.m = o; this.doors.push(D);
       const bar = []; for (const s of [-1, 1]) bar.push({ g: new THREE.CylinderGeometry(.0115, .0115, .062, 12), m: M(0, 0, s * .063, Math.PI / 2), s: 2 }, { g: new THREE.CapsuleGeometry(.0125, .125, 6, 14), m: M(-.066, 0, s * .088, 0, 0, Math.PI / 2), s: 2 }, { g: new THREE.SphereGeometry(.0125, 12, 8), m: M(0, 0, s * .088), s: 2 }); D.lev = new THREE.Mesh(merge(bar), m); D.lev.position.set(w - .09, .98, 0); o.add(D.lev); }
@@ -123,9 +123,9 @@ class Game {
   }
   #maskPhysics(dt) {
     if (this.mask) return; const M = this.soft, c = M.cloth, m = c.mid, p = this.player, H = this.hero, R = this.vr, on = this.maskAt, bare = R.on && !this.set.vrBody; this.maskM.visible = on !== 'hip' || !bare; dt = Math.min(dt, .034);
-    const wind = { x: -M.vel.x * .7, y: -M.vel.y * .5, z: -M.vel.z * .7 }, balls = []; if (R.on) for (const h of R.hands) if (h.src && h !== R.held) { const q = h.gl.localToWorld(V(0, -.005, -.02)); if (q.distanceTo(this.maskM.position) < .5) balls.push({ x: q.x, y: q.y, z: q.z, r: .05 }); }
+    const wind = { x: -M.vel.x * .7, y: -M.vel.y * .5, z: -M.vel.z * .7 }, balls = []; if (R.on) for (const h of R.hands) if (h.src && h !== R.held && h !== R.held2) { const q = h.gl.localToWorld(V(0, -.005, -.02)); if (q.distanceTo(this.maskM.position) < .5) balls.push({ x: q.x, y: q.y, z: q.z, r: .05 }); }
     if (on === 'hip') { H.hips.updateWorldMatrix(true, false); const w = H.hips.matrixWorld; for (const b of thigh) { const q = V(b.x, b.y, b.z).applyMatrix4(w); balls.push({ x: q.x, y: q.y, z: q.z, r: b.r }); } M.step(dt, { ride: p.pos, hand: V(BELT.x, BELT.y, BELT.z).applyMatrix4(w), balls, wind, ground: false }); return; }
-    if (on === 'hand') { const h = R.held; if (!h) { this.beltMask(); return; } M.step(dt, { ride: p.pos, hand: h.fist ? h.fist.c : h.gl.position, balls, wind, city: this.city }); return; }
+    if (on === 'hand') { const h = R.held; if (!h) { this.beltMask(); return; } const g2 = R.held2, at = h => h.fist ? h.fist.c : h.gl.position; if (g2 && at(h).distanceTo(at(g2)) > c.reach * 1.45) { R.slip(); return; } M.step(dt, { ride: p.pos, hand: at(h), hand2: g2 && at(g2), balls, wind, city: this.city }); return; }
     if (on === 'fly') { this.flyT += dt / 1.1; const k = Math.min(1, this.flyT), e = k * k * (3 - 2 * k), q = V(p.pos.x, p.pos.y + 1.7, p.pos.z).sub(this.flyA).multiplyScalar(e).add(this.flyA); q.y += Math.sin(k * Math.PI) * 5; M.step(dt, { ride: q, hand: q, ground: false }); if (k >= 1) this.setMask(true, true); return; }
     if (p.speed > .8 && Math.abs(m.y - p.pos.y) < .4) balls.push({ x: p.pos.x, y: p.pos.y + .1, z: p.pos.z, r: .2 }); M.step(dt, { balls, city: this.city });   // your boots can catch it
     if (m.y < U.uSea.value || m.y < -8) { this.maskAt = 'fly'; this.flyT = 0; this.flyA = V(m.x, m.y, m.z); c.hold(TUCK); }

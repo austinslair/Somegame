@@ -54,6 +54,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Flip | | | press right stick, push it any way; press again to come upright. Your whole body collides, so you can lie or stand on your head. Phone > Settings swaps the directions |
 | Phone | B | | grip at your hip; touch it with the other hand, let go to put it away |
 | Tie a line | T | D-pad left | press the left stick with a line out |
+| Grab the web you shot | | | squeeze grip while the trigger is down; your fist keeps it |
+| Two-handed lifting | | | grip a loose thing or the mask with both hands |
 | Hold a line with both hands | | | make a fist round it with the other hand: it takes your weight, bends the line, and keeps it if the first hand lets go. Hand over hand climbs |
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |

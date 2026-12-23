@@ -34,21 +34,24 @@ export class Cloth {
   // pinch it at a point: the k nearest threads come together there
   pinch(x, y, z, k = 6) { const p = this.p, L = []; for (let i = 0; i < N; i++) L.push([len3(p[i * 3] - x, p[i * 3 + 1] - y, p[i * 3 + 2] - z), i]); L.sort((a, b) => a[0] - b[0]); this.hold(L.slice(0, k).map(q => q[1])); return L[0][0]; }
   hold(ids) { const c = ids[0] * 3; this.pins = ids.map(i => ({ i, x: (REST[i * 3] - REST[c]) * .4, y: (REST[i * 3 + 1] - REST[c + 1]) * .4, z: (REST[i * 3 + 2] - REST[c + 2]) * .4 })); this.t = 0; this.wake(); }
+  // a second hand takes hold as well, and lets go again
+  pinch2(x, y, z, k = 6) { const A = this.pins.map(q => ({ ...q })), t = this.t, d = this.pinch(x, y, z, k), B = this.pins.map(q => ({ ...q, two: true })), a = A[0].i * 3, b = B[0].i * 3; this.pins = [...A.filter(q => !B.some(e => e.i === q.i)), ...B]; this.t = t; this.t2 = 0; this.reach = len3(REST[a] - REST[b], REST[a + 1] - REST[b + 1], REST[a + 2] - REST[b + 2]) * 1.35 + .05; return d; }
+  drop1(second) { this.pins = this.pins.filter(q => !!q.two !== second).map(q => ({ ...q, two: false })); this.t = 1; this.wake(); }
   free() { this.pins = []; this.wake(); }
   near(x, y, z) { let d = 9; const p = this.p; for (let i = 0; i < N * 3; i += 3) d = Math.min(d, len3(p[i] - x, p[i + 1] - y, p[i + 2] - z)); return d; }
   // hand: where the pinch is. balls: things that push it, {x,y,z,r}. wind: the air going by.
-  step(dt, { city = null, hand = null, balls = [], wind = null, ground = true } = {}) {
+  step(dt, { city = null, hand = null, hand2 = null, balls = [], wind = null, ground = true } = {}) {
     if (this.asleep) { for (const b of balls) if (len3(b.x - this.mid.x, b.y - this.mid.y, b.z - this.mid.z) < b.r + .22) { this.wake(); break; } if (this.asleep) return false; }
     dt = Math.min(dt, .034); const p = this.p, o = this.o; let sp = 0; for (let i = 0; i < N * 3; i += 9) sp = Math.max(sp, len3(p[i] - o[i], p[i + 1] - o[i + 1], p[i + 2] - o[i + 2])); sp /= this.h;
     const n = Math.max(1, Math.min(7, Math.max(Math.ceil(dt * 115), Math.ceil(sp * dt / .07)))), h = dt / n, ratio = Math.min(2, h / this.h), D = Math.exp(-h * 1.5) * ratio, g = 11 * h * h; this.h = h; let moved = 0;
     const box = []; if (city) { const m = this.mid, R = .32 + sp * dt; city.query(m.x - R, m.y - R, m.z - R, m.x + R, m.y + R, m.z + R, q => { for (let k = 0; k < 6; k++) box.push(city.cb[q + k]); }); }
-    this.t = (this.t || 0) + dt; const pull = hand ? 1 - Math.exp(-(this.t > .3 ? 400 : 14) * h) : 0; (this.was ||= new Float64Array(N * 3)).set(p);
+    this.t = (this.t || 0) + dt; const pull = hand ? 1 - Math.exp(-(this.t > .3 ? 400 : 14) * h) : 0; this.t2 = (this.t2 || 0) + dt; const pull2 = 1 - Math.exp(-(this.t2 > .3 ? 400 : 14) * h); (this.was ||= new Float64Array(N * 3)).set(p);
     for (let s = 0; s < n; s++) {
       for (let i = 0; i < N * 3; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; let vx = (x - o[i]) * D, vy = (y - o[i + 1]) * D, vz = (z - o[i + 2]) * D; if (wind) { vx += wind.x * h * h; vy += wind.y * h * h; vz += wind.z * h * h; } o[i] = x; o[i + 1] = y; o[i + 2] = z; p[i] = x + vx; p[i + 1] = y + vy - g; p[i + 2] = z + vz; }
       if (s === n - 1) for (let k = 0; k < FP.length; k += 2) { const a = FP[k] * 3, b = FP[k + 1] * 3, x = p[b] - p[a]; if (x > THICK || x < -THICK) continue; const y = p[b + 1] - p[a + 1]; if (y > THICK || y < -THICK) continue; const z = p[b + 2] - p[a + 2], q = x * x + y * y + z * z; if (q >= THICK * THICK) continue; const d = Math.sqrt(q) || 1e-6, e = (THICK - d) / d * .3, X = x * e, Y = y * e, Z = z * e; p[a] -= X; p[a + 1] -= Y; p[a + 2] -= Z; p[b] += X; p[b + 1] += Y; p[b + 2] += Z; o[a] -= X * .8; o[a + 1] -= Y * .8; o[a + 2] -= Z * .8; o[b] += X * .8; o[b + 1] += Y * .8; o[b + 2] += Z * .8; }
       for (let it = 0; it < 5; it++) {
         for (let k = 0; k < TH.length; k += 5) { const a = TH[k] * 3, b = TH[k + 1] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6; if (TH[k + 4] && d > TH[k + 2]) continue; const e = (d - TH[k + 2]) / d * .5 * (d < TH[k + 2] && TH[k + 3] < .5 ? TH[k + 3] * .5 : TH[k + 3]); p[a] += x * e; p[a + 1] += y * e; p[a + 2] += z * e; p[b] -= x * e; p[b + 1] -= y * e; p[b + 2] -= z * e; }
-        if (hand) for (const q of this.pins) { const i = q.i * 3; p[i] += (hand.x + q.x - p[i]) * pull; p[i + 1] += (hand.y + q.y - p[i + 1]) * pull; p[i + 2] += (hand.z + q.z - p[i + 2]) * pull; }
+        if (hand) for (const q of this.pins) { const i = q.i * 3, H = q.two && hand2 || hand, w = q.two ? pull2 : pull; p[i] += (H.x + q.x - p[i]) * w; p[i + 1] += (H.y + q.y - p[i + 1]) * w; p[i + 2] += (H.z + q.z - p[i + 2]) * w; }
       }
       for (let i = 0; i < N * 3; i += 3) {
         for (const b of balls) { const x = p[i] - b.x, y = p[i + 1] - b.y, z = p[i + 2] - b.z, d = x * x + y * y + z * z; if (d < b.r * b.r) { const l = Math.sqrt(d) || 1e-6, e = (b.r - l) / l; p[i] += x * e; p[i + 1] += y * e; p[i + 2] += z * e; o[i] += (p[i] - o[i]) * .3; o[i + 1] += (p[i + 1] - o[i + 1]) * .3; o[i + 2] += (p[i + 2] - o[i + 2]) * .3; } }

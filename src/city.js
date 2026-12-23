@@ -75,7 +75,7 @@ export class City {
     this.loose = [];       // crates, barrels and so on: see bodies.js
     this.lamps = [];       // where the street light glows sit
     this.furniture = [];   // detailed models drawn by props.js
-    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = [];   // opening windows, fixed glass, pitched roofs
+    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = []; this.awnings = []; this.stoops = [];   // opening windows, fixed glass, pitched roofs
     this.stats = { boxes: 0, enterable: 0, breezeways: 0 };
     this.#layout();
     this.#index();
@@ -223,14 +223,14 @@ export class City {
   #front(x0, z0, x1, z1, side, r, tall, flats, color) {
     const z = side > 0 ? z1 : z0, w = x1 - x0, N = { near: true, solid: false }; for (let k = tall ? 1 : Math.max(1, Math.round(w / 12)); k--;) if (r() < .6) r(); r = rng(Math.floor(x0 * 31 + z0 * 7) + 3);   // keep the city's own dice where they were
     if (flats) { // a stoop: steps, rails, a door with a lamp over it
-      const n = Math.max(1, Math.round(w / 16)); for (let k = 0; k < n; k++) { const cx = x0 + w * (k + .5) / n, c = pick(r, [0x1d3a30, 0x4a1c18, 0x1f2a3c, 0x26211d]); for (let q = 0; q < 4; q++) this.box(cx - 1.1, q * .2, Math.min(z, z + side * (1.5 - q * .32)), cx + 1.1, q * .2 + .2, Math.max(z, z + side * (1.5 - q * .32)), 0x7d766a, 0, { near: true }); this.prop(cx, .8, z + side * .08, 1.9, 2.9, .22, 0xa39b8a); this.prop(cx, .8, z + side * .16, 1.25, 2.3, .14, c); this.prop(cx, 3.14, z + side * .18, 1.25, .34, .1, 0xffd9a0, S.PANE); this.prop(cx + .42, 1.8, z + side * .26, .06, .06, .06, 0xb9a26a); for (const s of [-1, 1]) { this.prop(cx + s * 1.05, .8, z + side * .45, .05, .9, .05, 0x1f2222); this.prop(cx + s * 1.05, .2, z + side * 1.4, .05, .95, .05, 0x1f2222); this.prop(cx + s * 1.05, 1.42, z + side * .92, .05, .05, 1, 0x1f2222); } this.prop(cx, 3.72, z + side * .3, .2, .2, .3, 0xffd9a0, S.GLOW); this.glows.push([cx, 3.5, z + side * .7, 1]); }
+      const n = Math.max(1, Math.round(w / 16)); for (let k = 0; k < n; k++) { const cx = x0 + w * (k + .5) / n, c = pick(r, [0x1d3a30, 0x4a1c18, 0x1f2a3c, 0x26211d]); for (let q = 0; q < 4; q++) this.box(cx - 1.1, q * .2, Math.min(z, z + side * (1.5 - q * .32)), cx + 1.1, q * .2 + .2, Math.max(z, z + side * (1.5 - q * .32)), 0x7d766a, 0, { near: true }); this.prop(cx, .8, z + side * .08, 1.9, 2.9, .22, 0xa39b8a); if (!this.mode) this.stoops.push([cx + this.ox, z, side, 1, c]); this.glows.push([cx, 3.5, z + side * .7, 1]); }
       return;
     }
-    const n = tall ? 1 : Math.max(1, Math.round(w / 12)); for (let k = 0; k < n; k++) if (r() < .4) { const cx = x0 + w * (k + .5) / n, W = Math.min(7, w / n - 2), c = pick(r, AWNING); for (let q = 0; q < 4; q++) this.box(cx - W / 2, 3.25 - q * .16, Math.min(z + side * q * .32, z + side * (q + 1) * .32), cx + W / 2, 3.33 - q * .16, Math.max(z + side * q * .32, z + side * (q + 1) * .32), c, 0, N); this.box(cx - W / 2, 2.55, z + side * 1.27 - .015, cx + W / 2, 2.82, z + side * 1.27 + .015, c, 0, N); }
+    const n = tall ? 1 : Math.max(1, Math.round(w / 12)); for (let k = 0; k < n; k++) if (r() < .4) { const cx = x0 + w * (k + .5) / n, W = Math.min(7, w / n - 2), c = pick(r, AWNING); if (!this.mode) this.awnings.push([cx + this.ox, z, side, W, c]); }
   }
   #escape(cx, z, side, h) {
     const I = 0x23272a; for (let y = 5; y < h - 3; y += 3.8) {
-      for (let q = 0; q < 3; q++) this.prop(cx, y, z + side * (.25 + q * .48), 5, .05, .34, I); this.solid(cx - 2.5, y - .05, Math.min(z, z + side * 1.45), cx + 2.5, y + .05, Math.max(z, z + side * 1.45)); this.solid(cx - 2.5, y, Math.min(z + side * 1.38, z + side * 1.46), cx + 2.5, y + .98, Math.max(z + side * 1.38, z + side * 1.46)); for (const q of [.5, .95]) { this.prop(cx, y + q, z + side * 1.42, 5, .05, .05, I); for (const s of [-1, 1]) this.prop(cx + s * 2.47, y + q, z + side * .72, .05, .05, 1.4, I); }
+      for (let q = 0; q < 8; q++) this.prop(cx, y, z + side * (.1 + q * .186), 5, .03, .1, I); this.solid(cx - 2.5, y - .05, Math.min(z, z + side * 1.45), cx + 2.5, y + .05, Math.max(z, z + side * 1.45)); this.solid(cx - 2.5, y, Math.min(z + side * 1.38, z + side * 1.46), cx + 2.5, y + .98, Math.max(z + side * 1.38, z + side * 1.46)); for (const q of [.5, .95]) { this.prop(cx, y + q, z + side * 1.42, 5, .05, .05, I); for (const s of [-1, 1]) this.prop(cx + s * 2.47, y + q, z + side * .72, .05, .05, 1.4, I); }
       for (let k = 0; k <= 6; k++) this.prop(cx - 2.47 + k * 4.94 / 6, y, z + side * 1.42, .035, .97, .035, I); for (const s of [-1, 1]) this.prop(cx + s * 2.2, y - .7, z + side * .5, .06, .72, .06, I);
       if (y + 3.8 < h - 3) { const d = Math.floor(y / 3.8) % 2 ? 1 : -1; for (let k = 0; k < 7; k++) this.prop(cx + d * (-1.5 + k * .44), y + .25 + k * .54, z + side * 1.05, .4, .05, .5, I); }
     }
