@@ -1,0 +1,29 @@
+name: Quest APK
+on:
+  push:
+    branches: [main]
+    paths: ['quest/**', '.github/workflows/quest.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: quest, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env: { BUILD_NUMBER: '${{ github.run_number }}' }
+        run: quest/build-apk.sh 2>&1 | tee build.log
+        shell: bash
+      - name: Put it in Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete quest-latest --yes --cleanup-tag || true
+          gh release create quest-latest quest/build/longline.apk --target "$GITHUB_SHA" --prerelease --title "Longline for Quest (build ${{ github.run_number }})" --notes-file quest/RELEASE.md
+      - name: Keep the build log where it can be read
+        if: failure()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete quest-log --yes --cleanup-tag || true
+          tail -c 60000 build.log > log.txt; gh release create quest-log log.txt --prerelease --title "Failed build ${{ github.run_number }}" --notes "Build log"
