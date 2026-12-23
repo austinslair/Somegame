@@ -28,7 +28,7 @@ struct Eyes { M4 proj[2], view[2]; float cam[2][4]; };
 struct World {
   std::vector<Prog> progs; std::vector<Mat> mats; std::vector<Geo> geos; std::vector<Obj> objs; std::map<std::string, Data> data; std::map<std::string, std::vector<float>> num; std::vector<uint8_t> dat; std::map<std::string, int> shared;
   struct Tex { GLenum target = GL_TEXTURE_2D; GLuint id = 0; }; std::vector<Tex> tex; std::map<std::string, GLuint> named;   // named: textures the game makes itself (shadows, clouds)
-  GLuint buf = 0, ubo = 0, eyeUbo = 0; Globals g{}; Eyes eyes{}; bool multiview = false, srgbWrite = true; int drawn = 0, tris = 0;
+  GLuint buf = 0, ubo = 0, eyeUbo = 0; Globals g{}; Eyes eyes{}; bool multiview = false, srgbWrite = true; int drawn = 0, tris = 0; bool first = true, pre = false; int bare = -1;   // first: lay the depth of the buildings down before painting them
   bool load(); bool compile(int i); int compiled = 0; bool ready() const { return compiled >= (int)progs.size(); }
   const float* f(const char* k, int* n = nullptr) const { auto i = data.find(k); if (i == data.end()) { if (n) *n = 0; return nullptr; } if (n) *n = i->second.n; return (const float*)(dat.data() + i->second.off); }
   std::vector<Obj*> tagged(std::string_view t) { std::vector<Obj*> r; for (auto& o : objs) if (o.tag == t) r.push_back(&o); return r; }

@@ -27,8 +27,8 @@ float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return f
 float vn(vec2 p){vec2 i=floor(p),f=p-i;return texture2D(uNz,(i+f*f*(3.-2.*f)+.5)*.00390625).r;}
 // gusts: patches of harder wind that travel down the streets
 float gust(vec2 p){return uAir.z*(.35+1.1*smoothstep(.35,.75,vn(p*.045-uAir.xy*uAir.w*.045))+.25*vn(p*.21-uAir.xy*uAir.w*.21));}
-vec3 skyBase(vec3 d){float y=clamp(d.y,0.,1.);float s=max(dot(d,uSun),0.);
-  vec3 c=mix(uHor,uTop,1.-pow(1.-y,2.6));
+mediump vec3 skyBase(vec3 d){float y=clamp(d.y,0.,1.);float s=max(dot(d,uSun),0.);
+  mediump vec3 c=mix(uHor,uTop,1.-pow(1.-y,2.6));
   float az=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);c+=uGlow*exp(-y*5.5)*(.18+.82*az*az*az);        // the band of colour round a low sun
   c+=vec3(.16,.1,.055)*uNight*exp(-y*7.)*.55;                                                                       // city light on the haze
   return c+uSunCol*(.10*pow(s,5.)+.22*pow(s,40.))*(1.-.7*uRain);}
@@ -55,10 +55,10 @@ float sunLit(vec3 p,vec3 n){vec2 uv=(p.xz+n.xz*3.5-vec2(-1300.,-4200.))/vec2(560
 // Two kinds of air. A thin haze everywhere, the colour of the sky behind it; and mist that lies low, thickest at the pavement and gone by the
 // upper floors, added up exactly along the line of sight. Streets fade into it, towers stand out of it, and it takes the light of the sun or the lamps.
 const float MH=42.;
-vec3 mistCol(vec3 v,float y){float s=max(dot(v,uSun),0.),s2=s*s;return uHor*.78+uAmb*.3+uGlow*(.08+.42*s2)+uSunCol*(.03+.3*s2*s2*s2)*(1.-uNight*.6)+vec3(1.,.54,.25)*uLit*.13*exp(-max(y,0.)*.018);}
-vec3 fogged(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;
+mediump vec3 mistCol(vec3 v,float y){float s=max(dot(v,uSun),0.),s2=s*s;return uHor*.78+uAmb*.3+uGlow*(.08+.42*s2)+uSunCol*(.03+.3*s2*s2*s2)*(1.-uNight*.6)+vec3(1.,.54,.25)*uLit*.13*exp(-max(y,0.)*.018);}
+mediump vec3 fogged(mediump vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;
   float h=exp(-max(p.y,0.)*.0022);float f=1.-exp(-pow(d*uFog,1.25)*(.45+.55*h));
-  vec3 a=skyBase(normalize(vec3(v.x,max(v.y,.02)*.6+.02,v.z)));c=mix(c,a,f);
+  mediump vec3 a=skyBase(normalize(vec3(v.x,max(v.y,.02)*.6+.02,v.z)));c=mix(c,a,f);
   float y0=max(cameraPosition.y,0.)/MH,y1=max(p.y,0.)/MH,k=y1-y0,e0=exp(-y0),m=abs(k)<.02?e0:(e0-exp(-y1))/k;
   return mix(c,mistCol(v,p.y),1.-exp(-m*uMist*max(d-40.,0.)*smoothstep(0.,420.,d+140.)));}
 // the same mist, seen against the sky
@@ -68,19 +68,22 @@ vec4 cellAt(vec2 p){return texture2D(uCells,(floor(p/vec2(180.,90.))-vec2(-8.,-4
 vec3 lampS(vec3 p){float X=floor(p.x/180.)*180.;return vec3(X+27.+clamp(floor((p.x-X-27.)/42.+.5),0.,3.)*42.,6.,floor(p.z/90.+.5)*90.);}
 vec3 lampA(vec3 p){float Z=floor(p.z/90.)*90.;return vec3(floor(p.x/180.+.5)*180.,6.,Z+(p.z-Z<45.?27.:63.));}
 float lampOn(vec3 p,vec3 n,vec3 L){vec3 d=L-p;float r=dot(d,d);d*=inversesqrt(r);return max(dot(n,d)*.9+.1,0.)*smoothstep(.03,.5,d.y)*34./(22.+r);}
-vec3 lamplight(vec3 p,vec3 n){vec3 c=vec3(0.);if(uLit>.02){
+mediump vec3 lamplight(vec3 p,vec3 n){mediump vec3 c=vec3(0.);if(uLit>.02){
     float cq=p.y<14.?cellAt(p.xz).r*255.:0.;if(cq<1.5&&cq>.5){vec3 s=lampS(p),a=lampA(p);float l=lampOn(p,n,s+vec3(0.,0.,7.9))+lampOn(p,n,s-vec3(0.,0.,7.9))+lampOn(p,n,a+vec3(13.9,0.,0.))+lampOn(p,n,a-vec3(13.9,0.,0.));c+=vec3(1.,.63,.32)*l*4.4*uLit;}
     c+=vec3(1.,.6,.33)*.15*uLit*exp(-max(p.y,0.)*.04);}                                   // what the whole lit city throws back
   if(uPLn>.5)for(int i=0;i<4;i++){vec3 d=uPL[i].xyz-p;float r=dot(d,d);if(r<200.)c+=uPC[i]*uPL[i].w*max(dot(n,d*inversesqrt(r))*.8+.2,0.)*(1.-r/200.)/(.35+r)*1.6;}
   return c;}
-vec3 shadeO(vec3 alb,vec3 n,vec3 p,float sh,float open){
-  float up=n.y*.5+.5;vec3 amb=mix(uBounce,uAmb,up)*open;vec2 sd=normalize(uSun.xz+1e-4);
+// what falls on a surface facing n: E everything but the sun, S the sun where nothing is in its way
+void lightO(vec3 n,vec3 p,float open,out mediump vec3 E,out mediump vec3 S){
+  mediump float up=n.y*.5+.5;mediump vec3 amb=mix(uBounce,uAmb,up)*open;vec2 sd=normalize(uSun.xz+1e-4);
   amb+=(uHor*.16+uGlow*.3)*(.35+.65*max(dot(n.xz,sd),0.))*(1.-abs(n.y)*.7)*open;             // the bright side of the sky
   amb+=uSunCol*vec3(1.,.9,.76)*(.012+.075*max(uSun.y,0.))*(1.-n.y)*exp(-max(p.y,0.)*.022);   // sunlight thrown back up off the street, warmest low down
-  return alb*(amb+uSunCol*max(dot(n,uSun),0.)*sh+lamplight(p,n));}
-vec3 shade(vec3 alb,vec3 n,vec3 p,float sh){
+  E=amb+lamplight(p,n);S=uSunCol*max(dot(n,uSun),0.);}
+void lightOn(vec3 n,vec3 p,out mediump vec3 E,out mediump vec3 S){lightO(n,p,mix(.5,1.,smoothstep(0.,42.,p.y)),E,S);}
+mediump vec3 shadeO(mediump vec3 alb,vec3 n,vec3 p,mediump float sh,float open){mediump vec3 E,S;lightO(n,p,open,E,S);return alb*(E+S*sh);}
+mediump vec3 shade(mediump vec3 alb,vec3 n,vec3 p,mediump float sh){
   return shadeO(alb,n,p,sh,mix(.5,1.,smoothstep(0.,42.,p.y)));}
-vec3 tone(vec3 c){c*=uExp;c=max(c-.0035,0.);float l=dot(c,vec3(.25,.62,.13));c=max(mix(vec3(l),c,.95),0.);c*=mix(vec3(.95,.995,1.07),vec3(1.025,1.,.965),smoothstep(.0,.45,l));c=mix(c,c*l/(l+.1)*1.12,.32);c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
+mediump vec3 tone(mediump vec3 c){c=min(c*uExp,60.);c=max(c-.0035,0.);mediump float l=dot(c,vec3(.25,.62,.13));c=max(mix(vec3(l),c,.95),0.);c*=mix(vec3(.95,.995,1.07),vec3(1.025,1.,.965),smoothstep(.0,.45,l));c=mix(c,c*l/(l+.1)*1.12,.32);c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return clamp(c,0.,1.);}
 float cellId(vec2 p){return floor(cellAt(p).r*255.+.5);}
 `;
 // tone() works in linear light; three's helper then encodes for whatever target is bound (canvas or headset)

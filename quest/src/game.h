@@ -16,7 +16,7 @@ struct Game {
   World w; City city; Player p{city}; Day day; Sound snd; XIn in; std::vector<Buzz> buzz; float time = 0; bool started = false;
   bool load(); bool warm();              // warm: compile one shader; true when there are none left
   void step(float dt); M4 eyeView(V3 lp, Q4 lq) const { return M4::view(rigP + q * lp, q * lq); } V3 eyeAt(V3 lp) const { return rigP + q * lp; } V3 rigP; Q4 q; V3 head() const { return rigP + q * in.p; }
-  void goTo(int place); int place = 0; bool showText = true; std::string msg;   // msg: said instead of the numbers, while loading
+  void goTo(int place); int place = 0; bool showText = true; void pick(float dt); int turns = 0; float turnT = 0, gpuSum[2] = {}, gpuFor[2] = {}; std::string msg;   // msg: said instead of the numbers, while loading
   int resW = 0, resH = 0;
   void look(V3 at, V3 to);               // tests only: stand the camera somewhere
 private:
