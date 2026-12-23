@@ -8,19 +8,42 @@ const at = (g, s, ...m) => ({ g, m: M(...m), s });
 // a box with soft edges
 export function soft(w, h, d, r = .05) { const a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape(); s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2 }); g.translate(0, 0, -(d - r * 2) / 2); return g; }
 export function tube(a, b, r, s, n = 7) { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), L = d.length(), g = cyl(r, r, L, n); return { g, m: new THREE.Matrix4().compose(A.addScaledVector(d, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)), s }; }
+// a spoked wheel: a round tyre with a tread shoulder, a deep rim, spokes laced from both flanges of the hub
+const hoop = (r, h, n) => new THREE.CylinderGeometry(r, r, h, n, 1, true);
 function wheel(z, r, lite) {
-  const q = [0, r, z, 0, Math.PI / 2], p = [at(tor(r - .022, .022, lite ? 16 : 30, lite ? 4 : 7), 1, ...q), at(tor(r - .05, .011, lite ? 14 : 28, 4), 2, ...q), at(cyl(.022, .022, .1, 8), 2, 0, r, z, 0, 0, Math.PI / 2)], n = lite ? 6 : 18;
-  for (let k = 0; k < n; k++) { const a = k / n * 6.283, c = r - .05; p.push(tube([k % 2 ? .03 : -.03, r, z], [0, r + Math.sin(a) * c, z + Math.cos(a) * c], .0022, 2, 3)); } return p;
+  const q = [0, r, z, 0, Math.PI / 2], n = lite ? 26 : 40, p = [at(tor(r - .019, .019, n, lite ? 6 : 8), 1, ...q), at(hoop(r - .034, .02, n), 2, 0, r, z, 0, 0, Math.PI / 2), at(hoop(r - .052, .014, n), 2, 0, r, z, 0, 0, Math.PI / 2), at(cyl(.014, .014, .085, 8), 2, 0, r, z, 0, 0, Math.PI / 2), at(cyl(.005, .005, .125, 6), 2, 0, r, z, 0, 0, Math.PI / 2)], k1 = lite ? 16 : 28;
+  for (const s of [-1, 1]) p.push(at(new THREE.RingGeometry(r - .053, r - .031, n, 1), 2, s * .009, r, z, 0, s * Math.PI / 2), at(cyl(.024, .024, .004, 10), 2, s * .028, r, z, 0, 0, Math.PI / 2));
+  for (let k = 0; k < k1; k++) { const s = k % 2 ? 1 : -1, a = k / k1 * 6.283, b = a + (k % 4 < 2 ? .5 : -.5), c = r - .05; p.push(tube([s * .028, r + Math.sin(b) * .021, z + Math.cos(b) * .021], [0, r + Math.sin(a) * c, z + Math.cos(a) * c], .0013, 2, 3)); } p.push(at(cyl(.003, .003, .035, 5), 1, 0, r + (r - .07) * Math.sin(1.9), z + (r - .07) * Math.cos(1.9), Math.PI / 2 - 1.9 + Math.PI / 2)); return p;
 }
+const curve = (pts, r, s, n = 14, m = 6) => ({ g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), n, r, m), s });
 // slots: 0 frame paint, 1 rubber, 2 metal, 3 saddle and grips, 4 second colour, 5 front light, 6 rear light
 export function bike(lite = false) {
-  const n = lite ? 5 : 8, p = [...wheel(-.52, .34, lite), ...wheel(.54, .34, lite)], bb = [0, .29, -.06], st = [0, .74, -.2], ht = [0, .8, .34], hb = [0, .66, .39];
-  p.push(tube(bb, st, .017, 0, n), tube(bb, hb, .021, 0, n), tube([0, .7, -.185], ht, .017, 0, n), tube([0, .64, .397], [0, .87, .315], .021, 0, n), tube(st, [0, .86, -.24], .012, 2, n));
-  for (const s of [-1, 1]) p.push(tube([s * .02, .29, -.08], [s * .06, .34, -.52], .01, 0, 5), tube([s * .018, .68, -.19], [s * .06, .34, -.52], .008, 0, 5), tube([s * .045, .65, .4], [s * .05, .34, .54], .012, 0, 5), tube([0, .9, .305], [s * .2, .95, .3], .011, 2, 6), tube([s * .2, .95, .3], [s * .27, .94, .2], .011, 2, 6), tube([s * .25, .943, .235], [s * .285, .935, .13], .016, 3, 7), tube([s * .03, .29, -.06], [s * .085, .29 + s * .12, -.06 + s * .1], .01, 2, 5), at(box(.09, .022, .06), 1, s * .125, .29 + s * .12, -.06 + s * .1), at(box(.012, .045, .07), 1, s * .045, .56, .43));
-  p.push(at(tor(.085, .012, lite ? 12 : 22, 4), 2, .045, .29, -.06, 0, Math.PI / 2), at(cyl(.04, .04, .012, 12), 2, .05, .34, -.52, 0, 0, Math.PI / 2), tube([.045, .373, -.06], [.05, .378, -.52], .005, 1, 4), tube([.045, .207, -.06], [.05, .3, -.52], .005, 1, 4));
-  p.push(at(new THREE.CapsuleGeometry(.035, .13, 3, 8), 3, 0, .885, -.2, Math.PI / 2, 0, 0, 1, 1, .5), at(new THREE.SphereGeometry(.075, 12, 6), 3, 0, .885, -.29, 0, 0, 0, 1, .4, .9), at(cyl(.032, .024, .05, 10), 5, 0, .84, .4, Math.PI / 2), at(box(.04, .03, .02), 6, 0, .8, -.27));
-  if (!lite) p.push(at(tor(.37, .012, 16, 4), 4, 0, .34, -.52, 0, Math.PI / 2, 0, 1, 1, 3), at(new THREE.TorusGeometry(.37, .012, 4, 14, 1.7), 4, 0, .34, .54, 0, Math.PI / 2, 0, 1, 1, 3), at(cyl(.032, .032, .17, 10), 4, 0, .47, .15, -.93));
-  return merge(p);
+  const n = lite ? 9 : 14, R = .34, zr = -.52, zf = .56, p = [...wheel(zr, R, lite), ...wheel(zf, R, lite)], bb = [0, .285, -.075], st = [0, .765, -.205], hb = [0, .655, .385], ht = [0, .8, .335], T = (a, b, r, s = 0, m = n) => p.push(tube(a, b, r, s, m)), ball = (q, r, s = 0) => p.push(at(new THREE.SphereGeometry(r, 10, 7), s, ...q));
+  // the diamond: down tube, top tube, seat tube, head tube with its cups, and a lug where each pair meets
+  T(bb, st, .0145); T(bb, hb, .0175); T([0, .735, -.197], [0, .775, .343], .0145); T([0, .628, .394], [0, .826, .326], .0185); T([0, .618, .397], [0, .632, .393], .0225, 2); T([0, .822, .327], [0, .838, .322], .0225, 2); for (const [q, r] of [[bb, .025], [[0, .735, -.197], .0185], [hb, .022], [[0, .773, .342], .021]]) ball(q, r); p.push(at(cyl(.022, .022, .072, 12), 0, ...bb, 0, 0, Math.PI / 2));
+  for (const s of [-1, 1]) { p.push(curve([[s * .02, .285, -.1], [s * .045, .292, -.2], [s * .06, .33, -.47], [s * .06, R, zr]], .0085, 0, 8, 6), curve([[s * .012, .75, -.205], [s * .04, .66, -.265], [s * .058, .42, -.455], [s * .06, R, zr]], .0065, 0, 8, 6)); p.push(at(box(.006, .04, .03), 2, s * .062, R, zr), at(cyl(.009, .009, .012, 8), 2, s * .068, R, zr, 0, 0, Math.PI / 2));
+    p.push(curve([[s * .022, .606, .405], [s * .052, .575, .42], [s * .056, .47, .475], [s * .055, R, zf]], .0105, 0, 10, 7), at(cyl(.009, .009, .012, 8), 2, s * .064, R, zf, 0, 0, Math.PI / 2)); }
+  p.push(at(box(.066, .024, .03), 0, 0, .608, .404, .33));
+  // seat post, clamp and a sprung saddle
+  T(st, [0, .905, -.245], .0125, 2); p.push(at(cyl(.02, .02, .024, 12), 2, 0, .772, -.207, -.28), at(box(.03, .02, .06), 2, 0, .91, -.247)); { const S = new THREE.SphereGeometry(1, 20, 12), a = S.attributes.position; for (let i = 0; i < a.count; i++) { let x = a.getX(i), y = a.getY(i), z = a.getZ(i); const t = (z + 1) / 2, w = .017 + .064 * (1 - t) ** 1.7 * (1 + .25 * Math.sin(Math.min(1, (1 - t) * 1.4) * Math.PI)) + .004; a.setXYZ(i, x * w, y * (y < 0 ? .014 : .024) + .012 * (1 - t) ** 3 + .006 * t * t - .008 * (1 - Math.abs(x)) * (1 - t), z * .135 - .005); } S.computeVertexNormals(); p.push(at(S, 3, 0, .94, -.255)); } for (const s of [-1, 1]) p.push(curve([[s * .016, .934, -.135], [s * .02, .918, -.2], [s * .026, .918, -.28], [s * .034, .936, -.345]], .0032, 2, 6, 4));
+  // quill stem and swept bars, with grips, brake levers, a bell, and cables that loop round to the brakes
+  T([0, .836, .323], [0, .915, .296], .011, 2); T([0, .912, .296], [0, .918, .35], .012, 2); ball([0, .914, .297], .015, 2); const bars = [[-.285, .925, .19], [-.255, .932, .235], [-.17, .935, .32], [-.07, .922, .352], [0, .918, .352], [.07, .922, .352], [.17, .935, .32], [.255, .932, .235], [.285, .925, .19]]; p.push(curve(bars, .0105, 2, lite ? 26 : 40, 7), at(cyl(.017, .017, .03, 10), 2, 0, .918, .352, 0, 0, Math.PI / 2));
+  for (const s of [-1, 1]) { p.push(curve([[s * .243, .934, .25], [s * .268, .929, .215], [s * .292, .9235, .178]], .0155, 3, 5, 9)); ball([s * .294, .923, .176], .0155, 3); p.push(at(box(.02, .022, .03), 2, s * .222, .934, .272, 0, s * -.75), curve([[s * .222, .932, .285], [s * .25, .922, .283], [s * .285, .91, .245], [s * .305, .905, .215]], .0045, 2, 7, 5)); }
+  p.push(at(new THREE.SphereGeometry(.022, 12, 6, 0, 6.283, 0, 1.57), 2, -.12, .938, .342), curve([[.215, .936, .29], [.16, 1.0, .44], [.06, .88, .5], [.012, .69, .45]], .0028, 1, 12, 4), curve([[-.215, .936, .29], [-.14, .99, .43], [-.03, .86, .45], [-.018, .77, .33], [-.02, .765, .1], [-.016, .745, -.15], [-.004, .66, -.27]], .0028, 1, 16, 4));
+  // brakes, front and rear
+  for (const [y, z, a] of [[.665, .43, .33], [.685, -.33, -.25]]) { p.push(at(cyl(.007, .007, .04, 6), 2, 0, y + .01, z, Math.PI / 2)); for (const s of [-1, 1]) p.push(curve([[0, y + .015, z], [s * .032, y + .01, z], [s * .036, y - .025, z + a * .03], [s * .02, y - .042, z + a * .05]], .0045, 2, 6, 4), at(box(.012, .012, .045), 1, s * .017, y - .043, z + a * .05, a)); }
+  // chainset: ring, spider, cranks at half past three, pedals, chain with both runs and a guard, a sprocket
+  const C = [.045, .285, -.075], cr = .4; p.push(at(tor(.082, .0045, lite ? 24 : 34, 4), 2, ...C, 0, Math.PI / 2), at(tor(.074, .003, 20, 4), 2, ...C, 0, Math.PI / 2)); for (let k = 0; k < 5; k++) { const a = k * 1.2566 + .3; p.push(tube(C, [C[0], C[1] + Math.sin(a) * .078, C[2] + Math.cos(a) * .078], .005, 2, 4)); } p.push(at(cyl(.034, .034, .006, 14), 2, .05, R, zr, 0, 0, Math.PI / 2));
+  for (const s of [-1, 1]) { const e = [s * .072, C[1] - s * Math.sin(cr) * .165, C[2] + s * Math.cos(cr) * .165]; p.push(tube([s * .055, C[1], C[2]], e, .0085, 2, 6), at(cyl(.014, .014, .03, 9), 2, s * .056, C[1], C[2], 0, 0, Math.PI / 2), tube(e, [s * .175, e[1], e[2]], .0045, 2, 5)); for (const q of [-1, 1]) p.push(at(soft(.082, .014, .02, .004), 1, s * .128, e[1], e[2] + q * .026)); for (const q of [-1, 1]) p.push(at(box(.008, .02, .07), 2, s * (.128 + q * .044), e[1], e[2])); }
+  T([.047, .367, -.08], [.05, .3735, -.515], .0042, 1, 4); T([.047, .203, -.08], [.05, .3065, -.515], .0042, 1, 4); p.push(at(soft(.006, .03, .3, .003), 4, .062, .388, -.21, .015));
+  // mudguards on their stays, a rear rack, lamps, a reflector and a bottle
+  const guard = (z, a0, a1) => { const N = lite ? 14 : 22, v = [], ix = [], w = .026, r1 = R + .018; for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N; for (const [x, d] of [[-w, -.012], [-w * .55, 0], [w * .55, 0], [w, -.012]]) v.push(x, R + Math.sin(a) * (r1 + d), z + Math.cos(a) * (r1 + d)); if (i) for (let k = 0; k < 3; k++) { const o = (i - 1) * 4 + k; ix.push(o, o + 4, o + 1, o + 1, o + 4, o + 5, o, o + 1, o + 4, o + 1, o + 5, o + 4); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const q = g.attributes.normal; for (let i = 0; i < q.count; i++) { const y = v[i * 3 + 1] - R, c = v[i * 3 + 2] - z, l = Math.hypot(y, c); q.setXYZ(i, 0, y / l, c / l); } p.push({ g, s: 4 }); };
+  guard(zr, .9, 3.5); guard(zf, .55, 2.35); for (const s of [-1, 1]) { T([s * .058, R, zr], [s * .024, R + Math.sin(3.2) * .35, zr + Math.cos(3.2) * .35], .0025, 2, 4); T([s * .058, R, zr], [s * .055, .725, -.6], .0045, 2, 5); T([s * .055, .725, -.76], [s * .055, .725, -.28], .0045, 2, 5); T([s * .062, R, zf], [s * .024, R + Math.sin(.6) * .35, zf + Math.cos(.6) * .35], .0025, 2, 4); T([s * .055, .725, -.28], [s * .012, .715, -.2], .0035, 2, 4); } for (let k = 0; k < 4; k++) T([-.055, .725, -.34 - k * .13], [.055, .725, -.34 - k * .13], .0035, 2, 4); for (const x of [-.02, .02]) T([x, .725, -.76], [x, .725, -.3], .003, 2, 4);
+  p.push(at(cyl(.034, .022, .05, 14), 2, 0, .765, .415, Math.PI / 2), at(new THREE.SphereGeometry(.032, 14, 6, 0, 6.283, 0, 1.2), 5, 0, .765, .425, Math.PI / 2, 0, 0, 1, .5, 1), at(soft(.05, .03, .02, .006), 6, 0, .705, -.775), at(cyl(.032, .032, .15, 14), 4, 0, .475, .137, -.66 + Math.PI), at(cyl(.016, .026, .035, 12), 1, 0, .557, .2, .91)); return merge(p);
+}
+// where bikes are locked up: a hoop of steel tube on two bolted feet. Local x is across the hoop, z along it
+export function rackGeo() {
+  const p = [curve([[0, 0, -.31], [0, .35, -.31], [0, .66, -.31], [0, .765, -.27], [0, .81, -.18], [0, .815, 0], [0, .81, .18], [0, .765, .27], [0, .66, .31], [0, .35, .31], [0, 0, .31]], .024, 0, 44, 10)]; for (const s of [-1, 1]) { p.push(at(cyl(.075, .08, .012, 18), 1, 0, .006, s * .31), at(cyl(.034, .04, .02, 14), 0, 0, .02, s * .31)); for (let k = 0; k < 4; k++) p.push(at(cyl(.009, .009, .012, 6), 2, Math.cos(k * 1.57 + .78) * .057, .016, s * .31 + Math.sin(k * 1.57 + .78) * .057)); } p.push(tube([0, .33, -.31], [0, .33, .31], .012, 0, 8)); return merge(p);
 }
 // Bash's long cargo bike: a crate slung low between the bars and a small front wheel
 export function cargoBike() {
@@ -90,24 +113,16 @@ export const DECOR = {
   plant: [() => plant(9, 1.5), [0xcbbfa6, 0x33261b, 0x4f7d3f, 0x7f9c45, 0x5a6b34]],
 };
 // Loose things you can hook and throw, centred on their middle so they roll properly. Slots: 0 main, 1 second, 2 dark, 3 metal
-// Web packed into a wad: a lumpy core, and over it the same silk cord as your lines, laid on wandering and uneven, dipping under itself, lifting off
-// across the hollows, with ends that never got tucked in. fine: how thin the cord is against the size of the ball, so a big one is wound from the same stuff
-const hump = (x, y, z) => .1035 + .0075 * Math.sin(x * 3.1 + y * 2.3 + 1) + .006 * Math.sin(y * 4.3 - z * 3.7 + 2) + .0044 * Math.sin(z * 6.1 + x * 5.3) + .0026 * Math.sin(x * 11 - y * 9 + z * 7) - .006 * Math.max(0, 1 - 5 * Math.abs(Math.sin(x * 2.7 + z * 3.3 + Math.sin(y * 4)) * .5));
-function wad(strands, fine) {
-  const v = [], nr = [], tn = [], sl = [], ix = [], S = new THREE.IcosahedronGeometry(1, 9).attributes.position, map = new Map(); let n = 11; const R = () => (n = n * 16807 % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = () => V(R() - .5, R() - .5, R() - .5).normalize();
-  for (let i = 0; i < S.count; i++) { const q = V(S.getX(i), S.getY(i), S.getZ(i)).normalize(), k = `${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)}`; let o = map.get(k); if (o === undefined) { map.set(k, o = v.length / 3); const h = hump(q.x, q.y, q.z), e = .02, a = V(0, 1, 0).cross(q).normalize(); if (a.lengthSq() < .5) a.set(1, 0, 0); const b = q.clone().cross(a), g = d => { const w = q.clone().addScaledVector(d, e).normalize(); return (hump(w.x, w.y, w.z) - h) / e / h; }, N = q.clone().addScaledVector(a, -g(a)).addScaledVector(b, -g(b)).normalize(); v.push(q.x * h, q.y * h, q.z * h); nr.push(...N); tn.push(...a); sl.push(0); } ix.push(o); }
-  const cord = (P, r) => { const M = 5, o = v.length / 3, T = V(), A = V(), B = V(); P.forEach((p, i) => { T.copy(P[Math.min(P.length - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize(); A.copy(p).normalize(); A.addScaledVector(T, -A.dot(T)).normalize(); B.crossVectors(T, A); const e = i / (P.length - 1), w = r * Math.min(1, .25 + 6 * Math.min(e, 1 - e)); for (let k = 0; k <= M; k++) { const a = k / M * 6.2832, c = Math.cos(a), s = Math.sin(a); v.push(p.x + (A.x * c * .8 + B.x * s) * w, p.y + (A.y * c * .8 + B.y * s) * w, p.z + (A.z * c * .8 + B.z * s) * w); nr.push(A.x * c + B.x * s, A.y * c + B.y * s, A.z * c + B.z * s); tn.push(T.x, T.y, T.z); sl.push(1 + Math.min(.9, a / 7)); } if (i) for (let k = 0; k < M; k++) { const q = o + (i - 1) * (M + 1) + k; ix.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); } }); };
-  for (let k = 0; k < strands; k++) {
-    const q = rnd(), d = rnd().cross(q).normalize(), L = .5 + R() * 1.9, r = (.0007 + R() ** 4 * .0034) * fine, N = Math.ceil(L * 11), P = [], f1 = 1 + R() * 3, f2 = R() * 6, up = R() < .4 ? .003 + R() * .006 : 0; let turn = (R() - .5) * .5;
-    for (let i = 0; i <= N; i++) { const h = hump(q.x, q.y, q.z), e = i / N; P.push(q.clone().multiplyScalar(h + r * .35 + .0016 * fine * Math.sin(i * .7 * f1 + f2) + up * Math.sin(Math.PI * e) ** 2)); turn += (R() - .5) * .9; turn *= .9; d.applyAxisAngle(q, turn * .18); const s = L / N, o = q.clone(); q.multiplyScalar(Math.cos(s)).addScaledVector(d, Math.sin(s)).normalize(); d.multiplyScalar(Math.cos(s)).addScaledVector(o, -Math.sin(s)).normalize(); }
-    cord(P, r);
-  }
-  for (let k = 0; k < 44; k++) { const q = rnd(), t = rnd().cross(q).normalize(), c = rnd().cross(q).normalize(), h = hump(q.x, q.y, q.z), l = .012 + R() * .032, P = []; for (let i = 0; i <= 8; i++) { const e = i / 8; P.push(q.clone().multiplyScalar(h + Math.sin(e * 2.2) * l * .42).addScaledVector(t, e * l).addScaledVector(c, e * e * l * .5)); } cord(P, (.0006 + R() * .0006) * fine); }
-  const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', v], ['normal', nr], ['tang', tn]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(sl, 1)); g.setIndex(ix); return g;
+// Web packed into a ball: a soft, slightly lumpy silk core with a net of web pulled tight round it. The net is worked out in webMat from a handful of
+// points, so its cords stay clean at any distance instead of breaking up into hairs.
+const hump = (x, y, z) => .109 + .003 * Math.sin(x * 3.1 + y * 2.3 + 1) + .0026 * Math.sin(y * 4.3 - z * 3.7 + 2) + .0018 * Math.sin(z * 6.1 + x * 5.3);
+function wad() {
+  const S = new THREE.IcosahedronGeometry(1, 11).attributes.position, map = new Map(), v = [], ix = []; for (let i = 0; i < S.count; i++) { const q = new THREE.Vector3(S.getX(i), S.getY(i), S.getZ(i)).normalize(), k = `${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)}`; let o = map.get(k); if (o === undefined) { map.set(k, o = v.length / 3); q.multiplyScalar(hump(q.x, q.y, q.z)); v.push(q.x, q.y, q.z); } ix.push(o); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
+const NET = 26, netPts = n => Array.from({ length: NET }, (_, i) => { if (i >= n) return new THREE.Vector3(0, 0, 0); const y = 1 - (i + .5) / n * 2, a = i * 2.39996 + Math.sin(i * 7.3) * .35, r = Math.sqrt(1 - y * y); return new THREE.Vector3(Math.cos(a) * r, y + Math.sin(i * 3.1) * .12, Math.sin(a) * r).normalize(); });
 export const LOOSE = {
-  web: [() => wad(120, 1), []],
-  web2: [() => wad(230, .5), [1]],
+  web: [wad, []],
+  web2: [wad, [1]],
   // a shipping crate: five planks to a side, battens and a brace nailed over them, iron corners. The grain is drawn by crateMat
   crate: [() => { const p = [at(box(.744, .744, .744), 5, 0, 0, 0)], e = .84, b = .1; for (let f = 0; f < 6; f++) { const m = f < 4 ? new THREE.Matrix4().makeRotationY(f * Math.PI / 2) : new THREE.Matrix4().makeRotationX(f === 4 ? -Math.PI / 2 : Math.PI / 2), q = (x, y, z, a, c, d, s, r = 0) => { const n = new THREE.Matrix4().makeRotationZ(r); n.setPosition(x, y, z); p.push({ g: box(a, c, d), m: n.premultiply(m), s }); };
     for (let k = -2; k < 3; k++) q(k * .148, 0, .376, .142, .75, .012, 1 + (k + 2) % 2 * 3); for (const s of [-1, 1]) { q(0, s * .365, .398, e, b, .036, 0); q(s * .365, 0, .398, b, .63, .036, 6); } if (f < 4) q(0, 0, .392, .84, .088, .024, 0, Math.PI / 4);
@@ -142,22 +157,24 @@ export function crateMat(p) { const m = litMaterial(p); m.fragmentShader = m.fra
       a*=.78+.34*h11(id*3.7);a*=1.+near*(.13*g1+.3*(fine-.5));vec2 kq=vec2(q.x/.148,q.y/.5+h11(id)*3.),kc=vec2(floor(kq.x+.5),floor(kq.y));float kr=length((kq-kc-vec2(h11(id*5.+kc.y)*.4-.2,.5))*vec2(.148,.5));a*=1.-.55*(1.-smoothstep(.006,.016,kr))*step(.45,h11(id*2.+kc.y*3.));a=mix(a,a*vec3(.62,.6,.6),.5*smoothstep(.55,.8,vn(vL.xy*4.+vL.z*3.)));a*=mix(.72,1.,smoothstep(-.42,-.25,vL.y));
       if(k!=0&&k!=6&&nl.y<max(nl.x,nl.z)&&max(abs(q.x),abs(q.y))<.3){vec2 s=vec2(abs(q.x)-.1,q.y+.0);float ar=min(max(abs(s.x)-.012,abs(s.y+.03)-.07),max(abs(s.x)+s.y*.8-.075,-s.y+.02));float ln=max(abs(q.x)-.19,abs(q.y+.13)-.008);a=mix(a,vec3(.03,.028,.027),.7*(1.-smoothstep(0.,.003+px,min(ar,ln)))*step(.3,vn(q*60.)));}}
       float gr=smoothstep(`); return m; }
-// lit exactly as the lines are: the same silk, shining along each cord, letting the sun through at the edges, dark down between
+// lit exactly as the lines are: the same silk, shining along each cord, with a small orb web filling every gap in the net
 export function webMat(p) {
-  return mat(`attribute float slot;attribute vec3 tang;varying vec3 vN,vP,vL,vT;varying float vS;
-    void main(){vS=slot;vL=position;vec4 p=vec4(position,1.);mat3 M=mat3(1.);
+  const n = p[0] ? 26 : 18; return mat(`varying vec3 vN,vP,vL;varying mat3 vM;
+    void main(){vL=position;vec4 p=vec4(position,1.);mat3 M=mat3(1.);
     #ifdef USE_INSTANCING
-      p=instanceMatrix*p;M=mat3(instanceMatrix);
+      p=instanceMatrix*p;M=mat3(instanceMatrix);M[0]=normalize(M[0]);M[1]=normalize(M[1]);M[2]=normalize(M[2]);
     #endif
-    vP=p.xyz;vN=M*normal;vT=M*tang;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p.xyz-cameraPosition),1.);}`, `varying vec3 vN,vP,vL,vT;varying float vS;
-    void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP),T=normalize(vT),u=normalize(vL);float R=length(vL),F=${p[0] ? '2.4' : '1.'},ao=1.,tw=0.;vec3 a=vec3(.6,.62,.625);float px=max(length(fwidth(vL)),1e-5);
-      if(vS<.5){ // packed silk: layer on layer of finer threads, each layer pulled its own way
-        vec3 w=u+.34*sin(u.yzx*4.3+1.)+.2*sin(u.zxy*8.1+2.)+.05*sin(u.yxz*23.);float top=0.;vec3 tn=vec3(0.);
-        for(int i=0;i<9;i++){float f=float(i);vec3 d=normalize(vec3(h11(f*3.1+.7),h11(f*7.7+.3),h11(f*13.3+.9))-.5);float o=dot(w,d)*(15.+9.*h11(f*2.3))*F+f,id=floor(o),q=abs(fract(o)-.5)*2.,h=(1.-smoothstep(.25,.95,q))*(.3+.7*h11(f*17.+id))*(.65+.35*sin(dot(u,d.zxy)*6.+id*2.));if(h>top){top=h;tn=d*(fract(o)-.5);T=normalize(mat3(1.)*cross(d,u)+1e-4);}}
-        float near=1.-smoothstep(.0012,.0045,px*F);ao=mix(.42,.05+.95*top,near)*smoothstep(.086,.108,R);n=normalize(n+tn*1.5*near);a*=mix(.8,.6+.42*top,near);T=normalize(T-n*dot(T,n));
-      }else{float ph=fract(vS)*7.,x=dot(vL,normalize(vT+1e-5))*900.+ph*4.,f=1.-smoothstep(.7,2.4,fwidth(x));tw=sin(x)*f;a*=1.-.13*(.5-.5*tw);n=normalize(n+T*tw*.2);ao=mix(.4,1.,smoothstep(.092,.11,R));}
-      a*=.9+.16*vn(vL.xy*60.+vL.z*40.);float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(a*mix(.55,1.,ao),n,vP,sh,ao);
-      vec3 h=normalize(uSun+v);float s1=pow(sqrt(max(0.,1.-pow(dot(T,h),2.))),70.),rim=1.-abs(dot(n,v));col+=uSunCol*sh*s1*ao*(.12+.2*max(0.,tw))*step(0.,dot(n,uSun)+.2);
-      col+=a*uSunCol*sh*pow(max(dot(-v,uSun),0.),3.)*.3*rim;col+=a*uSunCol*sh*.05*smoothstep(-.7,.2,dot(n,uSun));col+=skyBase(reflect(-v,n))*pow(clamp(rim,0.,1.),3.)*.22*ao;
-      col+=a*(.02+.06*uNight)*ao;col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide });
+    vM=M;vP=p.xyz;vN=M*normal;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p.xyz-cameraPosition),1.);}`, `uniform vec3 uC[${NET}];varying vec3 vN,vP,vL;varying mat3 vM;
+    void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP),u=normalize(vL),w=normalize(u+.09*sin(u.yzx*3.7+1.)+.04*sin(u.zxy*8.3));float px=max(length(fwidth(u)),1e-4);
+      // silk wound round and round: a dozen windings, each with its own tilt and drift, lying over the ones before and throwing a little shade on them
+      float felt=vn(u.xy*15.+u.z*11.)*.6+vn(u.yz*31.+u.x*23.)*.4,cord=0.,ao=.8,tw=0.;vec3 al1=vec3(.4,.425,.445)*(.84+.24*felt),bn=(vec3(vn(u.yz*19.),vn(u.zx*19.+5.),vn(u.xy*19.+9.))-.5)*.35,al=vec3(1.,0.,0.);
+      for(int i=0;i<13;i++){float f=float(i);vec3 d=uC[i],q=w+.085*sin(w.yzx*(2.6+.35*f)+f*1.9);float K=${p[0] ? '(13.+mod(f*5.,7.))' : '(7.+mod(f*5.,4.))'},c=dot(q,d),o=c*K,id=floor(o+.5),h=h21(vec2(id,f*3.7));if(h>.62||abs(c)>.9)continue;float g=sqrt(max(.03,1.-c*c)),e=(o-id)/K/g,W=${p[0] ? '.0062' : '.0125'}*(.45+1.5*h*h*2.6),x=abs(e)/W,aa=px/W;
+        float sd=(1.-smoothstep(1.,2.8+aa,x));al1*=1.-.38*sd;ao*=1.-.22*sd;float k=(1.-smoothstep(max(0.,1.-aa),1.+aa,x))*min(1.,W/px+.4);if(k<.01)continue;vec3 t=normalize(cross(d,u)),s=cross(u,t);float r=clamp(e/W,-1.,1.),ph=dot(u,t)*(170.+40.*h)+r*2.6,tk=1.-smoothstep(.25,.9,px*60.);
+        // two plies twisted together, with a groove between
+        float gv=abs(sin(ph*.5));vec3 c1=vec3(.63,.645,.65)*(.9+.2*h11(id*3.1+f))*(1.-.28*(1.-smoothstep(.0,.4,gv))*tk);al1=mix(al1,c1,k);bn=mix(bn,-s*r*1.1*sign(dot(s,d))+t*cos(ph)*.25*tk,k);al=mix(al,t,k);ao=mix(ao,1.,k);cord=mix(cord,1.,k);}
+      n=normalize(n+vM*(bn-u*dot(bn,u)));al=normalize(al);
+      float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(al1,n,vP,sh,ao);vec3 T=normalize(vM*al),h=normalize(uSun+v);
+      float wrap=smoothstep(-.7,.3,dot(n,uSun))-max(dot(n,uSun),0.);col+=al1*vec3(1.,.93,.86)*uSunCol*sh*max(wrap,0.)*.16;                          // light soaks into the silk
+      col+=uSunCol*sh*pow(sqrt(max(0.,1.-pow(dot(T,h),2.))),60.)*cord*.14*step(0.,dot(n,uSun)+.1);float rim=1.-abs(dot(n,v));col+=skyBase(reflect(-v,n))*pow(clamp(rim,0.,1.),3.)*.3*ao;
+      col+=al1*(.015+.05*uNight);col=fogged(col,vP);float alpha=1.;${END}}`, { uniforms: { uC: { value: netPts(n) } } });
 }

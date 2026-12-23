@@ -20,6 +20,7 @@ export function gripAt(city, cables, g, eye, R = .3) {
   const B = city.cb, free = (x, y, z) => { let n = 0; city.query(x - .02, y - .02, z - .02, x + .02, y + .02, z + .02, () => n++); return !n; }; let best = null, bs = R;
   city.query(g.x - R, g.y - R, g.z - R, g.x + R, g.y + R, g.z + R, o => {
     const lo = [B[o], B[o + 1], B[o + 2]], hi = [B[o + 3], B[o + 4], B[o + 5]], p = [g.x, g.y, g.z], c = p.map((v, i) => Math.max(lo[i], Math.min(hi[i], v)));
+    { const S = hi.map((v, i) => v - lo[i]), a = S.indexOf(Math.max(...S)), o1 = (a + 1) % 3, o2 = (a + 2) % 3; if (S[a] > .3 && S[o1] < .13 && S[o2] < .13) { const m = lo.map((v, i) => (v + hi[i]) / 2); m[a] = Math.max(lo[a] + .05, Math.min(hi[a] - .05, p[a])); const D = hyp(p[0] - m[0], p[1] - m[1], p[2] - m[2]) - .07; if (D < bs) { const n = V(p[0] - m[0], p[1] - m[1], p[2] - m[2]), dir = V(+(a === 0), +(a === 1), +(a === 2)); if (a !== 1) n.y = Math.max(.15, n.y); if (n.lengthSq() < 1e-5) n.set(0, 1, .2); bs = D; best = { kind: 'bar', p: V(...m), n: n.normalize(), dir, rad: Math.max(S[o1], S[o2]) / 2 }; } return; } }
     // the four upright faces: is there an edge at the top to hook over?
     for (const [i, s] of [[0, -1], [0, 1], [2, -1], [2, 1]]) {
       const f = s > 0 ? hi[i] : lo[i], j = 2 - i, away = (p[i] - f) * s, e = i ? eye.z : eye.x; if (away < (R < .25 ? -.06 : -.24) || away > R || (e - f) * s < -.12 || hi[j] - lo[j] < .12) continue; const top = hi[1], dy = p[1] - top; if (dy < (R < .25 ? -.075 : -.26) || dy > (R < .25 ? .09 : .22) || p[j] < lo[j] - .06 || p[j] > hi[j] + .06) continue;
@@ -37,7 +38,7 @@ const m4 = new THREE.Matrix4(), X = V(), Y = V(), Z = V();
 export function seat(k, fwd, side, pos, rot) {
   if (k.kind === 'ledge') { // heel of the hand on the edge, fingers over the top
     Z.copy(k.n); const j = V(-k.n.z, 0, k.n.x), t = Math.max(-.6, Math.min(.6, fwd.dot(j))); Z.addScaledVector(j, -t).normalize(); Y.set(0, 1, 0); pos.copy(k.p).addScaledVector(k.n, -.012); pos.y += .024;
-  } else if (k.kind === 'bar') { X.copy(k.dir); if (X.x * side < 0 && Math.abs(X.x) > .3) X.negate(); Y.copy(k.n).addScaledVector(X, -k.n.dot(X)).normalize(); Z.crossVectors(X, Y); if (k.hang ? Z.y > 0 : Z.dot(fwd) > 0) { X.negate(); Z.negate(); } pos.copy(k.p).addScaledVector(Y, .03).addScaledVector(Z, .03); }
+  } else if (k.kind === 'bar') { X.copy(k.dir); if (X.x * side < 0 && Math.abs(X.x) > .3) X.negate(); Y.copy(k.n).addScaledVector(X, -k.n.dot(X)).normalize(); Z.crossVectors(X, Y); if (k.hang ? Z.y > 0 : Z.dot(fwd) > 0) { X.negate(); Z.negate(); } pos.copy(k.p).addScaledVector(Y, .014 + (k.rad || .016)).addScaledVector(Z, .03); }
   else { Y.copy(k.n); Z.copy(fwd).addScaledVector(Y, -fwd.dot(Y)); if (Z.lengthSq() < .06) Z.set(0, 1, 0).addScaledVector(Y, -Y.y); if (Z.lengthSq() < .01) Z.copy(fwd); Z.normalize().negate(); pos.copy(k.p).addScaledVector(Y, .034); }
   X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); rot.setFromRotationMatrix(m4.makeBasis(X, Y, Z));
 }

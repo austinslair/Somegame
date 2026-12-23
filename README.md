@@ -45,6 +45,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Zip to a point | E | left trigger | |
 | Stand on a wall | Space facing it | A facing it | A beside it |
 | Run along a wall | Swing into it, or hold Space as you reach it. Look up, along or down to steer. Let go of the web to jump off | Swing into it, or hold A | Swing into it, or hold A |
+| Bounce on an awning | Land on it. Hold Space to go higher | Hold jump | Hold A |
 | Ride a strung web | Use, when you are near it. C brakes, Space jumps off | Same | Grip it in the air. Trigger brakes, A jumps off. On your feet, pull it back like a bowstring |
 | Sling with a strung web | Carry something onto the line with F, back away, F or click to let go | Same | Hold a thing against the line, step back, open your hand |
 | Hold on and climb | | | grip the building |

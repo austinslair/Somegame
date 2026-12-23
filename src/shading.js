@@ -8,7 +8,7 @@ export const U = {
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
   uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 }, uMist: { value: .0008 }, uClA: { value: null }, uClB: { value: null }, uWx: { value: null }, uClK: { value: 0 }, uClT: { value: new THREE.Vector2() },
   uPL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color(1, .62, .3)) }, uExp: { value: 1 },
-  uDet: { value: null }, uNz: { value: null }, uPLn: { value: 4 }, uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
+  uDet: { value: null }, uNz: { value: null }, uPLn: { value: 4 }, uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector4(1, 0, .3, 0) },
 };
 
 // The surface tiles (detail.js): a flat grey stands in until the worker has them ready
@@ -19,11 +19,14 @@ if (typeof Worker !== 'undefined') try { const w = new Worker(new URL('./detail-
 
 export const COMMON = /* glsl */`
 uniform sampler2DArray uDet;uniform sampler2D uNz;uniform float uPLn;uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
+uniform vec4 uAir;   // which way it blows, how hard, and how far it has blown
 vec4 det(vec2 u,float l){return texture(uDet,vec3(u,l));}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // smooth noise: one look at a tile of random dots, where it used to be worked out four times over
 float vn(vec2 p){vec2 i=floor(p),f=p-i;return texture2D(uNz,(i+f*f*(3.-2.*f)+.5)*.00390625).r;}
+// gusts: patches of harder wind that travel down the streets
+float gust(vec2 p){return uAir.z*(.35+1.1*smoothstep(.35,.75,vn(p*.045-uAir.xy*uAir.w*.045))+.25*vn(p*.21-uAir.xy*uAir.w*.21));}
 vec3 skyBase(vec3 d){float y=clamp(d.y,0.,1.);float s=max(dot(d,uSun),0.);
   vec3 c=mix(uHor,uTop,1.-pow(1.-y,2.6));
   float az=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);c+=uGlow*exp(-y*5.5)*(.18+.82*az*az*az);        // the band of colour round a low sun

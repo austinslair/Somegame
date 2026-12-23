@@ -8,7 +8,7 @@ export const KINDS = { crate: { r: .42, m: 22, b: .15 }, barrel: { r: .4, m: 26,
 const LOW = { crate: .424, barrel: .42, bin: .367, cone: .24, tyre: .09 };   // how high its middle sits, standing
 export class Bodies {
   constructor(city) {
-    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + (LOW[kind] || KINDS[kind].r), z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {}; this.onLine = () => {};
+    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + (LOW[kind] || KINDS[kind].r), z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {}; this.onLine = () => {}; this.onCanvas = () => {};
   }
   #make(kind, x, y, z, yaw = 0) { return { kind, ...KINDS[kind], mass: KINDS[kind].m, pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], w: [0, 0, 0], sleep: true, alive: true, held: false }; }
   add(kind, x, y, z) { const b = this.#make(kind, x, y, z); b.sleep = false; this.all.push(b); this.near.push(b); return b; }
@@ -50,7 +50,7 @@ export class Bodies {
       const near = d < b.r * 1.6 + .38 && q.y > p.pos.y - b.r && q.y < p.pos.y + 1.9 && surface(b, p.pos.x, Math.max(p.pos.y + .1, Math.min(p.pos.y + 1.7, q.y)), p.pos.z); if (near && near[0] < .36) { const push = Math.max(1.2, p.speed * (b.m < 6 ? 1.25 : .7)); { const l = Math.hypot(near[1], near[3]); if (l > .2) { dx = -near[1] / l; dz = -near[3] / l; d = 1; } } dx /= d; dz /= d; if (v.x * dx + v.z * dz < push) { v.x += dx * push * .6; v.z += dz * push * .6; if (b.m < 6) v.y += push * .22; b.sleep = false; } }
       if (b.sleep) continue; let sp = len3(v.x, v.y, v.z), touch = false, C; const S = SOLID[b.kind], n = Math.max(1, Math.min(8, Math.ceil((sp + len3(...b.w) * b.r * .5) * dt / (b.r * .4)))), h = dt / n, mu = S?.mu ?? (b.kind === 'ball' ? .6 : .9);
       for (let k = 0; k < n; k++) {
-        v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h; turn(b, h); C = S ? touching(b, this.city, isLand) : this.#round(b);
+        v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h; turn(b, h); if (v.y < -1) { const c = this.city.canvas(q.x, q.y - b.r, q.z, 0); if (c && q.y - b.r < c.y && q.y - b.r - v.y * h > c.y - .05) { this.onCanvas(q, -v.y, b); q.y = c.y + b.r; v.y = Math.min(20, -v.y * .82 + 1.5); v.z += c.side * 1.2; } } C = S ? touching(b, this.city, isLand) : this.#round(b);
         for (const a of this.near) if (a !== b && a.alive && !(a.held && a.kind === 'web') && Math.abs(a.pos.x - q.x) < 1.2 && Math.abs(a.pos.y - q.y) < 1.2 && Math.abs(a.pos.z - q.z) < 1.2 && len3(a.pos.x - q.x, a.pos.y - q.y, a.pos.z - q.z) < (a.r + b.r) * 1.75) against(b, a, C);
         if (C.length) { const hard = settle(b, C, mu, b.b); basis(b); if (hard > 3 && !b.touch) this.onHit(b, hard); if (b.kind === 'web' && hard > 1.5) { const c = C.reduce((m, c) => c[6] > m[6] ? c : m); b.sn = [c[3], c[4], c[5]]; b.sv = -Math.min(9, hard * .7); b.sq ||= 0; } touch ||= C.some(c => c[4] > .5); const drag = Math.exp(-h * (S ? .5 : b.kind === 'web' ? 1.4 : .5)); for (let i = 0; i < 3; i++) b.w[i] *= drag; if (!S) { v.x *= drag; v.z *= drag; } }
       }

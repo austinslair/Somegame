@@ -193,7 +193,7 @@ export class Player {
   // a web in flight holds nothing yet: it pays out as it goes, and bites when it gets there
   #fly(dt) { for (let q = 0; q < 2; q++) { const l = this.lines[q]; if (l.on && l.by == null && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) this.emit('bond', q); } } }
   update(dt, i) {
-    this.#fly(dt); this.#sway(dt); if (this.holds) { if (this.#onLine(dt, i)) return; }
+    this.hop = !!(i.glide || i.jump); this.#fly(dt); this.#sway(dt); if (this.holds) { if (this.#onLine(dt, i)) return; }
     this.crawling = !this.stick && this.city.crawl(this.pos); if (!i.hands) { if (this.crawling) { if (this.body.L > .73) this.tilt(UP, .72); } else if (this.body.L < .9) this.tilt(UP, H); }
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt; this.wrT = Math.max(0, (this.wrT || 0) - dt); if (!i.glide) this.wrOff = false;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
@@ -283,7 +283,7 @@ export class Player {
       // turning over swings your hand round you. That is not a pull: pay the line out and take it in to match, so it hangs from your middle
       const f = l.f, w = l.by ?? q; if (f && f.w === w && (i.flip || this.tilted)) { const X = l.ax - this.pos.x - h.x, Y = l.ay - this.pos.y - h.y, Z = l.az - this.pos.z - h.z, n = len3(X, Y, Z) || 1, k = ((h.x - f.x - h.vx * dt) * X + (h.y - f.y - h.vy * dt) * Y + (h.z - f.z - h.vz * dt) * Z) / n; if (Math.abs(k) < 1) { l.len = Math.max(1.5, l.len - k); l.max = Math.max(1.5, l.max - k); } } l.f = { x: h.x, y: h.y, z: h.z, w };
       this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1; if (i.wind) this.reel(l, i.wind, dt, dx, dy, dz, d);
-      if (i.haul?.[q] && l.by != null) { const m = i.haul[q], was = l.len, G = this.grounded; l.len = Math.max(1.2, Math.min(l.len, d) - m * (G ? 1.5 : .8)); l.max = Math.min(l.max, Math.max(l.len, 1.5)); l.tail += Math.max(0, was - l.len); if (G && dy > 1.5 && m > .01) { this.grounded = this.onG = false; this.pos.y += .02; } if (G) { v.x += dx / d * m * 7; v.y += dy / d * m * 9; v.z += dz / d * m * 7; } }   // the web comes in through your fist and hangs down behind
+      if (i.haul?.[q] && l.by != null) { const m = i.haul[q], was = l.len, G = this.grounded; l.len = Math.max(1.2, Math.min(l.len, d) - m * (G ? 1.5 : 1.25)); if (!G) { const w = Math.min(3, m * 5.5); v.x += dx / d * w; v.y += dy / d * w; v.z += dz / d * w; } l.max = Math.min(l.max, Math.max(l.len, 1.5)); l.tail += Math.max(0, was - l.len); if (G && dy > 1.5 && m > .01) { this.grounded = this.onG = false; this.pos.y += .02; } if (G) { v.x += dx / d * m * 7; v.y += dy / d * m * 9; v.z += dz / d * m * 7; } }   // the web comes in through your fist and hangs down behind
       // a sharp tug with the second fist: off you go, up the line
       if (i.yank?.[q]) { const s = Math.min(20, 4 + i.yank[q] * this.arm * .7), r = (v.x * dx + v.y * dy + v.z * dz) / d, e = Math.max(s * .45, s - Math.max(0, r) * .5) - Math.min(0, r) * .6; v.x += dx / d * e; v.y += dy / d * e + 1.5; v.z += dz / d * e; if (this.grounded) { this.grounded = this.onG = false; this.pos.y += .02; } }
       // a hard pull near the top of a wall carries you over the edge
@@ -377,7 +377,7 @@ export class Player {
         const dx = p.x - l.ax, dy = p.y + 1.4 - l.ay, dz = p.z - l.az, d = len3(dx, dy, dz);
         if (d > l.len) { const nx = dx / d, ny = dy / d, nz = dz / d, e = d - l.len; p.x -= nx * e; p.y -= ny * e; p.z -= nz * e; const o = v.x * nx + v.y * ny + v.z * nz; if (o > 0) { const s0 = this.speed; v.x -= nx * o; v.y -= ny * o; v.z -= nz * o; const s1 = this.speed; if (s1 > 1) { const f = Math.min(s0 / s1, 1 + .9 * h); v.x *= f; v.y *= f; v.z *= f; } } }
       }
-      fall = Math.min(fall, v.y); this.#collide(was); this.#whole(c0, at);
+      this.#canvas(h, at.y); fall = Math.min(fall, v.y); this.#collide(was); this.#whole(c0, at);
     }
     if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const c = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.y -= .06; this.#collide(was); this.#whole(c, at); if (!this.grounded) p.y = at.y; }   // still lying on it?
     if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { const d = p.y - g.y; if (d > .02) this.step = Math.max(-.3, (this.step || 0) - d); p.y = g.y; this.grounded = true; v.y = 0; } }
@@ -393,6 +393,12 @@ export class Player {
   }
   // a real step across your room, taken in small pieces so that it stops at walls
   nudge(x, y, z) { const p = this.pos, L = len3(x, y, z), n = Math.ceil(L / .1), was = this.grounded; for (let k = 0; k < n; k++) { const c = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.x += x / n; p.y += y / n; p.z += z / n; this.#collide(was); this.#whole(c, at); } this.grounded ||= was; }
+  // An awning is a trampoline: the canvas gives under you, further the harder you land, and throws you back up and a little out over the street
+  #canvas(h, y0) {
+    const p = this.pos, v = this.vel, c = v.y < 0 || this.sag ? this.city.canvas(p.x, p.y, p.z, .25) : null; if (!c || this.stick || this.hang) { this.sag = null; return; } const deep = c.y - p.y; if (!this.sag) { if (v.y >= 0 || y0 < c.y - .06 || deep <= 0) return; this.sag = { v: -v.y, d: 0 }; this.emit('canvas', -v.y); }
+    const S = this.sag; if (deep <= 0 && v.y > 0) { v.y = Math.min(31, Math.max(S.v * .9, 9) * (this.hop ? 1.3 : 1)); v.z += c.side * 2.2; this.sag = null; this.grounded = false; this.air = .3; return; }
+    S.d = Math.max(0, deep); S.x = p.x; S.z = p.z; if (deep > 0) { v.y += (330 * deep * (1 + 5 * deep * deep) + 18.5) * h; if (deep > .85 && v.y < 0) v.y *= .5; } this.grounded = false; if (this.climbing) this.sag = null;
+  }
   #collide(was) {
     const p = this.pos, v = this.vel, b = this.city.cb, R = this.rad, H = this.body.L;
     if (this.tilted) this.#limbs(was); else for (let it = 0; it < 3; it++) {
