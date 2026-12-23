@@ -23,8 +23,9 @@ export function mailGeo() {
 }
 // flat patches laid on the road: a car's shadow (slot 0) and the light its lamps throw ahead (slot 1)
 export function decalGeo(L, X, beam) {
-  const v = [], s = [], q = (x, z0, z1, y, k) => { for (const [a, b] of [[-x, z0], [-x, z1], [x, z1], [-x, z0], [x, z1], [x, z0]]) { v.push(a, y, b); s.push(k); } }; q(X + .55, -L - .5, L + .5, .012, 0); if (beam) q(4.6, L, 17, .02, 1);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(s, 1)); return g;
+  const v = [], s = [], q = (x, z0, z1, y, k) => { for (const [a, b] of [[-x, z0], [-x, z1], [x, z1], [-x, z0], [x, z1], [x, z0]]) { v.push(a, y, b); s.push(k); } }, H = L > 2.6 ? 2.45 : 1.5, R = H * 1.6; q(X + R, -L - R, L + R, .012, 0);   // room for the longest shadow; the normal carries the car's half width, half length and height
+  if (beam) q(4.6, L, 17, .02, 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.map((_, i) => [X, L, H][i % 3]), 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(s, 1)); return g;
 }
 // dappled shade under the trees, thrown away from the sun
 let treeM = null; export function treeShade(arr, c, group) {

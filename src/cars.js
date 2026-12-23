@@ -48,18 +48,23 @@ export const CAR_V = `varying vec3 vN,vP,vC,vO;varying vec2 vF;flat varying floa
 export const CAR_F = END => `varying vec3 vN,vP,vC,vO;varying vec2 vF;flat varying float vK,vI;uniform sampler2D uText;
   // through the glass: two rows of seats, a dash and a wheel, and daylight out of the far side
   float slab(vec3 o,vec3 iv,vec3 c,vec3 h){vec3 a=(c-h-o)*iv,b=(c+h-o)*iv,l=min(a,b),u=max(a,b);float n=max(max(l.x,l.y),l.z),f=min(min(u.x,u.y),u.z);return n<f&&f>0.?max(n,0.):1e3;}
-  vec3 cabin(vec3 o,vec3 d,vec3 wd){bool van=o.z>1.05;float z1=van?.9:-.3,y=van?1.35:o.y>1.13||vO.y>1.45?.98:.86;vec3 lum=(uAmb*.6+uSunCol*.06)*.16+vec3(1.,.62,.32)*uLit*.012,iv=1./(d+1e-5);float far=smoothstep(-.12,.1,d.y);vec3 c=mix(lum*.35,uHor*.05+skyBase(vec3(wd.x,abs(wd.y)+.03,wd.z))*.05,far);float best=9.;
+  vec3 cabin(vec3 o,vec3 d,vec3 wd){bool van=o.z>1.05;float z1=van?.9:-.3,y=van?1.35:o.y>1.13||vO.y>1.45?.98:.86;vec3 lum=(uAmb*.4+uSunCol*.05)*.09+vec3(1.,.62,.32)*uLit*.012,iv=1./(d+1e-5);float far=smoothstep(-.12,.1,d.y);vec3 c=mix(lum*.35,uHor*.02+skyBase(vec3(wd.x,abs(wd.y)+.03,wd.z))*.022,far);float best=9.;
     for(int i=0;i<(van?1:2);i++)for(int k=0;k<2;k++){vec3 p=vec3(k==0?.36:-.36,y,z1-float(i)*.84);float t=slab(o,iv,p,vec3(.23,.3,.07)),u=slab(o,iv,p+vec3(0.,.4,0.),vec3(.12,.075,.045));t=min(t,u);if(t<best){best=t;vec3 q=o+d*t-p;c=lum*(.75+.7*smoothstep(-.3,.45,q.y))*vec3(1.08,1.,.9);}}
     float t=slab(o,iv,vec3(0.,y-.02,z1+1.02),vec3(.74,.11,.2));if(t<best){best=t;c=lum*(.35+.35*step(.08,(o+d*t).y-y));}float tw=(z1+.66-o.z)*iv.z;if(tw>0.&&tw<best){float r=length((o+d*tw).xy-vec2(.36,y+.09));if(abs(r-.165)<.013||r<.045)c=lum*.3;}return c;}
   void main(){float on=step(50.,vK),s=vK-on*100.;vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;vec3 r=reflect(V,n);float sh=sunLit(vP,vec3(0.,1.,0.)),nv=min(1.,abs(dot(V,n)));vec3 a=vC;
     if(s>7.5&&s<8.2){float bk=step(vO.z,0.);vec2 uv=vec2((vO.x*(bk>.5?-1.:1.)+.16)/.32,1.-(vO.y-mix(${PLATE[0].toFixed(3)},${PLATE[1].toFixed(3)},bk)+.08)/.16);float k=floor(vI*15.99);uv=(vec2(mod(k,8.),14.+floor(k/8.))+clamp(uv,.02,.98))*vec2(.125,.0625);a=texture2D(uText,uv).rgb*.55;}
     float near=1.-smoothstep(4.,16.,distance(vP,cameraPosition));if(s>12.5&&s<13.5){float g=vn(vO.zy*430.+vO.x*300.)+.5*vn(vO.xy*260.+vO.z*190.);n=normalize(n+(vec3(g,vn(vO.yz*410.+9.),g)-vec3(.75,.5,.75))*.16*near);}   // moulded grain
-    vec3 col=shadeO(a,n,vP,sh,.95)*mix(.4,1.,smoothstep(.05,.55,vP.y));
+    if(s<.5){a=mix(vec3(dot(a,vec3(.3,.59,.11))),a,.88)*.8;}
+    // the same share of skylight as the pavement and the walls beside it: little between towers, more on open ground, least low on the flanks
+    float cv=vP.y<14.&&abs(cellAt(vP.xz).r*255.-1.)<.5?1.:0.;float open=mix(.86,mix(.46,.66,max(n.y,0.)),cv)*mix(mix(.3,.72,smoothstep(.05,1.,vO.y)),1.,max(n.y,0.));
+    vec3 col=shadeO(a,n,vP,sh,open)*mix(vec3(1.),vec3(.8,.93,1.16),(1.-sh)*(1.-uLit)*cv);
     // what the bodywork sees: road below, a line of buildings with gaps between, and the sky with its clouds
-    r=reflect(V,n);float az=atan(r.x,r.z)*3.;float roofs=.1+.16*vn(vec2(az*2.+vP.x*.02,vP.z*.02))+.05*step(.5,fract(az*1.7));vec3 town=(uAmb*.42+uSunCol*.09)*(.55+.5*vn(vec2(az*9.,r.y*14.)))+vec3(1.,.66,.36)*uLit*.07;vec3 road=uBounce*.55+uSunCol*.03*max(uSun.y,0.);
-    vec3 up=vec3(r.x,abs(r.y)+.02,r.z);vec3 skyr=s<1.5||s>13.5&&s<14.5?clouds(skyBase(up),normalize(up)):skyBase(up);vec3 env=mix(mix(road,town,smoothstep(-.12,-.01,r.y)),skyr,smoothstep(roofs-.03,roofs+.04,r.y));float fr=.04+.96*pow(1.-nv,5.),spec=pow(max(dot(r,uSun),0.),220.),haze=pow(max(dot(r,uSun),0.),18.);
-    if(s<.5){float fl=h21(floor(vO.xy*900.)+floor(vO.z*900.))-.5;col*=1.+fl*.1*near;col+=a*haze*uSunCol*.5*sh+env*(.055+fr*.85)+spec*uSunCol*4.*sh;}     // flake under a clear coat
-    else if(s<1.5){vec3 d=vec3(dot(V.xz,vec2(vF.y,-vF.x)),V.y,dot(V.xz,vF));col=cabin(vO,d,V)*(1.-fr*.8)*vec3(.6,.7,.66)+env*(.045+fr*.8)+spec*uSunCol*4.*sh;}
+    // Cars stand along the street, so what they mirror sideways is the buildings, high up; only fore and aft does the sky come down low.
+    r=reflect(V,n);float az=atan(r.x,r.z)*3.,ac=dot(normalize(r.xz+1e-4),vec2(vF.y,-vF.x));float roofs=mix(.06,.12+.6*ac*ac,cv)+.16*vn(vec2(az*2.+vP.x*.02,vP.z*.02))+.05*step(.5,fract(az*1.7));vec3 town=(uAmb*mix(.2,.12,cv)+uSunCol*.045)*(.55+.6*vn(vec2(az*9.,r.y*14.)))+vec3(1.,.66,.36)*uLit*.07;vec3 road=(uAmb*.5+uSunCol*max(uSun.y,0.)*sh)*.05+vec3(1.,.63,.32)*uLit*.012;
+    vec3 up=vec3(r.x,abs(r.y)+.02,r.z);vec3 skyr=s<1.5||s>13.5&&s<14.5?clouds(skyBase(up),normalize(up)):skyBase(up);vec3 env=mix(mix(road,town,smoothstep(-.12,-.01,r.y)),skyr*mix(.9,.75,cv),smoothstep(roofs-.03,roofs+.04,r.y));float fr=.04+.96*pow(1.-nv,5.),spec=pow(max(dot(r,uSun),0.),220.),haze=pow(max(dot(r,uSun),0.),18.);
+    if(uLit>.02&&cv>.5&&(s<1.5||s>13.5&&s<14.5)){vec3 L=lampS(vP),A=lampA(vP);float g=0.;for(int i=0;i<4;i++){vec3 l=(i<2?L+vec3(0.,0.,i==0?7.9:-7.9):A+vec3(i==2?13.9:-13.9,0.,0.))-vP;float q=dot(l,l);g+=pow(max(dot(r,l*inversesqrt(q)),0.),260.)*60./(20.+q);}env+=vec3(1.,.68,.36)*g*uLit*9.;}   // street lamps, mirrored as small lights
+    if(s<.5){float fl=h21(floor(vO.xy*900.)+floor(vO.z*900.))-.5;col*=1.+fl*.05*near;col+=a*haze*uSunCol*.25*sh+env*(.052+fr*.65)*mix(.45,1.,smoothstep(.1,.8,vO.y))+spec*uSunCol*2.2*sh;}     // flake under a clear coat
+    else if(s<1.5){vec3 d=vec3(dot(V.xz,vec2(vF.y,-vF.x)),V.y,dot(V.xz,vF));col=cabin(vO,d,V)*(1.-fr*.8)*vec3(.6,.7,.66)+env*(.062+fr*.72)+spec*uSunCol*2.5*sh;}
     else if(s<2.5)col*=.8;
     else if(s<3.5){float rib=.75+.25*sin(vO.x*420.);col=mix(vec3(.05)+env*(.55+fr)*rib,vC*(2.6*max(uLit,.12)+.25),on);col+=spec*uSunCol*4.*sh;}
     else if(s<4.5){float rib=.86+.2*step(.3,fract(vO.y*40.));col=mix(col*rib+env*(.05+fr*.8),vC*rib*(.35+1.9*uLit),on)+spec*uSunCol*3.*sh;}

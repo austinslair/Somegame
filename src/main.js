@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SoftMask, TUCK, BELT, thigh } from './mask.js';
 import { City, HOUSE, NEXT, LOFT, WINDOW } from './city.js';
-import { CityView } from './cityview.js';
+import { CityView, carShade } from './cityview.js';
 import { Daylight, U, litMaterial, merge, M } from './shading.js';
 import { Player } from './player.js';
 import { Hero, SUITS } from './hero.js';
@@ -68,7 +68,7 @@ class Game {
     const panes = [...this.city.panes, ...[[2003, 2010], [2011, WINDOW.x0], [WINDOW.x1, 2018], [2019, 2026], [2027, 2033]].map(([a, b]) => ['z', LOFT.z1 - .25, a, b, 7, 9.2])].map(([ax, p, a, b, lo, hi]) => ({ g: new THREE.PlaneGeometry(b - a, hi - lo), m: ax === 'z' ? M((a + b) / 2, (lo + hi) / 2, p) : M(p, (lo + hi) / 2, (a + b) / 2, 0, Math.PI / 2) })); S.add(new THREE.Mesh(merge(panes), glass));
     // pitched roofs on the home block, one mesh for the lot
     S.add(roofs(this.city.roofs));
-    this.famCar = []; { const lod = [carGeo('suv'), carGeo('suv', true), carGeo('suv', 1.5), carGeo('suv', 2)]; for (const [x, c] of [[2415.8, 0x2f5f66], [2415.8 + NEXT, 0x8a3a2a]]) { const m = new THREE.Mesh(lod[0], carMat(c)); m.position.set(x, .04, -112); m.userData.lod = lod; S.add(m); this.famCar.push(m); } }   // the family car
+    this.famCar = []; { const lod = [carGeo('suv'), carGeo('suv', true), carGeo('suv', 1.5), carGeo('suv', 2)]; for (const [x, c] of [[2415.8, 0x2f5f66], [2415.8 + NEXT, 0x8a3a2a]]) { const m = new THREE.Mesh(lod[0], carMat(c)); m.position.set(x, .04, -112); m.userData.lod = lod; m.add(carShade(2.35)); S.add(m); this.famCar.push(m); } }   // the family car
     this.doors = []; for (const d of this.city.doors) this.doors.push(this.#frontDoor(d, S, glass)); { const L = this.save.locks; if (Array.isArray(L)) { this.doors.forEach((o, i) => { o.locked = !!L[i]; }); this.win.forEach((w, i) => { if (w.sash) w.sash.locked = !!L[this.doors.length + i]; }); } }
     this.props = new Props(S, this.city.furniture); this.homes = buildHome(S, NEXT); this.net = new Net(this);
     this.soft = new SoftMask(S, this.hero.maskMat); this.maskM = this.soft.mesh; this.hero.own = true;
