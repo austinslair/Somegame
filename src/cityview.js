@@ -35,7 +35,7 @@ void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
     float mw=exp(-pow(dot(d,normalize(vec3(.6,.25,-.75)))*3.4,2.));col+=(st*(1.3+mw)*mix(vec3(.8,.9,1.),vec3(1.,.85,.7),h11(sh1*31.))+vec3(.05,.05,.075)*mw*(.4+.8*vn(d.xz*9.)))*uStars*smoothstep(.03,.28,d.y);
     vec2 w=q*.62+uTime*.0035;w+=.35*vec2(vn(w*1.7),vn(w*1.7+5.));float c=fbm(w),c2=fbm(w+uSun.xz*.09);float th=mix(.62,.3,uCloud);float m=smoothstep(th,th+.24,c)*smoothstep(.015,.2,d.y),thick=smoothstep(th+.05,th+.45,c);
     float l=clamp(.5+(c-c2)*5.,0.,1.),ns=pow(max(dot(d,uSun),0.),4.);vec3 cc=mix(uHor*.42+uAmb*.35,uHor*.55+uSunCol*.24,l)*(1.-.42*thick)+uGlow*(.2+.7*l)*(.3+ns)+uSunCol*ns*.35*(1.-thick);col=mix(col,cc,m*.92);}
-  float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  col=mistSky(col,d);float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 
 const CARS = /* glsl */`
 attribute float slot;attribute vec4 iA;attribute vec2 iB;varying vec3 vN,vP,vC;varying float vG;
