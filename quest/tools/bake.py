@@ -54,6 +54,7 @@ async () => {
   G.vr.hands.forEach((h, i) => { h.gl.geometry = G.hero.gloveG[i]; h.gl.material = G.hero.gloveM[i]; obj('glove', h.gl, i); }); /* a left and a right one, each with its own fingers */ obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim); obj('shafts', G.rays.shafts); obj('burst', G.rays.burst); obj('dust', G.air.dust);
   { const m = G.clouds.quad; m.material = G.clouds.m; obj('cloudm', m); m.material = G.clouds.sm; obj('cloudb', m); }
   for (const k of ['uDet', 'uNz', 'uWx', 'uCells', 'uMoon', 'uSwell']) txt.push(`W ${k} ${texture(U[k].value)}`);
+  { const H = G.hero, PE = await import('./src/people.js'); H.wings({ state: 'glide', vel: { x: 0, y: 0, z: 0 } }, .05); obj('skin', H.skin); H.wing.forEach((m, i) => obj('wing', m, i)); data('unbind', PE.UNBIND.flatMap(m => [...m.elements]), 16); }
   // solid things, and the map the shadows are swept from
   data('cb', C.cb); const r = C.raster(); data('raster', r.H, r.w); txt.push(`N raster ${r.w} ${r.h} ${r.c} ${r.x0} ${r.z0}`);
   { const LP = (await import('./src/city.js')).landPolygons; txt.push(`N land ${LP.length}`); LP.forEach((p, i) => data('land' + i, p.flat(), 2)); } data('glows', C.glows.flatMap(q => q.slice(0, 4)), 4); data('awnings', C.awnings.flatMap(a => a.slice(0, 4)), 4);
