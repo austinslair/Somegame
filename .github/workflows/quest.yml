@@ -24,7 +24,7 @@ jobs:
             python3 quest/tools/bake.py http://localhost:8099/index.html quest/data && node quest/tools/sounds.mjs quest/data && ls -la quest/data ) 2>&1 | tee build.log
       - name: Check that it moves like the web game
         shell: bash
-        run: node quest/test/feel.mjs quest/data 2>&1 | tee -a build.log
+        run: sudo apt-get install -y -qq libegl-dev libgles-dev > /dev/null; node quest/test/feel.mjs quest/data 2>&1 | tee -a build.log
       - name: Build
         shell: bash
         env: { BUILD_NUMBER: '${{ github.run_number }}' }
