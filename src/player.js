@@ -90,9 +90,9 @@ export class Player {
   // stretched back between two lines, then let fly
   sling(dir, c) { const y = Math.max(.38, dir.y), h = Math.hypot(dir.x, dir.z) || 1e-3, k = Math.sqrt(1 - Math.min(.96, y) ** 2) / h, s = 13 + 34 * c, v = this.vel; y > 0 && (v.y = Math.min(.96, y) * s); v.x = dir.x * k * s; v.z = dir.z * k * s; this.drop(); this.grounded = false; this.pos.y += .06; this.air = 0; this.sl = null; this.emit('sling', c); }
   // One fist takes a line from the other hand. `t` is how much of it is left hanging between the two.
-  grasp(q, by, t) { const l = this.lines[q]; l.by = by; l.low = t; if (!l.body) { l.len = Math.max(1, l.len - t); l.min = Math.min(l.min ?? 6, l.len); } }
+  grasp(q, by, t) { const l = this.lines[q]; l.by = by; l.low = t; if (!l.body) { l.max = Math.max(1, (l.max ?? l.len) - t); l.len = Math.max(1, l.len - t); l.min = Math.min(l.min ?? 6, l.len); } }
   // it opens again and the first hand has the weight; what you climbed you keep
-  ungrasp(q, h) { const l = this.lines[q]; if (!l.on || l.by == null) return; l.by = null; if (!l.body && h) l.len = Math.max(1.5, Math.min(l.len + (l.low || 0), len3(l.ax - this.pos.x - h.x, l.ay - this.pos.y - h.y, l.az - this.pos.z - h.z))); l.low = 0; }
+  ungrasp(q, h) { const l = this.lines[q]; if (!l.on || l.by == null) return; l.by = null; if (!l.body && h) l.max = (l.max ?? l.len) + (l.low || 0); if (!l.body && h) l.len = Math.max(1.5, Math.min(l.len + (l.low || 0), len3(l.ax - this.pos.x - h.x, l.ay - this.pos.y - h.y, l.az - this.pos.z - h.z))); l.low = 0; }
   // the first hand lets go and the fist keeps the line
   pass(q) { const o = 1 - q; [this.lines[0], this.lines[1]] = [this.lines[1], this.lines[0]]; const l = this.lines[o]; l.by = null; l.low = 0; }
   release(i, boost = true) {
@@ -199,7 +199,7 @@ export class Player {
   }
   cast(i, h, hand) {
     const p = this.pos, d = len3(p.x + hand.x - h.x, p.y + hand.y - h.y, p.z + hand.z - h.z);
-    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0, len: d, t: 0, tension: 0, pull: 0, by: null, low: 0 }); this.emit('line', i);
+    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0, len: d, t: 0, tension: 0, pull: 0, by: null, low: 0, max: d, f: null }); this.emit('line', i);
   }
   letGo(i) {   // you keep exactly the speed you had
     const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; l.by = null; this.emit('release', i);
@@ -228,7 +228,10 @@ export class Player {
     this.#draw(dt, i);
     // whichever fist is nearest the wall carries the weight
     for (let q = 0; q < 2; q++) {
-      const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
+      const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue;
+      // turning over swings your hand round you. That is not a pull: pay the line out and take it in to match, so it hangs from your middle
+      const f = l.f, w = l.by ?? q; if (f && f.w === w && (i.flip || this.tilted)) { const X = l.ax - this.pos.x - h.x, Y = l.ay - this.pos.y - h.y, Z = l.az - this.pos.z - h.z, n = len3(X, Y, Z) || 1, k = ((h.x - f.x - h.vx * dt) * X + (h.y - f.y - h.vy * dt) * Y + (h.z - f.z - h.vz * dt) * Z) / n; if (Math.abs(k) < 1) { l.len = Math.max(1.5, l.len - k); l.max = Math.max(1.5, l.max - k); } } l.f = { x: h.x, y: h.y, z: h.z, w };
+      this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
       if (i.haul?.[q]) { const k = this.grounded ? 1 : .35; l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5 * k); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7 * k; v.y += dy / d * i.haul[q] * 9 * k; v.z += dz / d * i.haul[q] * 7 * k; }
       // a sharp tug with the second fist: off you go, up the line
       if (i.yank?.[q]) { const s = Math.min(20, 4 + i.yank[q] * this.arm * .7), r = (v.x * dx + v.y * dy + v.z * dz) / d, e = Math.max(s * .45, s - Math.max(0, r) * .5) - Math.min(0, r) * .6; v.x += dx / d * e; v.y += dy / d * e + 1.5; v.z += dz / d * e; if (this.grounded) { this.grounded = this.onG = false; this.pos.y += .02; } }
@@ -253,7 +256,11 @@ export class Player {
       l.hauled = .45;   // a deliberate yank, and the line winds in behind it
       const want = -Math.min(6 + this.arm * 5, ho * this.arm); if (r > want) { add(Math.max(-(this.onG ? 200 : 25 + this.arm * 12) * h, (want - r) * Math.min(1, h * 10)));   // it builds over the stroke, so you feel the effort
         if (this.onG && v.y > 1.2) { this.onG = false; p.y += .02; } } }   // arm strength
-    if (this.onG) { l.len = d; if (!this.sl) l.tension = 0; return; }
+    if (this.onG) { // standing: closer in, the line is taken up; walk away and it runs out at the length you shot it, with a little give
+      const over = d - l.max, H = len3(dx, 0, dz), give = this.sl ? 5.5 : .9; l.len = Math.min(d, l.max); if (over <= 0 || H < .3) { if (!this.sl) l.tension = 0; return; }
+      const X = dx / H, Z = dz / H, o = v.x * X + v.z * Z; if (o > 0 && !this.sl) { const k = Math.min(1, over / give); v.x -= X * o * k; v.z -= Z * o * k; } if (!this.sl) { l.tension = Math.min(45, over * 50); v.x -= X * over * 26 * h; v.z -= Z * over * 26 * h; }
+      const top = l.max + give; if (d > top && Math.abs(dy) < top) { const e = H - Math.sqrt(top * top - dy * dy); p.x -= X * e; p.z -= Z * e; } return; }
+    l.max = Math.max(l.len, 1.5);
     if (d < l.len) { if (l.hauled > 0) l.len = Math.max(d, l.len - 24 * h); l.tension = l.stretch = 0; return; }   // slack is slack
     // Elastic by length, like real cord: a long line gives metres, a short one bites. Lightly damped, so it stretches, holds, and gives the energy back.
     const e = d - l.len, K = Math.max(8, Math.min(70, 560 / Math.max(6, l.len))), cap = 85 * h, back = Math.min(cap, K * e * h), r0 = r; add(-back); add(-Math.max(-cap, Math.min(cap - back, .42 * Math.sqrt(K) * r0 * h))); l.stretch = e / Math.max(6, l.len);

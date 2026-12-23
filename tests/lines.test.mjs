@@ -33,3 +33,8 @@ test('a sharp tug with the second fist sends you up the line', () => {
   p.cast(0, { x: x + .05, y: 55, z: b.z, ny: 0, nx: 1, top: b.h }, H(-.25)); const I = y => ({ ...inp(), arm: 4.5, hands: [H(-.2, 1.3), H(.2, 1.7)], yank: y }); for (let t = 0; t < 3; t += DT) p.update(DT, I());
   p.grasp(0, 1, .4); const y0 = p.pos.y; p.update(DT, I([2, 0])); assert.ok(p.vel.y > 6 && p.vel.y < 24, 'boost ' + p.vel.y); let top = 0; for (let t = 0; t < 1; t += DT) { p.update(DT, I()); top = Math.max(top, p.pos.y - y0); } assert.ok(top > 2, 'rose ' + top);
 });
+
+test('on foot a line runs out at the length you shot it, and a flip does not tug it', () => {
+  const p = new Player(city); p.place(180, 0, 1465); for (let t = 0; t < .5; t += DT) p.update(DT, inp()); p.cast(1, { x: 180, y: 6, z: 1445, nx: 0, ny: 0, nz: 1, top: 20 }, H(.25)); const L = p.lines[1].max; for (let t = 0; t < 4; t += DT) p.update(DT, { ...inp(), mz: 1 }); const d = Math.hypot(p.pos.x + .25 - 180, p.pos.y + 1.4 - 6, p.pos.z - 1445); assert.ok(d < L + 1 && p.pos.z > 1465, `${d} of ${L}`);
+  const run = r => { const q = new Player(city); q.pos.x = 1400; q.pos.y = 330; q.pos.z = 1500; q.grounded = false; q.cast(1, { x: 1400, y: 360, z: 1500, ny: 0, top: 999 }, H(0, 1.2)); let m = 0, t = 0; for (; t < 5; t += DT) { const a = r * t; q.update(DT, { ...inp(), flip: true, hands: [H(0, .9), H(0, .9 + .5 * Math.cos(a), .5 * Math.sin(a))] }); if (t > 1) m = Math.max(m, q.speed); } return m; }; const a = run(0), b = run(6); assert.ok(b < a + 1.5, `flip adds speed ${a} ${b}`);
+});
