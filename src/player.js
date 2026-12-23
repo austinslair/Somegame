@@ -113,14 +113,31 @@ export class Player {
   }
   // drifting off a wall you keep facing the way you stood, until you land, stick somewhere else or right yourself
   upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
-  stickTo(h) { this.drop(); this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
-  leave(vx, vy, vz, keep = false) { const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; const q = this.body.L / 2; p.x += n.x * q; p.y += n.y * q - this.reachOf(this.body.u.y); p.z += n.z * q; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); { const f = this.city.floorBelow(p.x, p.y + .2, p.z); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; if (p.y < f && f < p.y + 1) p.y = f; } this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
+  stickTo(h) { this.drop(); this.wr = null; this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
+  // ---- running along a wall, for as long as the button is held. Your speed comes with you, and where you look is where you go
+  get running() { return !!(this.stick && this.wr); }
+  #runOn(i) {
+    const v = this.vel, sw = this.swinging, s = this.speed; if (this.wrT > 0 || this.wrOff || this.grounded || i.climb || i.flip || !i.look3 || !sw && (s < 3 || this.air < .2)) return false;
+    const h = this.wallNear(i); if (!h) return false; const L = i.look3; if (!sw && v.x * h.nx + v.z * h.nz > -.5 && L.x * h.nx + L.z * h.nz > -.3) return false;
+    const tx = -h.nz, tz = h.nx, t = v.x * tx + v.z * tz; this.stickTo(h); this.wr = { t: 0, s: Math.max(11, Math.min(26, s)), side: Math.abs(t) > 3 ? Math.sign(t) : 0 };
+    const q = Math.hypot(t, v.y) || 1; this.wv = { x: tx * t, y: v.y, z: tz * t }; if (q < this.wr.s * .5) this.wv.y = this.wr.s * .6; return true;
+  }
+  #steer(dt, i, n) { // look along the wall to run along it, up to climb it, down to come down it; square on to it, you carry on the way you were going, or up
+    const r = this.wr, w = this.wv, L = i.look3, tx = -n.z, tz = n.x, t = L.x * tx + L.z * tz, flat = Math.hypot(L.x, L.z) || 1e-3, turned = Math.abs(t) / flat, go = w.x * tx + w.z * tz; r.t += dt;
+    if (turned > .3) r.side = Math.sign(t); else if (Math.abs(go) > 2) r.side = Math.sign(go);
+    const p = Math.asin(Math.max(-1, Math.min(1, L.y))), e = Math.sign(p) * Math.min(Math.PI / 2, Math.max(0, Math.abs(p) - .14) * 1.7), along = r.side * Math.cos(e) * Math.max(Math.min(1, Math.max(0, turned - .15) / .3), 1 - Math.min(1, Math.abs(Math.sin(e)) * 2.5)); let y = Math.sin(e); if (!r.side && Math.abs(y) < .2) y = 1;
+    const m = Math.hypot(along, y) || 1, a = along / m, b = y / m, top = b > 0 ? 16 - 2.5 * b : 16 - 4 * b; r.s += (top - r.s) * (1 - Math.exp(-dt * (r.s > top ? .7 : 3))); const k = 1 - Math.exp(-dt * 6); w.x += (tx * a * r.s - w.x) * k; w.y += (b * r.s - w.y) * k; w.z += (tz * a * r.s - w.z) * k;
+  }
+  leave(vx, vy, vz, keep = false) { this.wr = null; this.wrT = .35; const n = this.stick, p = this.pos; if (!n) return; if (keep) { this.keepN = n; const q = this.body.L / 2; p.x += n.x * q; p.y += n.y * q - this.reachOf(this.body.u.y); p.z += n.z * q; this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.emit('unstick'); return; } p.x += n.x * (R + .08); p.z += n.z * (R + .08); { const f = this.city.floorBelow(p.x, p.y + .2, p.z); p.y += n.y < 0 ? -H - .1 : n.y > 0 ? .02 : -.7; if (p.y < f && f < p.y + 1) p.y = f; } this.stick = null; this.wall = null; this.wallT = 0; Object.assign(this.vel, { x: vx, y: vy, z: vz }); this.air = .3; this.turnN++; this.emit('unstick'); }
   #onWall(dt, i) {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
-    const mag = Math.min(1, Math.hypot(i.sx, i.sy)), top = 12.5, k = 1 - Math.exp(-dt * (mag > .1 ? 8 : 13)); w.x += ((fx * i.sy + rx * i.sx) * top - w.x) * k; w.y += ((fy * i.sy + ry * i.sx) * top - w.y) * k; w.z += ((fz * i.sy + rz * i.sx) * top - w.z) * k;
+    if (this.wr && i.climb) { this.wr = null; this.turnN++; }
+    if (this.wr && !i.glide) { if (this.wr.t < .22) { this.wr = null; this.turnN++; } else { this.emit('jump'); return this.leave(n.x * 5.5 + w.x, w.y * .8 + 4.5, n.z * 5.5 + w.z); } }   // a tap still just stands you on the wall
+    if (this.wr) this.#steer(dt, i, n); else {
+    const mag = Math.min(1, Math.hypot(i.sx, i.sy)), top = 12.5, k = 1 - Math.exp(-dt * (mag > .1 ? 8 : 13)); w.x += ((fx * i.sy + rx * i.sx) * top - w.x) * k; w.y += ((fy * i.sy + ry * i.sx) * top - w.y) * k; w.z += ((fz * i.sy + rz * i.sx) * top - w.z) * k; }
     if (i.climb) { const q = i.climb, e = q.x * n.x + q.y * n.y + q.z * n.z; w.x = q.x - n.x * e; w.y = q.y - n.y * e; w.z = q.z - n.z * e; }   // hand over hand along the wall
-    if (i.jump) { i.jump = false; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
+    if (i.jump) { i.jump = false; this.wrOff = true; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
     if (i.dive || this.dodge > .28) return this.leave(n.x * 3 + w.x, w.y, n.z * 3 + w.z);
     if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = D; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
     let left = len3(w.x, w.y, w.z) * dt; const steps = Math.max(1, Math.ceil(left / .14)); left /= steps;
@@ -128,6 +145,7 @@ export class Player {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
         const dx = w.x / s, dy = w.y / s, dz = w.z / s, a = c.ray(p.x + n.x * .5, p.y + n.y * .5, p.z + n.z * .5, dx, dy, dz, left + .38);
         if (a && a.ny < 0 && dy > .3 && Math.abs(n.y) < .5 && a.o >= 0) { const B = c.cb, o = a.o, f = n.x ? (n.x > 0 ? B[o + 3] : B[o]) : n.z > 0 ? B[o + 5] : B[o + 2], over = Math.abs(f - (n.x ? p.x : p.z)); if (over < .85) { if (n.x) p.x = f; else p.z = f; p.y = B[o + 1] + .08; this.step = .3; continue; } }
+        if (a && a.ny < 0 && this.wr) return this.leave(n.x * 4 + w.x * .5, -1, n.z * 4 + w.z * .5);
         if (a) { // an inside corner, or the pavement: carry on up the next surface
           Object.assign(p, { x: a.x, y: a.y, z: a.z }); if (a.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x += n.x * (R + .05); p.z += n.z * (R + .05); Object.assign(this.vel, { x: n.x * s * .6, y: 0, z: n.z * s * .6 }); this.emit('unstick'); return; }
           Object.assign(w, { x: n.x * s, y: n.y * s, z: n.z * s }); this.stick = { x: a.nx, y: a.ny, z: a.nz }; this.turnN++; continue;
@@ -136,7 +154,7 @@ export class Player {
         const g = c.ray(p.x + n.x * .4, p.y + n.y * .4, p.z + n.z * .4, -n.x, -n.y, -n.z, .75); if (g) { Object.assign(p, { x: g.x, y: g.y, z: g.z }); continue; }
         if (dy < -.3 && Math.abs(n.y) < .5) { const b = c.ray(p.x + n.x * .1, p.y - .1, p.z + n.z * .1, -n.x, 0, -n.z, 1); if (b && Math.abs(b.ny) < .5) { Object.assign(p, { x: b.x, y: b.y, z: b.z }); continue; } }
         // past an edge. Running takes you off it; walking takes you round it.
-        if (i.runOff && s > 6.5 && !i.climb) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, true); }
+        if ((this.wr ? dy < .6 : i.runOff) && s > 6.5 && !i.climb) { const v = { ...w }; return this.leave(v.x * 1.05 + n.x * 1.5, v.y * 1.05 + (dy > .5 ? 2.5 : 1), v.z * 1.05 + n.z * 1.5, !this.wr); }
         const e = c.ray(p.x - n.x * .22 + dx * .12, p.y - n.y * .22 + dy * .12, p.z - n.z * .22 + dz * .12, -dx, -dy, -dz, 1.1);
         if (e) { Object.assign(p, { x: e.x, y: e.y, z: e.z }); if (e.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x -= n.x * (R + .1); p.z -= n.z * (R + .1); Object.assign(this.vel, { x: -n.x * s * .7, y: 0, z: -n.z * s * .7 }); this.emit('unstick'); return; } Object.assign(w, { x: -n.x * s, y: -n.y * s, z: -n.z * s }); this.stick = { x: e.nx, y: e.ny, z: e.nz }; this.turnN++; }
         else { p.x -= dx * left; p.y -= dy * left; p.z -= dz * left; w.x = w.y = w.z = 0; }
@@ -147,8 +165,9 @@ export class Player {
 
   update(dt, i) {
     this.crawling = !this.stick && this.city.crawl(this.pos); if (!i.hands) { if (this.crawling) { if (this.body.L > .73) this.tilt(UP, .72); } else if (this.body.L < .9) this.tilt(UP, H); }
-    this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt;
+    this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt; this.wrT = Math.max(0, (this.wrT || 0) - dt); if (!i.glide) this.wrOff = false;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
+    if (i.glide && !this.stick && !this.zip && this.#runOn(i)) { i.jump = false; return; }
     if (i.jump && !this.stick && !this.zip && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
     if (this.keepN && (this.grounded || this.zip)) this.upright();
     if (this.stick) return this.#onWall(dt, i);   // gripping keeps you standing as you are

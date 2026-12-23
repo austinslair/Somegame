@@ -43,6 +43,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Zip along a line | | | yank your arm; strength is a setting |
 | Zip to a point | E | left trigger | |
 | Stand on a wall | Space facing it | A facing it | A beside it |
+| Run along a wall | Hold Space as you reach it. Look up, along or down to steer, let go to jump off | Hold A | Hold A |
 | Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold | A, hold | A, hold |
 | Dive | C | RB | right stick down |

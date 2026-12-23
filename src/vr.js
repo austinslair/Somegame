@@ -131,7 +131,8 @@ export class VR {
     a.copy(cam.position); if (this.lastHead) { b.set(a.x - this.lastHead.x, 0, a.z - this.lastHead.z).applyQuaternion(this.q); if (b.length() < .5) { if (p.stick) { p.pos.x += b.x; p.pos.y += b.y; p.pos.z += b.z; } else p.nudge(b.x, b.y, b.z); } } this.lastHead = (this.lastHead || V()).copy(a);
   }
   after(dt) {
-    const g = this.g, p = g.player, c = g.camera, n = p.stick || p.keepN, tilt = n && g.set.vrTilt, flip = this.flip; p.step = Math.max(-.3, Math.min(.3, p.step || 0)) * Math.exp(-dt * 15);
+    const g = this.g, p = g.player, c = g.camera, n = p.stick || p.keepN, tilt = n && g.set.vrTilt && !p.running, flip = this.flip; p.step = Math.max(-.3, Math.min(.3, p.step || 0)) * Math.exp(-dt * 15);
+    if (p.running && (this.pace = (this.pace || 0) + p.speed * dt) > 1.9) { this.pace = 0; this.haptic(this.foot = this.foot ? 0 : 1, .22, 25); }   // each footfall, left and right
     // Which way is up? On a wall the surface becomes the floor, and the view glides there instead of snapping.
     if (tilt) { b.set(0, 1, 0).applyQuaternion(this.wallQ); a.set(n.x, n.y, n.z); q.setFromUnitVectors(b, a).multiply(this.wallQ); } else q.identity(); const fresh = (p.turnN || 0) !== this.stood; this.stood = p.turnN || 0; if (fresh) c.getWorldPosition(this.eye);
     if (flip) { // about your own middle: left always rolls the view left, whichever way up you are and wherever your head is turned
@@ -144,7 +145,7 @@ export class VR {
     a.set(c.position.x, 0, c.position.z).applyQuaternion(this.q); this.rig.position.set(p.pos.x - a.x, p.pos.y - a.y - p.step, p.pos.z - a.z).addScaledVector(U, g.set.vrHeight - .72 * (this.duck || 0) - sunk);
     // see clearly far off, and still get close: the near limit follows how close anything is to your face
     { const e = p.tilted || p.crawling || g.phone.hand || this.hands.some(h => h.climb || h.hold || h.fix || h.haul !== undefined || h.src && h.gl.position.distanceTo(c.getWorldPosition(b)) < .36) ? .06 : .12; if (Math.abs(c.near - e) > .001) { c.near = e; c.updateProjectionMatrix(); } }
-    this.rig.position.add(this.pivot); if (p.stick && !tilt && !flip) { this.rig.position.x += n.x * .45; this.rig.position.z += n.z * .45; this.rig.position.y -= 1.1; }
+    this.rig.position.add(this.pivot); if (p.stick && !tilt && !flip) { const o = p.running ? .6 : .45; this.rig.position.x += n.x * o; this.rig.position.z += n.z * o; this.rig.position.y -= 1.1; }
     if (fresh) { a.copy(c.position).applyQuaternion(this.q).add(this.rig.position); this.slide.copy(this.eye).sub(a); if (this.slide.length() > 4) this.slide.set(0, 0, 0); } this.slide.multiplyScalar(Math.exp(-dt * 7)); this.rig.position.add(this.slide); this.rig.updateMatrixWorld(true); g.yaw = Math.atan2(c.getWorldDirection(a).x, a.z);
     for (const h of this.hands) if (h.src) this.#pose(h, dt);
     this.#scale();

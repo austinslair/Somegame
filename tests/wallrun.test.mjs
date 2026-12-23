@@ -1,0 +1,19 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { City } from '../src/city.js'; import { Player } from '../src/player.js';
+const city = new City(), DT = 1 / 72, H = x => ({ x, y: 1.4, z: 0, vx: 0, vy: 0, vz: 0 }), b = city.buildings.find(b => b.h > 60 && !b.open && b.w > 24 && Math.abs(b.x) < 800);
+const look = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
+for (const vr of [true, false]) {
+  const inp = (L, glide = true) => ({ mx: 0, mz: 0, sx: 0, sy: 0, jump: false, dive: false, glide, look3: L, look: L, arm: 2.2, assist: 0, ...(vr ? { hands: [H(-.25), H(.25)] } : {}) });
+  const hit = (vx = 8) => { const p = new Player(city); p.place(b.x, 30, b.z + b.d / 2 + 6); p.grounded = false; Object.assign(p.vel, { x: vx, y: 0, z: -18 }); if (vr) p.cast(1, { x: b.x, y: 60, z: b.z + b.d / 2, nz: 1, ny: 0, top: 99 }, H(.25)); else p.attach(1, { x: b.x, y: 60, z: b.z + b.d / 2, nz: 1, nx: 0, ny: 0 }); for (let k = 0; k < 90 && !p.running; k++) p.update(DT, inp(look(0, 0))); return p; };
+  const go = (p, L, s) => { const a = { ...p.pos }; for (let t = 0; t < s && p.running; t += DT) p.update(DT, inp(L)); return [p.pos.x - a.x, p.pos.y - a.y]; };
+  test(`${vr ? 'VR' : 'desktop'}: swing into a wall holding the button and you run on it, steered by your look`, () => {
+    let p = hit(); assert.ok(p.running, 'running'); assert.ok(!p.swinging); let d = go(p, look(1.2, 0), .7); assert.ok(d[0] > 6 && Math.abs(d[1]) < 3.5, `along ${d}`);
+    p = hit(0); d = go(p, look(0, .9), .8); assert.ok(d[1] > 7, `up ${d}`); p = hit(0); d = go(p, look(0, -.9), .8); assert.ok(d[1] < -6, `down ${d}`);
+    p = hit(0); d = go(p, look(0, 0), .8); assert.ok(d[1] > 6, `square on goes up ${d}`); p = hit(0); d = go(p, look(-1.2, 0), .8); assert.ok(d[0] < -6, `left ${d}`);
+  });
+  test(`${vr ? 'VR' : 'desktop'}: letting go jumps off, a tap stands, the top carries you onto the roof`, () => {
+    let p = hit(); go(p, look(1.2, 0), .5); p.update(DT, inp(look(1.2, 0), false)); assert.ok(!p.stick && p.vel.z > 3 && p.vel.x > 8, JSON.stringify(p.vel)); p = hit(); p.update(DT, inp(look(0, 0), false)); assert.ok(p.stick && !p.running);
+    p = hit(0); go(p, look(0, 1), 30); assert.ok(p.pos.y > b.h - 3, `top ${p.pos.y} of ${b.h}`); for (let k = 0; k < 60; k++) p.update(DT, inp(look(0, 0), false)); assert.ok(p.pos.y > b.h - 3, `stays up ${p.pos.y} of ${b.h}`);
+    p = hit(0); go(p, look(0, -1), 30); assert.ok(p.grounded && p.pos.y < 6, `foot of the wall ${p.pos.y}`);
+  });
+}
