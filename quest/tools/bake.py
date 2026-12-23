@@ -45,7 +45,11 @@ async () => {
   V.keep.visible = V.keep1.visible = false; obj('keep', V.keep, 0); obj('keep', V.keep1, 1); data('people', C.people.flatMap(q => q.slice(0, 4)), 4);
   for (const m of V.group.children) if (m.geometry && !used.has(m)) obj('world', m, m.frustumCulled ? 1 : 0);
   for (const s of Object.values(G.props.sites)) { s.n.visible = true; tree('prop', s.n, s.x, s.z); }
-  const near = [...(G.fixed || []), ...G.win.flatMap(w => [w.mesh, ...(w.leaf || [])]), ...(G.famCar || []), ...S.children.slice(75, 98).filter(o => o.isMesh)]; for (const m of near) if (m && m.isObject3D) tree('close', m); for (const m of [...(G.folk || []), G.teo]) tree('folk', m);
+  // doors and windows in their moving pieces, and the loose things
+  G.doors.forEach((D, i) => { for (const m of D.m.children) obj('door', m, i, m === D.lev ? 1 : m === D.turn ? 2 : m === D.bar ? 3 : 0); }); G.win.forEach((w, i) => { if (w.sash) w.mesh.traverse(m => { if (m.isMesh) obj('sash', m, i, m === w.mesh.userData.arm ? 1 : 0); }); else w.leaf.forEach((l, s) => l.traverse(m => { if (m.isMesh) obj('leaf', m, i, s); })); });
+  data('doors', C.doors.flatMap(d => [d.x0, d.x1, d.y0, d.y1, d.z, d.o]), 6); data('windows', C.windows.flatMap(d => [d.x0, d.x1, d.y0, d.y1, d.z, d.sash ? 1 : 0, d.o]), 7);
+  { const K = ['crate', 'barrel', 'bin', 'cone', 'ball', 'tyre', 'web', 'web2']; K.forEach((k, i) => obj('loose', G.looseM[k], i)); data('loose', C.loose.flatMap(([k, x, z, y = 0, a = 0]) => [K.indexOf(k), x, z, y, a]), 5); }
+  const near = [...(G.fixed || []), ...(G.famCar || []), ...S.children.slice(75, 98).filter(o => o.isMesh)]; for (const m of near) if (m && m.isObject3D) tree('close', m); for (const m of [...(G.folk || []), G.teo]) tree('folk', m);
   // hands, webs, light in the air: moved by the game itself
   G.vr.hands.forEach((h, i) => { h.gl.geometry = G.hero.gloveG[i]; h.gl.material = G.hero.gloveM[i]; obj('glove', h.gl, i); }); /* a left and a right one, each with its own fingers */ obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim); obj('shafts', G.rays.shafts); obj('burst', G.rays.burst); obj('dust', G.air.dust);
   { const m = G.clouds.quad; m.material = G.clouds.m; obj('cloudm', m); m.material = G.clouds.sm; obj('cloudb', m); }

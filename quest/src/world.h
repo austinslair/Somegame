@@ -14,7 +14,7 @@ struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; };
 struct Obj {
   std::string tag; int mat, geo; bool points; int order, inst, n, im, ic; M4 model; V3 c; float r; std::vector<float> num;
-  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1, draw = -1; bool on = false; bool whole = false; int sub = 0, matFar = -1; bool far = false, flat = false; std::vector<float> cpu; int kept = -1;   // sub: 1 the four sides of the boxes, 2 their tops and undersides. cpu: instances that are tried against the view one by one
+  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1, draw = -1; bool on = false; bool whole = false; int lay = 0, sub = 0, matFar = -1; bool far = false, flat = false; std::vector<float> cpu; int kept = -1;   // sub: 1 the four sides of the boxes, 2 their tops and undersides. cpu: instances that are tried against the view one by one
   // dyn: a buffer of instances we fill ourselves. whole: do not test it against the view
 };
 struct Data { int off, n, w; char t; };
@@ -33,6 +33,7 @@ struct World {
   const float* f(const char* k, int* n = nullptr) const { auto i = data.find(k); if (i == data.end()) { if (n) *n = 0; return nullptr; } if (n) *n = i->second.n; return (const float*)(dat.data() + i->second.off); }
   std::vector<Obj*> tagged(std::string_view t) { std::vector<Obj*> r; for (auto& o : objs) if (o.tag == t) r.push_back(&o); return r; }
   void instances(Obj& o, const float* m, int n);                     // n matrices of 16
+  void raw(Obj& o, const float* d, int bytes);                       // lay 2: [P x4, V x4, K x2] each
   void setData(Obj& o, const float* iAiB, int n);                    // n lots of [iA x4, iB x2]
   void frame(const Eyes& e);                                         // send what is shared
   void share();                                                      // the light and the time on their own, for whatever is painted before the picture

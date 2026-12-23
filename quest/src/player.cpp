@@ -1,7 +1,7 @@
 #include "player.h"
 #include <functional>
 constexpr float G_ = 18.5f, R0 = .4f, HT = 1.78f, STEP = .65f, BR = .17f;
-void Player::place(V3 p) { pos = safe = p; vel = {}; drop(); stuck = keep = false; }
+void Player::place(V3 p) { unhold(0); unhold(1); offWire(); pos = safe = p; vel = {}; drop(); stuck = keep = false; }
 void Player::drop() { sl.on = fl.on = false; for (auto& l : lines) { l.on = l.kept = l.going = false; l.by = -1; } }
 void Player::tilt(V3 u, float L) {
   V3 o = bodyU, c0 = mid(); float d = (L - bodyL) / 2, y0 = reachOf(o.y); bool was = tilted(), turned = std::fabs(o.x - u.x) + std::fabs(o.y - u.y) + std::fabs(o.z - u.z) > 1e-5f; bodyL = L;
@@ -90,7 +90,7 @@ Hit Player::nearMiss(V3 o, V3 d, float assist, float max) {
 }
 void Player::update(float dt, In& i) {
   hop = i.glide || i.jump; for (int q = 0; q < 2; q++) { Line& l = lines[q]; if (l.on && l.by < 0 && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) emit("bond", 0, q); } }
-  wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
+  sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
   if ((i.glide || swung) && !stuck && !fl.on && runOn(i, dt, swung)) { i.jump = false; return; } if (i.jump && !stuck && !fl.on) if (Hit h = wallNear(i, 1.35f)) { i.jump = false; stickTo(h, true); return; }
   if (fl.on) return fling(dt); if (keep && grounded) upright(); if (stuck) return onWall(dt, i); vr(dt, i, std::hypot(i.mx, i.mz) > .1f);
 }
@@ -98,7 +98,7 @@ void Player::vr(float dt, In& i, bool W) {
   V3& v = vel; arm = i.arm; if (i.climbing) { v = mix(v, i.climb, climbing ? 1 : .3f); climbing = true; state = "climb"; grounded = false; air = 1; return move(dt); }
   climbing = false; bool sw = swinging(); if (!grounded) sliding = false; if (over.on) { over.t -= dt; if (pos.y > over.top + .02f) { v.x = -over.n.x * 3.4f; v.z = -over.n.z * 3.4f; over.on = false; } else { v.x = -over.n.x * 1.5f; v.z = -over.n.z * 1.5f; if (over.t < 0) over.on = false; } }
   if (grounded && !i.jump && i.flip && (bodyU.y < .85f || i.slide)) slide(dt, i, W);
-  else if (grounded) { sliding = false; float s = std::hypot(v.x, v.z), k = 1 - std::exp(-dt * (s > 9 ? 1.5f : W ? 9 : 12)), go = stair > 0 ? 3.6f : 6.5f; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; state = W ? "run" : "idle"; if (i.jump) { v.y = 9.5f; grounded = false; emit("jump"); } }
+  else if (grounded) { sliding = false; float s = std::hypot(v.x, v.z), k = 1 - std::exp(-dt * (s > 9 ? 1.5f : W ? 9 : 12)), go = stair > 0 ? 3.6f : 6.5f; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; state = W ? "run" : "idle"; if (i.jump) { v.y = 9.5f + (ride.c ? std::max(0.f, ride.l->v.y) * .9f : 0); grounded = false; emit("jump"); } }
   else if (i.glide && !sw && air > .22f) { air += dt; glide(dt, i, W); }
   else { air += dt; state = sw ? "swing" : i.dive ? "dive" : "air"; v.y -= (i.dive && !sw ? 24 : sw ? 14.5f : v.y > 0 ? 12.5f : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * std::min(1.f, dt * 1.5f);
     if (W) { float mag = std::min(1.f, std::hypot(i.mx, i.mz)), s = std::hypot(v.x, v.z), along = s > .5f ? (v.x * i.mx + v.z * i.mz) / s : mag; if (s > 3) { float d = wrap(std::atan2(i.mx, i.mz) - std::atan2(v.x, v.z)); if (std::fabs(d) < 2.2f) { float t = sgn(d) * std::min(std::fabs(d), (sw ? .75f : 1.25f) * mag * dt), c = std::cos(t), n = std::sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } } float a = along < -.2f ? 9 : (sw ? 3.5f : 9) * clamp(((sw ? 26 : 15) - s) / 8, 0, 1); v.x += i.mx * a * dt; v.z += i.mz * a * dt; }
@@ -150,5 +150,34 @@ void Player::collide(bool was) {
       if (v.y <= .5f && (up <= (was || grounded ? STEP : .4f) || up < m)) { if (was && up > .02f) { step = std::min(.3f, step + up); if (up > .12f && std::hypot(p.x - trod.x, p.z - trod.z) < .75f) stair = .3f; trod = p; } p.y = b[o + 4]; if (v.y < 0) v.y = 0; grounded = true; return; }
       if (dn < m && dn < .8f && b[o + 1] - H > city.floorBelow(p.x, p.y + .3f, p.z) - .02f) { p.y = b[o + 1] - H - .001f; if (v.y > 0) v.y = 0; return; }
       if (mx < mz) { float w = l < r ? -1 : 1; p.x += w * (mx + 1e-4f); if (v.x * w < 0) v.x = 0; } else { float w = f < k ? -1 : 1; p.z += w * (mz + 1e-4f); if (v.z * w < 0) v.z = 0; } if (up > 1.2f) wallT = .12f; }); if (!hit) break; }
-  if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
+  line(); if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
+}
+
+// ---- webs strung between things: under your feet, or in your hands
+void Player::offWire() { if (ride.l) ride.l->who = nullptr; ride = {}; }
+void Player::gone(Cable& c) { if (ride.c == &c) ride = {}; if (hang.c == &c) { hang = {}; climbing = false; } if (wire == &c) wire = nullptr; for (auto& h : holds) if (h.c == &c) h = {}; }
+void Player::hold(int id, Cable& c, float u, V3 o) { holds[id] = {true, &c, u, 0, o, along(c, u) - pos - o}; }
+void Player::unhang() { if (!hang.c) return; hang.l->who = nullptr; hang = {}; climbing = false; if (!strcmp(state, "hang")) state = "air"; }
+void Player::unhold(int id) { Grab& h = holds[id]; if (!h.on) return; if (h.l) { h.l->who = nullptr; h.l->v = {}; } h = {}; if (!holds[0].on && !holds[1].on) unhang(); }
+void Player::sway(float dt) {
+  if (!ride.c) return; if (wire != ride.c) return offWire(); Cable& c = *ride.c; Load& l = *ride.l; float s = std::hypot(vel.x, vel.z), D = dip(c, l.u), w = clamp(std::sqrt(15 / D), 4.2f, 9); int n = std::max(1, (int)std::ceil(dt / .01f)); float h = dt / n, x = c.b.p.x - c.a.p.x, z = c.b.p.z - c.a.p.z, L = std::max(std::hypot(x, z), 1e-4f), nx = -z / L, nz = x / L, room = std::min(1.f, D * 3);
+  if (s > .5f) { ride.s += s * dt / .8f; if (ride.s > 1) { ride.s = std::fmod(ride.s, 1.f); ride.n = -ride.n; l.v.y -= std::min(.9f, .25f + s * .07f) * room; l.v.x += nx * ride.n * .3f * room; l.v.z += nz * ride.n * .3f * room; c.hit = true; c.hu = l.u; c.hv = {0, -1.5f, 0}; } }
+  for (int k = 0; k < n; k++) { l.v.y += (w * w * (-D - l.d.y) - .44f * w * l.v.y) * h; l.d.y += l.v.y * h; for (int i : {0, 2}) { l.v[i] += (-15 * l.d[i] - 1.1f * l.v[i]) * h; l.d[i] = clamp(l.d[i] + l.v[i] * h, -.16f, .16f); } } if (l.v.y > 2.6f && l.d.y > -.03f) { vel.y = l.v.y; grounded = false; wire = nullptr; emit("wire", l.v.y); offWire(); }
+}
+void Player::line() {
+  wire = nullptr; if (vel.y > .5f || !cables) return; V3& p = pos; float X = 0, Z = 0, LL = 0; auto at = [&](Cable& c) { X = c.b.p.x - c.a.p.x; Z = c.b.p.z - c.a.p.z; LL = X * X + Z * Z; return LL < 1 ? -1.f : ((p.x - c.a.p.x) * X + (p.z - c.a.p.z) * Z) / LL; }; float t = -1;
+  if (ride.c) { t = at(*ride.c); V3 q = restAt(*ride.c, t); if (t < .01f || t > .99f || std::hypot(p.x - q.x - ride.l->d.x, p.z - q.z - ride.l->d.z) > .6f || (grounded && p.y > q.y + ride.l->d.y + .02f)) t = -1; }
+  if (t < 0) { offWire(); for (int i = 0; i < 12; i++) { Cable& c = cables[i]; if (!c.live || !c.strung()) continue; float u = at(c); if (u < .01f || u > .99f) continue; V3 q = along(c, u); if (std::hypot(p.x - q.x, p.z - q.z) > .45f || p.y > q.y + .02f || p.y < q.y - (grounded ? .3f : .75f)) continue; t = u; ride = {&c, put(c, u, {0, p.y - restAt(c, u).y, 0}, {0, std::max(-13.f, vel.y), 0}, this), 0, 1}; if (vel.y < -3) emit("wire", -vel.y); break; } }
+  if (!ride.c) return; at(*ride.c); Cable& c = *ride.c; Load& l = *ride.l; V3 q = restAt(c, t); l.u = t; p.y = q.y + l.d.y; vel.y = 0; p.x += (q.x + l.d.x - p.x) * .25f; p.z += (q.z + l.d.z - p.z) * .25f; grounded = true; wire = &c; float H = std::sqrt(LL), g = (c.b.p.y - c.a.p.y) / H; if (std::fabs(g) > .14f) { vel.x -= X / H * g * .28f; vel.z -= Z / H * g * .28f; }
+}
+bool Player::onLine(float dt, In& i) {
+  for (auto& h : holds) if (h.on) h.e *= std::exp(-dt * 9); if (fl.on) { letAll(); return false; } Cable* cp = holds[1].on ? holds[1].c : holds[0].c; Cable& c = *cp;
+  if ((grounded || stuck) && !hang.c) { for (auto& h : holds) if (h.on) { V3 d = pos + h.o + h.e - restAt(*h.c, h.u); float D = std::max(len(d), 1e-6f), lim = pullOf(*h.c), x = d.x / D, z = d.z / D; h.pull = D / lim; if (!h.l) h.l = put(*h.c, h.u, d, {}, &h); h.l->d = d; if (h.pull > .3f && !stuck) { float w = vel.x * x + vel.z * z, cap = 9 * std::max(0.f, 1 - h.pull); if (w > cap) { vel.x -= x * (w - cap); vel.z -= z * (w - cap); } if (D > lim) { float o = std::min(.25f, D - lim); nudge({-x * o, 0, -z * o}); } } if (grounded && h.o.y > 1.15f && d.y < -dip(*h.c, h.u) - .3f && std::hypot(d.x, d.z) < 1.5f) { grounded = false; vel.y = std::max(vel.y, 0.f); } } if (grounded || stuck) return false; }
+  offWire(); stuck = keep = wr.on = false; float S = ::span(c), u = 0; V3 T = (c.b.p - c.a.p) / S; int n = 0; bool brake = false; float lo = 1, hi = 0; for (auto& h : holds) if (h.on && h.c == cp) { if (h.l) { h.l->who = nullptr; h.l->v = {}; h.l = nullptr; } u += h.u; n++; brake |= h.brake; lo = std::min(lo, h.u); hi = std::max(hi, h.u); } u /= n;
+  if (hang.c && hang.c != cp) unhang(); if (!hang.c) { float w = dot(vel, T); emit("hang", speed()); hang = {cp, std::fabs(T.y) > .07f && -w * T.y < 0 ? w * .5f : w * .96f - (std::fabs(T.y) > .07f ? sgn(T.y) * 1.5f : 0), put(c, u, along(c, u) - restAt(c, u), {0, clamp(vel.y * .7f, -9, 2), 0}, this)}; } float& g = hang.v; Load& l = *hang.l;
+  if (brake) g -= sgn(g) * std::min(std::fabs(g), 30 * dt); else { if (std::fabs(T.y) > .07f) g -= 26 * T.y * dt; else g -= sgn(g) * std::min(std::fabs(g), 1.1f * dt); g -= g * (.05f + .0035f * std::fabs(g)) * dt; } g = clamp(g, -36, 36); float du = g * dt / S, room = std::min(.2f, .75f / S); if ((lo + du < room && du < 0) || (hi + du > 1 - room && du > 0)) { if (std::fabs(g) > 3) emit("hung", std::fabs(g)); g = du = 0; } for (auto& h : holds) if (h.on && h.c == cp) h.u += du; u += du;
+  float D = dip(c, u) * 1.1f, w = clamp(std::sqrt(15 / D), 4.2f, 9); int m = std::max(1, (int)std::ceil(dt / .01f)); float k = dt / m; l.u = u; for (int q = 0; q < m; q++) { l.v.y += (w * w * (-D - l.d.y) - .7f * w * l.v.y) * k; l.d.y += l.v.y * k; for (int j : {0, 2}) { l.v[j] += (-30 * l.d[j] - 5 * l.v[j]) * k; l.d[j] += l.v[j] * k; } }
+  V3 to; for (auto& h : holds) if (h.on && h.c == cp) to += (along(c, h.u) - h.o - h.e) / (float)n; V3 v = (to - pos) / dt; { float a = len(v), top = std::fabs(g) + 14; if (a > top) v *= top / a; } if (i.jump) { i.jump = false; float G0 = g; letAll(); vel = {T.x * G0, std::max(0.f, T.y * G0) + 8, T.z * G0}; emit("jump"); move(dt); return true; }
+  vel = v; for (auto& q : lines) if (q.on) { q.t += dt; q.len = q.max = 999; } climbing = true; grounded = false; air = 1; move(dt); for (auto& q : lines) if (q.on) q.len = q.max = len(q.a - pos - V3{0, 1.4f, 0}); if (!hang.c) return true;
+  float off = len(to - pos); if (off > .35f) hang.v *= std::exp(-dt * 14); if (off > 1.5f) { letAll(); return true; } if (std::fabs(hang.v) > 4) vel = {T.x * hang.v, T.y * hang.v + hang.l->v.y * .5f, T.z * hang.v}; else vel *= std::min(1.f, 9 / std::max(len(vel), 1e-3f)); state = "hang"; if (grounded) unhang(); return true;
 }
