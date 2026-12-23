@@ -197,7 +197,7 @@ class Game {
     for (const d of this.doors) { d.update(dt, p); d.m.rotation.y = d.a; d.lev.rotation.z = d.lever * .62; }
     for (const w of this.win) { if (w.sash) { w.sash.update(dt, p); w.mesh.position.y = w.y + w.sash.a * w.sash.lift; continue; } w.a += ((w.open ? 1.75 : 0) - w.a) * Math.min(1, dt * 7); w.leaf[0].rotation.y = w.a; w.leaf[1].rotation.y = -w.a; }
     if (this.waveM) { this.wave += dt * 2.4; this.waveM.visible = this.wave < 1; this.waveM.scale.setScalar(1 + this.wave * 24); this.waveM.material.opacity = 1 - this.wave; }
-    this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.blob.visible = false; this.vr.after(dt); } else this.#camera(real); this.hero.root.updateMatrixWorld(true); this.#maskPhysics(dt); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
+    this.hero.update(dt, p, this.city, this.time, this.yaw); if (this.vr.on) { this.hero.blob.visible = false; this.vr.after(dt); } else { this.hero.legs(p, this.city, dt); this.#camera(real); } this.hero.root.updateMatrixWorld(true); this.#maskPhysics(dt); this.#ropes(dt); this.ui.update(real, this); this.#overlay();
   }
   // hold Swing and Gannet keeps casting; let go to fly
   #lines(dt, i, held) {

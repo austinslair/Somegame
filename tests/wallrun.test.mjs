@@ -17,3 +17,8 @@ for (const vr of [true, false]) {
     p = hit(0); go(p, look(0, -1), 30); assert.ok(p.grounded && p.pos.y < 6, `foot of the wall ${p.pos.y}`);
   });
 }
+test('VR: a web fired in the middle of a run swings you off, with the button still down', () => {
+  const L = look(1.2, .2), inp = o => ({ mx: 0, mz: 0, sx: 0, sy: 0, jump: false, dive: false, glide: true, look3: L, look: L, arm: 2.2, assist: 0, hands: [H(-.25), H(.25)], ...o }), p = new Player(city); p.place(b.x - 8, 30, b.z + b.d / 2 + 2); p.grounded = false; Object.assign(p.vel, { x: 12, y: 0, z: -10 });
+  p.cast(0, { x: b.x, y: 60, z: b.z + b.d / 2, nz: 1, ny: 0, top: 99 }, H(-.25)); for (let k = 0; k < 60 && !p.running; k++) p.update(DT, inp({})); assert.ok(p.running); for (let k = 0; k < 20; k++) p.update(DT, inp({}));
+  const z0 = b.z + b.d / 2; p.cast(1, { x: p.pos.x + 25, y: p.pos.y + 25, z: z0 + 12, nz: 1, ny: 0, top: 99 }, H(.25)); let off = 0, on = 0; for (let k = 0; k < 100; k++) { p.update(DT, inp({})); if (k > 15) { if (p.swinging && !p.stick) off++; else on++; } } assert.ok(off > 80, `${off} ${on}`); assert.ok(p.speed > 9 && p.pos.z > z0 + 1.5, `${p.speed} ${p.pos.z - z0}`);
+});
