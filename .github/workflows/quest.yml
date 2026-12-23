@@ -2,7 +2,7 @@ name: Quest APK
 on:
   push:
     branches: [main]
-    paths: ['quest/**', '.github/workflows/quest.yml']
+    paths: ['quest/**', 'src/**', 'vendor/**', 'index.html', '.github/workflows/quest.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,12 +10,24 @@ concurrency: { group: quest, cancel-in-progress: true }
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Build
-        env: { BUILD_NUMBER: '${{ github.run_number }}' }
-        run: quest/build-apk.sh 2>&1 | tee build.log
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Write the city down from the web game
         shell: bash
+        run: |
+          ( pip install playwright && python3 -m playwright install --with-deps chromium-headless-shell
+            (PORT=8099 node serve.mjs &) ; sleep 2; mkdir -p quest/data
+            python3 quest/tools/bake.py http://localhost:8099/index.html quest/data && node quest/tools/sounds.mjs quest/data && ls -la quest/data ) 2>&1 | tee build.log
+      - name: Check that it moves like the web game
+        shell: bash
+        run: node quest/test/feel.mjs quest/data 2>&1 | tee -a build.log
+      - name: Build
+        shell: bash
+        env: { BUILD_NUMBER: '${{ github.run_number }}' }
+        run: quest/build-apk.sh 2>&1 | tee -a build.log
       - name: Put it in Releases
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
