@@ -13,6 +13,7 @@
   </queries>
   <application android:label="Longline" android:icon="@drawable/icon" android:hasCode="false" android:allowBackup="false" android:debuggable="false" android:extractNativeLibs="true">
     <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s"/>
+    <meta-data android:name="com.oculus.trade_cpu_for_gpu_amount" android:value="1"/>
     <activity android:name="android.app.NativeActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:excludeFromRecents="false" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode">
       <meta-data android:name="android.app.lib_name" android:value="longline"/>
       <intent-filter>

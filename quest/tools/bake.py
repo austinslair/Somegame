@@ -47,7 +47,7 @@ async () => {
   for (const s of Object.values(G.props.sites)) { s.n.visible = true; tree('prop', s.n, s.x, s.z); }
   const near = [...(G.fixed || []), ...G.win.flatMap(w => [w.mesh, ...(w.leaf || [])]), ...(G.famCar || []), ...S.children.slice(75, 98).filter(o => o.isMesh)]; for (const m of near) if (m && m.isObject3D) tree('close', m); for (const m of [...(G.folk || []), G.teo]) tree('folk', m);
   // hands, webs, light in the air: moved by the game itself
-  G.vr.hands.forEach((h, i) => obj('glove', h.gl, i)); obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim); obj('shafts', G.rays.shafts); obj('burst', G.rays.burst); obj('dust', G.air.dust);
+  G.vr.hands.forEach((h, i) => { h.gl.geometry = G.hero.gloveG[i]; h.gl.material = G.hero.gloveM[i]; obj('glove', h.gl, i); }); /* a left and a right one, each with its own fingers */ obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim); obj('shafts', G.rays.shafts); obj('burst', G.rays.burst); obj('dust', G.air.dust);
   { const m = G.clouds.quad; m.material = G.clouds.m; obj('cloudm', m); m.material = G.clouds.sm; obj('cloudb', m); }
   for (const k of ['uDet', 'uNz', 'uWx', 'uCells', 'uMoon', 'uSwell']) txt.push(`W ${k} ${texture(U[k].value)}`);
   // solid things, and the map the shadows are swept from

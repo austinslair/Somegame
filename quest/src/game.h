@@ -9,13 +9,13 @@ struct Buzz { int side; float amp, sec; };
 struct Grip { enum K { none, flat, ledge, bar } k = none; V3 p, n, dir; float top = 0, rad = 0; };
 struct Cord { std::vector<V3> u, v, p; float load = 0; Cord(int n = 24) : u(n), v(n), p(n) {} void start(V3 d, float size); std::vector<V3>& step(V3 a, V3 b, float dt, float len, float load, const V3* vel, const V3* hand, float floor, bool soft); };
 struct Hold { bool ok = false, thin = false, round = false; V3 lo, hi, c; int a = 0; float h[2] = {}, turns = 0, dir = 0; };
-struct HandS { V3 p, raw, w, off, dir, ease, at; Q4 rot, rq; bool fresh = false, climb = false, own = false, used = false, cocked = false, touched = false, pressed = false, wasGrip = false, wasCast = false, wasA = false, wasB = false, wasClick = false, last = false; int haul = -1, mode = -1; float want = 0, kick = 0, bite = 0, over = 0, buzz = 0, mt = 0, cur[5] = {.2f, .2f, .2f, .2f, .2f}, fold[4] = {}, fit[5] = {}, fitT = 0, ready = 0, preD = 0; bool pre = false; V3 preN; float wide = 0; int preT = 0; Grip k; struct { bool on = false; V3 o, p; Q4 c, r; } pin; V3 tp, tn; V3 mk, mn; float mkK = 0; };
+struct HandS { V3 p, raw, w, off, dir, ease, at; Q4 rot, rq; bool fresh = false, climb = false, own = false, used = false, cocked = false, touched = false, pressed = false, wasGrip = false, wasCast = false, wasA = false, wasB = false, wasClick = false, last = false; int haul = -1, mode = -1; float want = 0, kick = 0, bite = 0, over = 0, buzz = 0, mt = 0, cur[5] = {.2f, .2f, .2f, .2f, .2f}, fold[4] = {}, fit[5] = {}, fitT = 0, ready = 0, preD = 0; bool pre = false; V3 preN; float wide = 0; int preT = 0; Grip k; struct { bool on = false; V3 o, p; Q4 c, r; } pin; V3 tp, tn; V3 mk, mn; float mkK = 0; float side = 0, turnK = 0; V3 ax{1, 0, 0}; };
 struct Game {
   World w; City city; Player p{city}; Day day; Sound snd; XIn in; std::vector<Buzz> buzz; float time = 0; bool started = false;
   bool load(); bool warm();              // warm: compile one shader; true when there are none left
   void step(float dt); M4 eyeView(V3 lp, Q4 lq) const { return M4::view(rigP + q * lp, q * lq); } V3 eyeAt(V3 lp) const { return rigP + q * lp; } V3 rigP; Q4 q; V3 head() const { return rigP + q * in.p; }
   void goTo(int place); int place = 0; bool showText = true; std::string msg;   // msg: said instead of the numbers, while loading
-  float sharp = 1;
+  int resW = 0, resH = 0;
   void look(V3 at, V3 to);               // tests only: stand the camera somewhere
 private:
   HandS hs[2]; float turn = 0, snap = 0; bool flip = false, wound0 = false, hasHead = false; Q4 wallQ, free; V3 spin, pivot, slide, eyeW, lastHead; int stood = 0; float sx = 0, sy = 0, pace = 0; int foot = 0; float walk = 0;
