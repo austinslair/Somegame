@@ -19,6 +19,9 @@ You need Node 20 or newer for the local server. Any static web server works too.
 
 WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages: **Settings → Pages → Deploy from a branch → main, / (root)**. On a free GitHub plan the repository has to be public for that. Then open the page in your headset's browser and press **Enter VR**.
 
+### Quest app (early test)
+There is a native C++ version for Quest under [Releases](https://github.com/austinslair/Somegame/releases/tag/quest-latest). It has the city and the swinging but not the missions or the rest yet; the web game is still the full one. How it works is in [quest/README.md](quest/README.md).
+
 ## What is in it
 
 - About 19,400 buildings of a dozen kinds, from brick rows and cast-iron arcades to stepped stone and glass towers, on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
