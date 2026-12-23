@@ -6,13 +6,13 @@ import { toHalf } from './shadow.js';
 export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(.5, .4, .6).normalize() }, uSunCol: { value: new THREE.Color() },
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
-  uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 }, uMist: { value: .0008 },
+  uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 }, uMist: { value: .0008 }, uClA: { value: null }, uClB: { value: null }, uWx: { value: null }, uClK: { value: 0 }, uClT: { value: new THREE.Vector2() },
   uPL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color(1, .62, .3)) }, uExp: { value: 1 },
   uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
 };
 
 export const COMMON = /* glsl */`
-uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells;uniform float uShK,uNight;uniform vec3 uGlow;
+uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -21,12 +21,25 @@ vec3 skyBase(vec3 d){float y=clamp(d.y,0.,1.);float s=max(dot(d,uSun),0.);
   float az=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);c+=uGlow*exp(-y*5.5)*(.18+.82*az*az*az);        // the band of colour round a low sun
   c+=vec3(.16,.1,.055)*uNight*exp(-y*7.)*.55;                                                                       // city light on the haze
   return c+uSunCol*(.10*pow(s,5.)+.22*pow(s,40.))*(1.-.7*uRain);}
+// How much cloud the weather map puts over a spot. The clouds themselves and the shadows they drag across the city both read it, so they agree.
+#define WXS 15000.
+float cover(float w){float t=mix(.75,.1,uCloud);return smoothstep(t,t+.3,w);}
+float overcast(vec3 p){vec2 q=p.xz+uSun.xz/max(uSun.y,.2)*1700.;return cover(texture2D(uWx,(q-vec2(uTime*9.,uTime*4.))/WXS).r);}
+// where to look in a dome painted some seconds ago, so that it goes on drifting between one painting and the next
+vec2 domeAt(vec3 d,float age){d=normalize(d-vec3(9.,0.,4.)*min(age,60.)*max(d.y,.03)/2100.);return d.xz/(1.+d.y)/1.03*.5+.5;}
+// the painted sky dome, laid over whatever is behind it: x sunlight that got through, y skylight, z how far, w how solid
+vec3 clouds(vec3 c,vec3 d){if(d.y<.004)return c;vec4 k=vec4(0.);const vec2 o=vec2(.00042,.00021);if(uClK<1.){vec2 u=domeAt(d,uTime-uClT.x);k+=(texture2D(uClA,u+o)+texture2D(uClA,u-o)+texture2D(uClA,u+o.yx*vec2(1.,-1.))+texture2D(uClA,u-o.yx*vec2(1.,-1.)))*.25*(1.-uClK);}if(uClK>0.){vec2 u=domeAt(d,uTime-uClT.y);k+=(texture2D(uClB,u+o)+texture2D(uClB,u-o)+texture2D(uClB,u+o.yx*vec2(1.,-1.))+texture2D(uClB,u-o.yx*vec2(1.,-1.)))*.25*uClK;}
+  float hz=smoothstep(.0,.1,d.y),s=dot(d,uSun),fw=.62+1.9*pow(max(s,0.),10.)+.55*pow(max(s,0.),3.)+.25*max(-s,0.);
+  vec2 w=d.xz/(d.y+.1);vec4 ci=texture2D(uWx,(w*vec2(.055,.16)+uTime*vec2(.00012,.00003)));float th=smoothstep(.46,.9,ci.b*(.75+.5*texture2D(uWx,w*vec2(.021,.034)+.3).g))*.38*smoothstep(.06,.3,d.y)*(1.-uRain);
+  c=mix(c,uHor*.45+uAmb*.35+uSunCol*(.13+.35*pow(max(s,0.),6.))+uGlow*.5,th*(1.-uNight*.75));     // the high, thin ones
+  vec3 lit=uSunCol*k.x*fw*(.6-.2*uRain)+(uAmb*.8+uTop*.3+uHor*.16)*k.y+uGlow*(k.x*.9+k.y*.25)*(.35+pow(max(s,0.),3.))+vec3(1.,.55,.28)*uLit*.028*k.w;
+  vec3 far=skyBase(vec3(d.x,max(d.y,.02),d.z));lit=mix(lit,far*k.w,(1.-exp(-k.z*2.4))*.8);return mix(c,c*(1.-k.w)+lit,hz);}
 float sunLit(vec3 p,vec3 n){vec2 uv=(p.xz+n.xz*3.5-vec2(-1300.,-4200.))/vec2(5600.,8400.);
-  float s=mix(texture2D(uShadow,uv).r,texture2D(uShadowB,uv).r,uShK);return smoothstep(-3.,1.,p.y+n.y*1.-s);}
+  float s=mix(texture2D(uShadow,uv).r,texture2D(uShadowB,uv).r,uShK);return smoothstep(-3.,1.,p.y+n.y*1.-s)*(1.-.62*overcast(p)*(1.-uRain*.6));}
 // Two kinds of air. A thin haze everywhere, the colour of the sky behind it; and mist that lies low, thickest at the pavement and gone by the
 // upper floors, added up exactly along the line of sight. Streets fade into it, towers stand out of it, and it takes the light of the sun or the lamps.
 const float MH=42.;
-vec3 mistCol(vec3 v,float y){float s=max(dot(v,uSun),0.),s2=s*s;return uHor*.78+uAmb*.3+uGlow*(.1+.6*s2)+uSunCol*(.03+.3*s2*s2*s2)*(1.-uNight*.6)+vec3(1.,.54,.25)*uLit*.13*exp(-max(y,0.)*.018);}
+vec3 mistCol(vec3 v,float y){float s=max(dot(v,uSun),0.),s2=s*s;return uHor*.78+uAmb*.3+uGlow*(.08+.42*s2)+uSunCol*(.03+.3*s2*s2*s2)*(1.-uNight*.6)+vec3(1.,.54,.25)*uLit*.13*exp(-max(y,0.)*.018);}
 vec3 fogged(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;
   float h=exp(-max(p.y,0.)*.0022);float f=1.-exp(-pow(d*uFog,1.25)*(.45+.55*h));
   vec3 a=skyBase(normalize(vec3(v.x,max(v.y,.02)*.6+.02,v.z)));c=mix(c,a,f);

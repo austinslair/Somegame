@@ -21,11 +21,11 @@ varying vec3 vP;void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec2
   vec3 n=normalize(vec3(g.x,1.,g.y));vec3 r=reflect(V,n);r.y=abs(r.y);
   float f=.04+.96*pow(1.-clamp(dot(-V,n),0.,1.),4.);vec3 deep=mix(vec3(.018,.06,.065),vec3(.03,.1,.1),vn(p*.01))*(uAmb+.25*uSunCol+.05);
   float sh=sunLit(vec3(vP.x,2.,vP.z),vec3(0.));
-  vec3 col=mix(deep,skyBase(r)*.92,f)+pow(max(dot(r,uSun),0.),160.)*uSunCol*2.*sh;
+  vec3 col=mix(deep,clouds(skyBase(r),normalize(vec3(r.x,max(r.y,.03),r.z)))*.92,f)+pow(max(dot(r,uSun),0.),160.)*uSunCol*2.*sh;
   col=fogged(col,vP);float alpha=1.;${END}}`);
 
 const skyMat = () => mat(`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(position*5000.+cameraPosition,1.);gl_Position=p.xyww;}`, `
-varying vec3 vD;float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;a*=.5;}return s;}
+varying vec3 vD;
 void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
   float s=max(dot(d,uSun),0.);vec3 disc=uSunCol*smoothstep(.99955,.9998,s)*5.;
   if(uNight>.5){float m=smoothstep(.99935,.99945,s);vec3 mr=normalize(cross(uSun,vec3(0.,1.,0.)));vec2 mp=vec2(dot(d,mr),dot(d,cross(mr,uSun)))*70.;disc=vec3(.95,.97,1.)*m*(.62+.4*vn(mp*1.4+3.))+vec3(.2,.26,.4)*pow(s,500.)*.7;}
@@ -33,8 +33,8 @@ void main(){vec3 d=normalize(vD);vec3 col=skyBase(vec3(d.x,max(d.y,0.),d.z));
   if(d.y>.01){vec2 q=d.xz/(d.y+.12);
     vec2 sg=d.xz/(1.+d.y)*300.;vec2 sc=floor(sg);float sh1=h21(sc);vec2 so=fract(sg)-.5-(vec2(h21(sc+7.),h21(sc+13.))-.5)*.6;float st=step(.985,sh1)*smoothstep(.16*h11(sh1*99.)+.05,.0,length(so))*(.55+.45*sin(uTime*(1.+3.*h11(sh1*7.))+sh1*90.));
     float mw=exp(-pow(dot(d,normalize(vec3(.6,.25,-.75)))*3.4,2.));col+=(st*(1.3+mw)*mix(vec3(.8,.9,1.),vec3(1.,.85,.7),h11(sh1*31.))+vec3(.05,.05,.075)*mw*(.4+.8*vn(d.xz*9.)))*uStars*smoothstep(.03,.28,d.y);
-    vec2 w=q*.62+uTime*.0035;w+=.35*vec2(vn(w*1.7),vn(w*1.7+5.));float c=fbm(w),c2=fbm(w+uSun.xz*.09);float th=mix(.62,.3,uCloud);float m=smoothstep(th,th+.24,c)*smoothstep(.015,.2,d.y),thick=smoothstep(th+.05,th+.45,c);
-    float l=clamp(.5+(c-c2)*5.,0.,1.),ns=pow(max(dot(d,uSun),0.),4.);vec3 cc=mix(uHor*.42+uAmb*.35,uHor*.55+uSunCol*.24,l)*(1.-.42*thick)+uGlow*(.2+.7*l)*(.3+ns)+uSunCol*ns*.35*(1.-thick);col=mix(col,cc,m*.92);}
+}
+  col=clouds(col,d);
   col=mistSky(col,d);float alpha=1.;${END}}`, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 
 const CARS = /* glsl */`

@@ -8,6 +8,10 @@ export const AVW = 15, STW = 9;            // half road widths
 export const CHUNK = 540;
 export const CI0 = -8, CJ0 = -46, CIN = 34, CJN = 93;   // block index window
 export const BRIDGE = { z: -360, half: 14, y: 34, x0: 560, x1: 1010, x2: 1760, x3: 2210, t1: 1180, t2: 1590, top: 132 };
+// each tower leg steps in as it rises: from, to, half its length along the road, half its width across
+export const BRIDGE_LEG = [[-8, 34, 4, 3.4], [34, 63, 3.8, 3.2], [63, 97, 3.55, 2.95], [97, 132, 3.3, 2.75]];
+// the underside of an approach arch: which ramp, which bay, how far along it from 0 to 1
+export function archY(a, b, k, u) { const B = BRIDGE, D = q => B.y * q / 10, m = D(k + .5), v = Math.min(1, Math.abs(u * 2 - 1) * 45 / 41.4), sp = m * .3; return sp + (m - 4.1 - sp) * Math.sqrt(1 - v * v) + (D(k + u) - m) * .85; }
 export const LOFT = { x0: 2002, z0: -168, x1: 2034, z1: -140, door: { x: 2018, z: -136 } };
 export const WINDOW = { x: 2014.5, x0: 2013.2, x1: 2015.8, y1: 7.9 };   // the loft window that opens
 // Nico's house: two storeys, facing south on a quiet Queens street
@@ -376,27 +380,25 @@ export class City {
   }
 
   #bridge() {
-    const B = BRIDGE, g = 0x6d8792, dk = 0x3b444a;
+    const B = BRIDGE, dk = 0x6b777b;
+    // Only what a body or a line can touch, and what casts a shadow. Everything you see is modelled in bridge.js to the same numbers.
+    const F = (x0, y0, z0, x1, y1, z1) => { this.solid(x0, y0, z0, x1, y1, z1); if (y1 > 6) this.heights.push(x0, z0, x1, z1, y1); };
     this.box(B.x1, B.y - 2.2, B.z - B.half, B.x2, B.y - .02, B.z + B.half, dk, 0); this.solid(B.x1, B.y - .5, B.z - B.half, B.x2, B.y, B.z + B.half);
-    for (const s of [-1, 1]) {
-      this.solid(B.x1, B.y, B.z + s * B.half - .3, B.x2, B.y + 1.1, B.z + s * B.half + .3);
-      this.box(B.x1, B.y - 7.2, B.z + s * 12 - .5, B.x2, B.y - 6.4, B.z + s * 12 + .5, g, 0);
-    }
+    for (const s of [-1, 1]) { this.solid(B.x1, B.y, B.z + s * B.half - .3, B.x2, B.y + 1.1, B.z + s * B.half + .3); this.solid(B.x1, B.y - 7.5, B.z + s * 14.1 - .35, B.x2, B.y - 6.8, B.z + s * 14.1 + .35); }
     for (const x of [B.t1, B.t2]) {
-      for (const s of [-1, 1]) this.box(x - 4, -8, B.z + s * 17 - 3.4, x + 4, B.top, B.z + s * 17 + 3.4, g, 0);
-      for (const y of [12, 60, 94, 124]) this.box(x - 2.6, y, B.z - 14, x + 2.6, y + 6, B.z + 14, g, 0);
-      this.box(x - 10, -9, B.z - 26, x + 10, 3, B.z + 26, 0x8b8372, 0);
-      for (const s of [-1, 1]) this.prop(x, B.top, B.z + s * 17, 1.6, 1.6, 1.6, 0xff5a30, S.GLOW);
+      for (const s of [-1, 1]) { for (const [a, b, hx, hz] of BRIDGE_LEG) F(x - hx, a, B.z + s * 17 - hz, x + hx, b, B.z + s * 17 + hz); this.solid(x - 3.2, B.top, B.z + s * 17 - 2.7, x + 3.2, B.top + 3.6, B.z + s * 17 + 2.7); }
+      for (const [y, h] of [[12, 6], [60, 6], [94, 6], [124, 8]]) F(x - 2.1, y, B.z - 14, x + 2.1, y + h, B.z + 14);
+      this.solid(x - 10, -9, B.z - 26, x + 10, 3, B.z + 26); for (const s of [-1, 1]) this.prop(x, B.top + 13.6, B.z + s * 17, .5, .5, .5, 0xff5a30, S.GLOW);
     }
-    // piers under the approaches, stepped colliders along the ramps
-    for (const [a, b, up] of [[B.x0, B.x1, 1], [B.x3, B.x2, -1]]) {
-      const n = 150;
-      for (let k = 0; k < n; k++) {
-        const p = a + (b - a) * k / n, q = a + (b - a) * (k + 1) / n, y = B.y * (k + 1) / n;
-        this.solid(Math.min(p, q), Math.max(-1, y - 2.2), B.z - B.half, Math.max(p, q), y, B.z + B.half);
-      }
+    // the two anchor houses, where the cables go to ground
+    for (const [x, d] of [[B.x1, 1], [B.x2, -1]]) { const a = Math.min(x + 3 * d, x - 31 * d), b = Math.max(x + 3 * d, x - 31 * d); for (const s of [-1, 1]) { const p = B.z + s * 14.3, q = B.z + s * 22.3; F(a, -9, Math.min(p, q), b, 38.4, Math.max(p, q)); this.solid(a, 0, Math.min(B.z + s * 9.6, p), b, 30, Math.max(B.z + s * 9.6, p)); } this.solid(a, 25, B.z - 14, b, B.y - 5, B.z + 14); }
+    // the approaches: stepped colliders along the ramps, solid walls at the foot, then arches on stone piers
+    for (const [a, b] of [[B.x0, B.x1], [B.x3, B.x2]]) {
+      const n = 150, at = (p, q, y0, y1, w = 12.4) => this.solid(Math.min(p, q), y0, B.z - w, Math.max(p, q), y1, B.z + w);
+      for (let k = 0; k < n; k++) { const y = B.y * (k + 1) / n; at(a + (b - a) * k / n, a + (b - a) * (k + 1) / n, Math.max(-1, y - 2.2), y, B.half); }
       for (const s of [-1, 1]) for (let k = 0; k < 15; k++) { const x = a + (b - a) * (k + .5) / 15, y = B.y * (k + .5) / 15; this.solid(x - 15, y, B.z + s * B.half - .3, x + 15, y + 2, B.z + s * B.half + .3); }
-      for (let k = 3; k < 10; k++) { const x = a + (b - a) * k / 10, y = B.y * k / 10 - 2; for (const s of [-1, 1]) this.box(x - 1.6, 0, B.z + s * 9 - 1.6, x + 1.6, y, B.z + s * 9 + 1.6, 0x8b8372, 0); }
+      for (let k = 0; k < 6; k++) { const p = a + (b - a) * k / 20, q = a + (b - a) * (k + 1) / 20; at(p, q, -1, Math.max(.2, B.y * k / 20 - 1.9)); }
+      for (let k = 3; k < 10; k++) { const x = a + (b - a) * k / 10, y = B.y * k / 10 - 2; F(x - 1.8, 0, B.z - 12.8, x + 1.8, y, B.z + 12.8); if (k > 8) continue; for (let i = 0; i < 9; i++) { const u = (i + .5) / 9, X = x + (b - a) / 10 * u, y0 = archY(a, b, k, u); at(X - 2.5, X + 2.5, y0, Math.max(y0 + .2, B.y * (k + u) / 10 - 1.8)); } }
     }
     // lamps along the kerb, and a string of lights on each cable
     for (let x = B.x0 + 40; x < B.x3 - 30; x += 37.5) for (const s of [-1, 1]) { const y = this.deckY(x); if (Math.abs(x - B.t1) < 6 || Math.abs(x - B.t2) < 6) continue; const c = this.chunk(x, B.z); c.posts.push(x, y, B.z + s * 13.2, s > 0 ? Math.PI : 0); c.lamps.push(x, y + 6, B.z + s * 11.3); }

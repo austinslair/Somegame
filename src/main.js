@@ -20,6 +20,7 @@ import { Props, soft, LOOSE, crateMat, webMat } from './props.js';
 import { galv } from './fittings.js';
 import { buildHome } from './home.js';
 import { Door, Sash } from './hinges.js';
+import { Clouds } from './clouds.js';
 import { Net } from './net.js';
 import { UI } from './ui.js';
 import { VR } from './vr.js';
@@ -40,7 +41,7 @@ class Game {
     this.story = new Story(this); this.marks = []; this.used = {}; this.yaw = 0; this.pitch = .12; this.time = 0; this.heat = 0; this.sea = -4; this.playing = false; this.paused = true; this.fade = 0; this.mask = true; this.maskAt = 'on'; this.camD = 5; this.pr = Math.min(devicePixelRatio, phone ? 1.3 : 1.75); this.slow = 0; this.shake = 0; this.callT = 50;
     this.squall = new Squall(this); this.later = []; this.shots = {}; this.posts = {}; this.want = null; this.way = this.save.way || null;
     this.#props(); this.vr = new VR(this); this.phone = new Phone(this); this.#events(); this.#menus(); this.wear(this.save.suit); this.resize(); addEventListener('resize', () => this.resize()); this.#next();
-    this.player.place(...this.city.roofNear(505, 600, 60, 170)); this.clock = performance.now(); r.setAnimationLoop(t => this.frame(t));
+    this.player.place(...this.city.roofNear(505, 600, 60, 170)); this.clouds = new Clouds(); this.clock = performance.now(); r.setAnimationLoop(t => this.frame(t));
   }
   resize() { if (this.renderer.xr.isPresenting) return; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   persist() { store.put({ set: this.set, save: { ...this.save, grime: this.grime } }); }
@@ -179,7 +180,7 @@ class Game {
   frame(t) {
     const now = this.vr.on && t ? t : performance.now(), raw = Math.max(0, (now - this.clock) / 1000); this.clock = now; let dt = Math.min(.05, raw);
     if (this.vr.on) { const hz = this.renderer.xr.getSession()?.frameRate || 72; dt = Math.min(4, Math.max(1, Math.round(raw * hz))) / hz; }   // whole display frames only: no judder from timer noise
-    this.#adapt(raw); this.step(dt); this.renderer.render(this.scene, this.camera);
+    this.#adapt(raw); this.step(dt); this.clouds.update(this.renderer, dt); this.renderer.render(this.scene, this.camera);
   }
   #adapt(raw) { // hold the frame rate by dropping far detail first, then the edges of the picture, and only at the end its sharpness.
     // Once there is room again it all comes back in the opposite order; if that was too soon, it waits twice as long next time
