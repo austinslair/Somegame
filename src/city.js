@@ -415,7 +415,8 @@ export class City {
   opening(x0, x1, y0, y1, z) { this.windows.push({ x0, x1, y0, y1, z, o: this.col.length }); this.solid(x0, y0, z - .1, x1, y1, z + .1); }
   // a wall with holes. axis 'z' runs along x at depth p0..p1; axis 'x' runs along z.
   wall(axis, p0, p1, a0, a1, y0, y1, holes, color, style, o) {
-    const put = (a, b, lo, hi) => { if (b - a > .01 && hi - lo > .01) axis === 'z' ? this.box(a, lo, p0, b, hi, p1, color, style, o) : this.box(p0, lo, a, p1, hi, b, color, style, o); };
+    // indoors each piece round a window is told where it sits in the whole wall, so the shading runs on across them
+    const w = o; const put = (a, b, lo, hi) => { const o = style === S.INSIDE ? { ...w, seed: Math.round((lo - y0) * 100) * 1000 + Math.round((y1 - y0) * 100) } : w; if (b - a > .01 && hi - lo > .01) axis === 'z' ? this.box(a, lo, p0, b, hi, p1, color, style, o) : this.box(p0, lo, a, p1, hi, b, color, style, o); };
     let c = a0; for (const [a, b, lo, hi] of holes) { put(c, a, y0, y1); put(a, b, y0, lo); put(a, b, hi, y1); c = b; } put(c, a1, y0, y1);
   }
   // the row: narrow two-storey frame houses, each with its gable to the street
@@ -477,7 +478,7 @@ export class City {
     const pe = xm + .1; this.box(x0 - .1, 0, z1, pe, .3, z1 + 2.8, 0x857a6a, 0); this.box(x0 - .1, 3.45, z1, pe, 3.7, z1 + 3, trim, 0); this.roofs.push({ axis: 'z', x0: x0 - .1, x1: pe, z0: z1, z1: z1 + 3, y: 3.7, h: .62, over: .28, wall: sid, col: 0x373b40, low: 1 });
     for (const x of [x0 + .1, 2408, 2410.75, pe - .2]) { this.prop(x, .3, z1 + 2.7, .16, 3.2, .16, trim, 0, true); this.prop(x, .3, z1 + 2.7, .24, .5, .24, trim); this.prop(x, 3.3, z1 + 2.7, .26, .16, .26, trim); } for (const [a, b] of [[x0 + .1, 2408], [2410.75, pe - .2]]) { this.box(a, 1.15, z1 + 2.66, b, 1.22, z1 + 2.74, trim, 0, N); this.box(a, .42, z1 + 2.67, b, .48, z1 + 2.73, trim, 0, N); this.solid(a, .3, z1 + 2.66, b, 1.2, z1 + 2.74); for (let x = a + .16; x < b; x += .16) this.box(x, .45, z1 + 2.685, x + .035, 1.15, z1 + 2.715, trim, 0, N); }
     this.box(2408.2, 0, z1 + 2.8, 2410.6, .15, z1 + 3.2, 0x857a6a, 0, { near: true });
-    for (const x of [2408.05, 2410.62]) { P(x, 1.98, z1 + .1, .16, .42, .16, 0x24282a, 0); P(x, 2.05, z1 + .14, .12, .27, .16, 0xffca86, G); this.glows.push([x, 2.1, z1 + .6, .8]); }
+    for (const x of [2408.05, 2410.62]) { this.glows.push([x, 2.1, z1 + .6, .8]); }
     P(2404.6, .3, z1 + 1, 2.2, .45, .7, 0x4a5a4e, 0, true); P(2404.6, .75, z1 + .68, 2.2, .55, .1, 0x4a5a4e, 0); P(2409.35, .3, z1 + .7, 1.3, .03, .7, 0x4b3a2a, 0); this.box(x1 - .46, .4, ze + .02, x1 - .38, 7.45, ze + .1, 0x4f6472, 0, N); this.box(x0 + .38, 4.4, z1 + .02, x0 + .46, 7.3, z1 + .1, 0x4f6472, 0, N);
     for (let q = 0; q < 2; q++) { const c = [0x1f3142, 0x24382c][q]; P(2412.6 + q * .75, .05, ze + .6, .56, .88, .6, c, 0, true); P(2412.6 + q * .75, .93, ze + .6, .62, .08, .68, c, 0); }
     // floors, ceilings, inner walls. The furniture, trim and stairs you see are modelled in home.js; here is what they are to a body.

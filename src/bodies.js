@@ -40,6 +40,7 @@ export class Bodies {
   poke(b, at, x, y, z) { basis(b); shove(b, [at.x - b.pos.x, at.y - b.pos.y, at.z - b.pos.z], x, y, z); b.sleep = false; b.rest = 0; }
   update(dt, p, foes = []) {
     if ((this.t -= dt) < 0) { this.t = .5; this.near = this.all.filter(b => b.alive && Math.abs(b.pos.x - p.pos.x) < 110 && Math.abs(b.pos.z - p.pos.z) < 110 || b.held); this.cables = this.cables.filter(c => (!c.a.b || c.a.b.alive) && (!c.b.b || c.b.b.alive)); }
+    for (const b of this.near) if (!b.seen) { b.seen = true; if (b.sleep && SOLID[b.kind]) { const y = b.pos.y, x = b.pos.x; clear(b, this.city, isLand); b.sleep = Math.abs(b.pos.y - y) + Math.abs(b.pos.x - x) < .02; if (touching(b, this.city, isLand).some(c => c[6] > .05)) b.alive = false; } else if (b.sleep) { const C = this.#round(b), d = Math.max(0, ...C.map(c => c[6])); if (d > .01) { const c = C.find(c => c[6] === d); b.pos.x += c[3] * d; b.pos.y += c[4] * d; b.pos.z += c[5] * d; } } }   // nothing starts buried in a kerb
     for (const c of this.cables) { if (c.a.b) this.tug(c.a.b, this.end(c.b), c.len, dt, 1, c.a.on); if (c.b.b) this.tug(c.b.b, this.end(c.a), c.len, dt, 1, c.b.on); for (const e of [c.a.b, c.b.b]) if (e?.kind && e.stun !== undefined) e.stun = Math.max(e.stun, .1); }
     for (const b of this.near) {
       if (!b.alive) continue; if (b.held) { this.#carried(b, dt); continue; } b.pq = null; const q = b.pos, v = b.vel; let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = len3(dx, 0, dz);

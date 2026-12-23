@@ -25,8 +25,8 @@ void main(){
     if(flr){ if(brown>.4){float row=floor(vP.x/.19);vec2 q=vec2(vP.x/.19,vP.z/1.7+h11(row)*7.);float id=h21(vec2(row,floor(q.y)));float gr=vn(vec2(vP.x*60.,vP.z*2.6+id*40.));a*=.72+.42*id+.16*gr*fine;vec2 e=abs(fract(q)-.5);a*=1.-.5*max(step(.475,e.x),step(.497,e.y))*fine;gloss=.16;}
       else{vec2 q=vP.xz/.62;float ck=mod(floor(q.x)+floor(q.y),2.);a*=mix(.78,1.12,ck)*(.94+.12*vn(vP.xz*3.));vec2 e=abs(fract(q)-.5);a*=1.-.35*step(.484,max(e.x,e.y))*fine;gloss=.2;} }
     else if(brown>.4){vec3 L=vL;float g=vZ.x>vZ.y&&vZ.x>vZ.z?vn(vec2(L.x*2.2,(L.y+L.z)*46.)):vZ.z>vZ.y?vn(vec2(L.z*2.2,(L.y+L.x)*46.)):vn(vec2(L.y*2.2,(L.x+L.z)*46.));a*=.86+.28*mix(.5,g,fine);gloss=.08;}
-    else if(big>4.)a*=.95+.07*vn(vP.xz*2.+vP.y*3.);
-    float o=1.;if(!flr){float e=min(vL.y,vZ.y-vL.y);o=mix(.6,1.,smoothstep(0.,vZ.y>2.5?.6:.12*vZ.y,e));}
+    else if(big>4.||seed>.5)a*=.95+.07*vn(vP.xz*2.+vP.y*3.);
+    float o=1.;if(!flr){float lo=floor(seed*.001)*.01,H=seed>.5?mod(seed,1000.)*.01:vZ.y,y=vL.y+lo,e=min(y,H-y);o=mix(.6,1.,smoothstep(0.,H>2.5?.6:.12*vZ.y,e));}
     vec2 lp=fract(vP.xz/vec2(4.2,5.2))-.5;float pool=exp(-dot(lp,lp)*5.);
     float key=max(dot(n,normalize(vec3(.3,.86,.42))),0.),fill=max(dot(n,normalize(vec3(-.55,.25,-.6))),0.),up=max(-n.y,0.);
     float eve=.4+.4*uLit;vec3 lamp=vec3(1.,.7,.42)*(.13+key*(.3+.6*pool)+fill*.14+up*.22)*eve;vec3 sky=uAmb*(.5+.4*fill+.25*key)+uSunCol*.04;
@@ -65,9 +65,9 @@ void main(){
       vec2 q=m-c0;float open=edge(H.x-abs(q.x),aa.x)*edge(H.y-abs(q.y),aa.y);if(far>.99)open=ground>.5?.55:hw.x*hw.y*4./(bs.x*bs.y);if(blank)open=0.;
       vec3 wn=n;vec3 wall=a*(.86+.24*h11(seed));float soot=vn(vec2(u*.35,fy*.1)+seed)*.6+vn(vec2(u*1.3,fy*.3)+seed*3.)*.4;
       if(!metal){
-        vec2 B=brick?vec2(4.4,13.3):vec2(.95,1.9);vec2 b=vec2(u,fy)*B;b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float bw=max(aa.x*B.x,aa.y*B.y),nr=1.-smoothstep(.2,.75,bw);
-        vec2 ed=min(bf,1.-bf)/B;float mo=smoothstep(.0,brick?.007:.006,min(ed.x,ed.y)-(brick?.004:.002));vec2 rb=vec2(h21(bi+seed),h21(bi+seed+9.));
-        wall*=mix(1.,.72+.5*rb.x,nr*(brick?1.:.35));if(brick)wall=mix(wall,wall*mix(vec3(.62,.6,.66),vec3(1.2,1.,.82),rb.y),nr*.55);wall=mix(mix(wall,vec3(.26,.24,.21),brick?.75:.0)*(brick?.9:.8),wall,mix(1.,mo,nr));
+        vec2 B=brick?vec2(4.4,13.3):vec2(.95,1.9);vec2 b=vec2(u,fy)*B;b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float bw=max(aa.x*B.x,aa.y*B.y),nr=1.-smoothstep(.18,.55,bw);
+        vec2 ed=min(bf,1.-bf)/B;vec2 px2=max(aa,vec2(.0025));float jw=brick?.0058:.0035;vec2 jc=clamp((jw-ed)/px2+.5,0.,1.)*min(vec2(1.),2.*jw/px2);float mo=1.-max(jc.x,jc.y);vec2 rb=vec2(h21(bi+seed),h21(bi+seed+9.));
+        wall*=mix(1.,.72+.5*rb.x,nr*(brick?1.:.35));if(brick)wall=mix(wall,wall*mix(vec3(.62,.6,.66),vec3(1.2,1.,.82),rb.y),nr*.55);wall=mix(mix(wall,vec3(.26,.24,.21),brick?.75:.0)*(brick?.9:.8),wall,mix(brick?.85:1.,mo,nr));
         wn=normalize(n+(tu*(bf.x-.5)+vec3(0.,1.,0.)*(bf.y-.5))*(1.-mo)*nr*(brick?1.1:.25)+(tu*(rb.x-.5)+vec3(0.,rb.y-.5,0.))*.1*nr);
         wall*=1.-.38*smoothstep(.35,.85,soot);float str=vn(vec2(u*6.,fy*.22+seed));wall*=1.-.3*str*edge(H.x+.1-abs(q.x),.08)*smoothstep(-H.y-1.5,-H.y,q.y)*step(q.y,-H.y)*step(ground,.5);
       }else wall*=.55;

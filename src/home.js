@@ -115,7 +115,9 @@ function shades(list) { // one quad under everything that stands on a floor
 
 export function buildHome(scene, next) {
   const all = [], room = f => { const b = new Build(); f(b); all.push(b); };
-  const skirt = (b, y, list) => { for (const [ax, p, a, c, s] of list) { const L = c - a, m = (a + c) / 2; if (ax === 'z') { b.box(m, y, p + s * .008, L, .13, .016, white); b.box(m, y + .13, p + s * .006, L, .014, .012, white); b.box(m, y + (y > 3 ? 3.34 : 3.8), p + s * .018, L, .045, .036, white); b.box(m, y + (y > 3 ? 3.31 : 3.77), p + s * .009, L, .03, .018, white); } else { b.box(p + s * .008, y, m, .016, .13, L, white); b.box(p + s * .006, y + .13, m, .012, .014, L, white); b.box(p + s * .018, y + (y > 3 ? 3.34 : 3.8), m, .036, .045, L, white); b.box(p + s * .009, y + (y > 3 ? 3.31 : 3.77), m, .018, .03, L, white); } } };
+  // over a doorway the skirting stops but the cornice carries on
+  const crown = (b, y, list) => { for (const [i, [ax, p, a, c, s]] of list.entries()) { const n = list.slice(i + 1).filter(q => q[0] === ax && q[1] === p && q[4] === s && q[2] >= c - .01).sort((u, v) => u[2] - v[2])[0]; if (!n || n[2] - c < .02) continue; const L = n[2] - c, m = (n[2] + c) / 2; for (const [h, o, H, D] of [[y > 3 ? 3.34 : 3.8, .018, .045, .036], [y > 3 ? 3.31 : 3.77, .009, .03, .018]]) ax === 'z' ? b.box(m, y + h, p + s * o, L, H, D, white) : b.box(p + s * o, y + h, m, D, H, L, white); } };
+  const skirt = (b, y, list) => { crown(b, y, list); for (const [ax, p, a, c, s] of list) { const L = c - a, m = (a + c) / 2; if (ax === 'z') { b.box(m, y, p + s * .008, L, .13, .016, white); b.box(m, y + .13, p + s * .006, L, .014, .012, white); b.box(m, y + (y > 3 ? 3.34 : 3.8), p + s * .018, L, .045, .036, white); b.box(m, y + (y > 3 ? 3.31 : 3.77), p + s * .009, L, .03, .018, white); } else { b.box(p + s * .008, y, m, .016, .13, L, white); b.box(p + s * .006, y + .13, m, .012, .014, L, white); b.box(p + s * .018, y + (y > 3 ? 3.34 : 3.8), m, .036, .045, L, white); b.box(p + s * .009, y + (y > 3 ? 3.31 : 3.77), m, .018, .03, L, white); } } };
   const wx = 2402.3, hl0 = 2408.09, hl1 = 2408.21, hr0 = 2411.59, hr1 = 2411.71, ex = 2417.7, zb = -139.7, zf = -126.3, zk = -128.5, zm0 = -135.6, zm1 = -135.5;
 
   // ---- living room
@@ -192,7 +194,7 @@ export function buildHome(scene, next) {
 
   // ---- Nico's room
   room(b => {
-    skirt(b, U, [['x', wx, zm1, zf, 1], ['z', zf, wx, 2404.27, -1], ['z', zf, 2405.93, hl0, -1], ['z', zm1, wx, hl0, 1], ['x', hl0, zm1, -134.35, -1], ['x', hl0, -133.25, zf, -1]]); b.at(2408.035, U, -133.24, PI / 2 - .07, () => { b.at(0, 0, 0, PI, () => b.leaf(1.08, 2.38)); });
+    skirt(b, U, [['x', wx, zm1, zf, 1], ['z', zf, wx, hl0, -1], ['z', zm1, wx, hl0, 1], ['x', hl0, zm1, -134.35, -1], ['x', hl0, -133.25, zf, -1]]); b.at(2408.035, U, -133.24, PI / 2 - .07, () => { b.at(0, 0, 0, PI, () => b.leaf(1.08, 2.38)); });
     b.at(2403.35, U, -132.1, 0, () => b.bed(1.55, 2.12, { cover: 0x2f5f66, fold: 0xe6dabf, accent: rust, throw: 0xc98b3f, wood: pale })); b.at(2405.35, U, -130.6, PI / 2, () => b.rug(9, 3.1, 2.1));
     b.at(2404.62, U, -132.98, 0, () => { b.chest(.5, .56, .42, 2, 1, pale); b.at(-.05, .56, 0, 0, () => b.lamp(.44, 0x35566b)); b.pad(.14, .56, .08, .13, .03, .18, rust, 0, .004, .2); b.at(.14, .59, .06, 0, () => b.mug(teal)); });
     // the suit rail: an open wardrobe with a light over it
