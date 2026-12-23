@@ -20,7 +20,7 @@
 | Change the time of day | Y |
 | Hide or show the numbers | press the left stick |
 
-**In it:** the whole city, the bridge, the houses, traffic, people, day and night, clouds, swinging, webs that wrap, wall running, gliding, flipping, climbing, sound, doors and windows that open and lock, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
+**In it:** your own body, the whole city, the bridge, the houses, traffic, people, day and night, clouds, swinging, webs that wrap, wall running, gliding, flipping, climbing, sound, doors and windows that open and lock, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
 **Not in it yet:** missions, the phone, the mask, multiplayer.
 
 The first start takes longer while it gets the shaders ready.

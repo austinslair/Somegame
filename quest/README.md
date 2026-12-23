@@ -5,6 +5,7 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The web game in the fol
 - `src/xr.cpp` the headset: picture, controllers, buzz, sound out
 - `src/game.cpp` hands, webs, and what is near enough to draw
 - `src/player.cpp` movement, the same rules as `../src/player.js`. `test/feel.mjs` plays one script through both and fails if they end up apart
+- `src/play.cpp`, `things.cpp`, `doors.cpp`, `body.cpp` what your hands can do, loose things and strung webs, doors and windows, your own body
 - `src/world.cpp`, `day.cpp`, `city.cpp`, `sound.cpp` drawing, light and clouds, what is solid, mixing
 - `test/picture.cpp` draws it on an ordinary computer; `xr.cpp` also builds there against Monado
 
