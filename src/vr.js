@@ -113,7 +113,7 @@ export class VR {
       const r = this.cast(h); h.aim.visible = !p.lines[i].on && !!r && !g.phone.hand; this.#sight(h, r, dt);
       if (T) h.want = .1; const w0 = h.want || 0; h.want = Math.max(0, w0 - dt);
       if (w0 && r && !p.lines[i].on && cast) { h.want = 0; if (r.foe) g.hookOn(r.foe, i, h.off); else p.cast(i, r, h.off); } else if (w0 && !h.want && !p.lines[i].on && h.dir) g.dud(i, h.dir);
-      let l = p.lines[i]; if (!cast && l.on && !h.own) { if (this.#give(i)) l = p.lines[i]; else p.letGo(i); this.haptic(i, .3, 30); }
+      let l = p.lines[i]; if (!cast && l.on && !h.own) { let did = true; if (this.#give(i)) l = p.lines[i]; else did = p.letGo(i); if (did) this.haptic(i, .3, 30); }
       if (l.on) { if ((h.buzz = (h.buzz || 0) - dt) < 0 && l.tension > 4) { h.buzz = .05; this.haptic(i, Math.min(.85, .04 + (l.tension / 60) ** 1.3 * .8 + Math.max(0, l.pull || 0) * .06), 55); } }   // feel the weight on the line
       if (h.climb) climb = h;
       if (h.hitT < 0 && h.v.length() > 1.7) { h.c.getWorldPosition(a); for (const e of g.foes.list) if (e.alive && e.pos.distanceTo(a) < e.r + .75) { e.hit(h.v.length() > 3 ? 2 : 1, b.copy(e.pos).sub(a).normalize()); h.hitT = .28; this.haptic(i, 1, 90); g.charge(9); break; } }
@@ -161,7 +161,6 @@ export class VR {
     if ((this.mt = (this.mt || 0) - dt) < 0 && g.mask) { this.mt = .2; this.#map(); }
     // repaint the display only when something on it changed: texture uploads cost frames
     if ((this.ut = (this.ut || 0) - dt) < 0) { this.ut = .25; const u = g.ui, m = g.marks[0], key = [g.mask, u.obj, u.stat, m && Math.round(Math.hypot(m[0] - p.pos.x, m[2] - p.pos.z) / 10), Math.round(p.speed / 2), g.day.clock, Math.round(p.hp / 4), Math.round(p.charge / 4), Math.round(g.grime * 25), g.boss?.frac, u.cur?.[1], u.vrTitle, u.vrToast, u.prOn && u.pr].join('|'); if (key !== this.key) { this.key = key; this.draw(); } }
-    if (p.sl) { g.ui.prompt(p.sl.c > .12 ? `Slingshot ${Math.round(p.sl.c * 100)}%: let go of both` : 'Slingshot: step back or pull both hands back', p.sl.c); }
     if (g.ui.wantHint === 'swing' && !this.hinted) { this.hinted = true; g.ui.say('Teo Marsh', `Point up at a building and hold ${g.set.vrCast ? 'grip' : 'trigger'}. Pull your arm down hard. Let go as you start to rise, then cast with the other hand.`); }
   }
   // The hand you see. It sits thumb-up with the palm turned in, the way you hold a controller, and it is solid: it stops at walls,
@@ -239,13 +238,13 @@ export class VR {
   #map() { const g = this.g, x = this.radar.x; g.ui.mini(g); x.clearRect(0, 0, 256, 256); x.save(); x.beginPath(); x.arc(128, 128, 118, 0, 7); x.clip(); x.globalAlpha = .9; x.drawImage(document.getElementById('mini'), 0, 0, 256, 256); x.restore(); x.lineWidth = 5; x.strokeStyle = '#e9a93c'; x.beginPath(); x.arc(128, 128, 120, 0, 7); x.stroke(); this.radar.tex.needsUpdate = true; }
   draw() {
     const g = this.g, u = g.ui, I = this.info, x = I.x;
-    if (!g.mask) { const t = this.tag.x; t.clearRect(0, 0, 720, 190); const f = u.cur?.[2] ? u.cur : null; if (f || u.prOn) { t.fillStyle = 'rgba(15,47,51,.88)'; t.fillRect(0, 0, 720, f ? 190 : 80); if (f) { const n = this.tag.text(f[0], 24, 42, 670, 30, '#ffc766'); this.tag.text(f[1], 24, n - 2, 670, 29); } else this.tag.text((g.player.sl ? '' : 'X  ') + u.pr, 24, 52, 670, 34); } this.tag.tex.needsUpdate = true; return; }
+    if (!g.mask) { const t = this.tag.x; t.clearRect(0, 0, 720, 190); const f = u.cur?.[2] ? u.cur : null; if (f || u.prOn) { t.fillStyle = 'rgba(15,47,51,.88)'; t.fillRect(0, 0, 720, f ? 190 : 80); if (f) { const n = this.tag.text(f[0], 24, 42, 670, 30, '#ffc766'); this.tag.text(f[1], 24, n - 2, 670, 29); } else this.tag.text('X  ' + u.pr, 24, 52, 670, 34); } this.tag.tex.needsUpdate = true; return; }
     x.clearRect(0, 0, 1024, 680); x.textAlign = 'left'; x.shadowColor = 'rgba(0,20,22,.95)'; x.shadowBlur = 7;
     let y = I.text(u.obj, 92, 222, 290, 34); if (u.stat) y = I.text(u.stat, 92, y - 4, 290, 30, '#ffc766'); const m = g.marks[0], p = g.player.pos; if (m) I.text(`${Math.round(Math.hypot(m[0] - p.x, m[1] - p.y, m[2] - p.z))} m to marker`, 92, y - 2, 290, 27, '#9fd8cf');
     I.text(`${Math.round(g.player.speed * 2.237)} mph`, 820, 330, 190, 34); I.text(g.day.clock, 820, 366, 190, 28, '#9fd8cf');
     [['Health', '#e2552b', g.player.hp], ['Pulse', '#ffc24a', g.player.charge], ['Suit', '#f2ead8', (1 - g.grime) * 100]].forEach(([n, c, v], i) => { const q = 96 + i * 30; I.text(n, 92, q, 90, 25); x.fillStyle = 'rgba(0,20,22,.6)'; x.fillRect(172, q - 15, 170, 13); x.fillStyle = c; x.fillRect(172, q - 15, 1.7 * v, 13); });
     if (g.boss) { x.fillStyle = 'rgba(0,20,22,.6)'; x.fillRect(372, 18, 400, 12); x.fillStyle = '#e2552b'; x.fillRect(372, 18, 400 * g.boss.frac, 12); }
-    const t = u.cur || (u.vrTitle ? [u.vrTitle, ''] : u.vrToast ? [u.vrToast, ''] : u.prOn ? [g.player.sl ? 'Both lines' : 'X button', u.pr] : null);
+    const t = u.cur || (u.vrTitle ? [u.vrTitle, ''] : u.vrToast ? [u.vrToast, ''] : u.prOn ? ['X button', u.pr] : null);
     if (t) { x.shadowBlur = 0; x.fillStyle = 'rgba(15,47,51,.8)'; const w = 400, top = 42; x.font = '600 26px "Saira Condensed",sans-serif'; let rows = t[1] ? 1 : 0, l = ''; for (const k of String(t[1] || '').split(' ')) { if (x.measureText(l + k).width > w - 32 && l) { rows++; l = ''; } l += k + ' '; } x.fillRect(372, top, w, 54 + rows * 30); const n = I.text(t[0], 388, top + 35, w - 32, 28, '#ffc766'); if (t[1]) I.text(t[1], 388, n - 2, w - 32, 26); /* kept high, clear of your hands */ }
     I.tex.needsUpdate = true;
   }

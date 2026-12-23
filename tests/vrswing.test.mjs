@@ -23,7 +23,7 @@ test('a line cast from the ground stays loose until you pull, jump or reel', () 
 });
 test('slingshot: step back between two lines, let go of both, fly', () => {
   const p = street(); p.cast(0, { x: 165, y: 35, z: 1420, ny: 0, top: 999 }, H(-.25)); p.cast(1, { x: 195, y: 35, z: 1420, ny: 0, top: 999 }, H(.25)); for (let t = 0; t < 2.5; t += DT) p.update(DT, inp({ mz: 1 })); assert.ok(p.sl?.c > .5, `charge ${p.sl?.c}`); assert.ok(p.grounded);
-  p.letGo(0); p.update(DT, inp({})); assert.ok(p.speed < 8, 'waits for the second hand'); p.letGo(1); assert.ok(p.speed > 28 && p.vel.z < -15 && p.vel.y > 8, JSON.stringify(p.vel));
+  p.letGo(0); p.update(DT, inp({})); assert.ok(p.speed < 8, 'waits for the second hand'); p.letGo(1); let top = 0; for (let k = 0; k < 40; k++) { p.update(DT, inp({})); top = Math.max(top, p.speed); } assert.ok(!p.fl && !p.lines.some(l => l.on), 'webs let go'); assert.ok(top > 30 && p.speed > 28 && p.vel.z < -15 && p.vel.y > 8, JSON.stringify(p.vel));
 });
 export function fly(x, z, y, secs, assist = .6) {
   const p = new Player(city); p.place(x, y, z); p.grounded = false; p.vel.z = -10; let wasG = false, side = 1, held = 0, cool = 0, casts = 0, worst = 0, ground = 0, pullT = 9, pv = { ...p.vel }; const z0 = z, sp = [];

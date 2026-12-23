@@ -61,7 +61,7 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Dodge | X | B | Y |
 | Pulse | Q | LB | B |
 | Use | R | D-pad up | X |
-| Slingshot | hold V on the ground | hold left stick | cast both lines, step or pull back, let go |
+| Slingshot | hold V on the ground | hold left stick | a web from each hand, step or pull back, open both hands |
 | Set the mask down | G | D-pad down | let go of it anywhere |
 | Mask on or off | H | press right stick | grip beside your face, or press left stick |
 | Map, pause | M, P | View, Menu | |

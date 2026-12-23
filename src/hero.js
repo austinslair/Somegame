@@ -78,6 +78,7 @@ export class Hero {
     else if (st === 'dive') { t[12] = 2.5; t[2] = t[4] = .35; t[3] = .35; t[5] = -.35; t[6] = t[7] = 0; t[8] = .05; t[9] = -.05; t[1] = -.35; }
     else if (st === 'glide') { t[12] = 1.25; t[2] = t[4] = 0; t[3] = 1.5; t[5] = -1.5; t[6] = t[7] = 0; t[8] = t[9] = .1; t[10] = t[11] = .15; t[1] = -.9; t[13] = -(p.bank || 0) * .5; t[15] = 1; }
     else { const u = v.y > 0; t[0] = u ? -.05 : .15; t[2] = u ? -.5 : -1.3; t[4] = u ? .4 : -1; t[3] = u ? .4 : 1; t[5] = u ? -.4 : -1; t[6] = t[7] = -.7; const c1 = Math.sin(time * 4.2), c2 = Math.cos(time * 4.2), e = Math.min(1, .3 + p.speed / 25); t[8] = (u ? -.85 : -.45) + c1 * .42 * e; t[9] = (u ? -.2 : -.25) - c1 * .42 * e; t[10] = (u ? 1.2 : .75) + Math.max(0, c2) * .5 * e; t[11] = (u ? .7 : .6) + Math.max(0, -c2) * .5 * e; }
+    const load = this.load = p.grounded ? p.load || p.sl?.c || 0 : 0; if (load > .02 && !this.vr) { t[12] = -.42 * load; t[0] = -.05; t[2] = t[4] = -1.45; t[3] = .3; t[5] = -.3; t[6] = t[7] = -.25 - load * .5; t[14] = -.2 * load; t[1] = .2 * load; }   // leaning back against the webs
     if (this.strikeT > 0) { this.strikeT -= dt; const k = Math.sin(Math.min(1, (.32 - this.strikeT) / .2) * Math.PI * .9), m = this.sn % 3; if (m === 2) { t[8] = -1.75 * k; t[10] = .1; t[0] = -.45 * k; } else { const a = m ? 2 : 4; t[a] = -1.6 * k; t[a === 2 ? 6 : 7] = -.1; t[0] = .3 * k; } }
     const k = 1 - Math.exp(-dt * (this.strikeT > 0 ? 30 : 13)), q = this.cur; for (let i = 0; i < 16; i++) q[i] += (t[i] - q[i]) * k;
     this.root.position.set(p.pos.x, p.pos.y, p.pos.z); this.body.position.y = .95 + q[14] - (st === 'idle' ? .02 : 0);
@@ -135,7 +136,7 @@ export class Hero {
     if (this.strikeT > 0 || this.tuck > .3) mode = ''; const key = mode && mode + Math.round(N.x) + Math.round(N.y) + Math.round(N.z); if (key !== S.m) { S.m = key; S.pin[0] = S.pin[1] = null; }
     S.c += ((mode ? 1 : 0) - S.c) * (1 - Math.exp(-dt * (mode ? 20 : 9)));
     // the way you are travelling over it
-    D.set(v.x, v.y, v.z).addScaledVector(N, -N.dot(D)); const go = mode ? D.length() : 0, moving = go > .7; if (moving) D.divideScalar(go); else { D.copy(mode === 'wall' ? UP : F); D.addScaledVector(N, -N.dot(D)); if (D.lengthSq() < .01) D.copy(F); D.normalize(); }
+    D.set(v.x, v.y, v.z).addScaledVector(N, -N.dot(D)); const go = mode ? D.length() : 0, moving = go > .7 && !(this.load > .06); if (moving) D.divideScalar(go); else { D.copy(mode === 'wall' ? UP : F); D.addScaledVector(N, -N.dot(D)); if (D.lengthSq() < .01) D.copy(F); D.normalize(); }
     if (this.vr) this.gait = (this.gait || 0) + dt * (4.5 + Math.min(17, go) * .6); else this.gait = this.phase; const A = Math.min(.46, .1 + go * .055), H = Math.min(.34, .07 + go * .024), fall = mode || v.y > -3 ? 0 : (() => { const f = city.floorBelow(p.pos.x, p.pos.y + .3, p.pos.z), d = p.pos.y - f, r = -v.y * .32; return d < r ? 1 - d / r : 0; })();
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, L = this.leg[i], K = this.shin[i], ft = this.foot[i]; L.getWorldPosition(hip); K.position.y = -LA; ft.position.y = -LB; K.updateWorldMatrix(true, false); air.set(0, -LB, 0).applyMatrix4(K.matrixWorld);
@@ -146,7 +147,7 @@ export class Hero {
       { T.copy(air).sub(hip); const d = T.length(); if (d > .05) { T.divideScalar(d); const h = city.ray(hip.x, hip.y, hip.z, T.x, T.y, T.z, d + .12); if (h && h.t > .12) { air.set(h.x + h.nx * SOLE, h.y + h.ny * SOLE, h.z + h.nz * SOLE); w2.set(h.nx, h.ny, h.nz); clear = 1; } } }
       if (mode) {
         side.crossVectors(N, D).normalize();
-        if (mode === 'floor') { X.set(1, 0, 0).applyQuaternion(rq); base.copy(hip).addScaledVector(X, s * (moving ? -.02 : .03)); if (p.stick) base.addScaledVector(N, -(base.x - py.x) * N.x - (base.y - py.y) * N.y - (base.z - py.z) * N.z); else base.y = p.pos.y; }
+        if (mode === 'floor') { X.set(1, 0, 0).applyQuaternion(rq); base.copy(hip).addScaledVector(X, s * (moving ? -.02 : .03)); if (this.load > .06) base.addScaledVector(F, (i ? .34 : -.2) * this.load + .24 * this.load); if (p.stick) base.addScaledVector(N, -(base.x - py.x) * N.x - (base.y - py.y) * N.y - (base.z - py.z) * N.z); else base.y = p.pos.y; }
         else { base.copy(hip).addScaledVector(N, -(hip.x - py.x) * N.x - (hip.y - py.y) * N.y - (hip.z - py.z) * N.z); w1.copy(UP).addScaledVector(N, -N.y); base.addScaledVector(w1, moving ? -.46 : i ? -.62 : -.36); X.crossVectors(UP, N); if (!moving) base.addScaledVector(X, s * -.1 * Math.sign(X.dot(w1.set(-1, 0, 0).applyQuaternion(rq)) || 1)); }
         let lift = 0; if (moving) { const g = this.gait + (i ? Math.PI : 0), q = Math.cos(g); base.addScaledVector(D, A * Math.sin(g) + .06); lift = Math.max(0, q) * H; S.pin[i] = null; want.copy(base); }
         else { // stand: a foot stays where it was put until it is too far out of place, then it takes one step
