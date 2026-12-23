@@ -11,7 +11,7 @@ test('things can be dragged, thrown and tied, and come to rest on the ground', (
   sim(2); assert.ok(Math.abs(b.pos.y - b.r) < .03 && b.sleep, `rest ${b.pos.y}`); const z = b.pos.z; sim(1, () => B.tug(b, { x: 180, y: 1.4, z: 1465 }, 6, DT)); assert.ok(b.pos.z > z + 3, 'dragged'); B.tie({ x: 180, y: 14, z: 1455 }, { b }); B.cables[0].len = 8; sim(6); assert.ok(b.pos.y > 4, `hangs ${b.pos.y}`); assert.ok(!Number.isNaN(b.q[0]));
 });
 test('you can walk a line strung across a street', () => {
-  const B = new Bodies(city), p = new Player(city); p.cables = B.cables; B.tie({ x: 160, y: 20, z: 1465 }, { x: 200, y: 20, z: 1465 }); p.place(175, 20.4, 1465); p.grounded = false; for (let t = 0; t < 2; t += DT) p.update(DT, { mx: .4, mz: 0 }); assert.ok(p.grounded && p.pos.y > 18.5 && p.pos.x > 178, JSON.stringify(p.pos));
+  const B = new Bodies(city), p = new Player(city); p.cables = B.cables; B.tie({ x: 160, y: 20, z: 1465 }, { x: 200, y: 20, z: 1465 }); p.place(175, 20.4, 1465); p.grounded = false; for (let t = 0; t < 2; t += DT) p.update(DT, { mx: .4, mz: 0 }); assert.ok(p.grounded && p.pos.y > 17.5 && p.pos.x > 178, JSON.stringify(p.pos));
 });
 test('a slack line drapes on the ground instead of going through it', () => { const d = new Drape(15); let P; for (let k = 0; k < 200; k++) P = d.step({ x: 180, y: 1.4, z: 1460 }, { x: 188, y: 1.4, z: 1460 }, 14, DT, city); assert.ok(P.every(q => q.y > 0) && Math.min(...P.map(q => q.y)) < .3); });
 

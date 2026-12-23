@@ -1,7 +1,7 @@
 // Finding something to hold, and shaping a hand to it. Fingers close until they meet the surface, so the same code
 // grips a ledge, a flat wall, a cable or a crate. The finger maths matches the bending in the glove's vertex shader.
 import * as THREE from 'three';
-import { FING } from './shapes.js';
+import { FING } from './shapes.js'; import { nearest, along } from './strand.js';
 const V = (...a) => new THREE.Vector3(...a), hyp = Math.hypot;
 const bend = (p, at, a) => { const c = Math.cos(a), s = Math.sin(a), z = p[2] + at, y = p[1]; p[1] = c * y + s * z; p[2] = -s * y + c * z - at; };
 const ROT = FING.map(f => [1, -1].map(s => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, f[1] * s, -f[2] * s, 'YXZ'))));
@@ -29,7 +29,7 @@ export function gripAt(city, cables, g, eye, R = .3) {
     let n = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], d = hyp(...n); if (d < 1e-4) { let m = 1e9, k = 0, s = 1; for (let i = 0; i < 3; i++) for (const [t, w] of [[p[i] - lo[i], -1], [hi[i] - p[i], 1]]) if (t < m) { m = t; k = i; s = w; } n = [0, 0, 0]; n[k] = s; c[k] = s > 0 ? hi[k] : lo[k]; d = m > .3 ? 9 : .001; } else { const k = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs))); n = n.map((v, i) => i === k ? Math.sign(v) : 0); }
     if (d < bs) { bs = d; best = { kind: 'flat', p: V(...c), n: V(...n) }; }
   });
-  for (const c of cables || []) { if (c.a.b || c.b.b) continue; const A = c.a, C = c.b, x = C.x - A.x, z = C.z - A.z, L = x * x + z * z || 1, t = Math.max(0, Math.min(1, ((g.x - A.x) * x + (g.z - A.z) * z) / L)), q = V(A.x + x * t, A.y + (C.y - A.y) * t - c.sag * 4 * t * (1 - t), A.z + z * t), d = q.distanceTo(g) - .12; if (d < bs) { bs = d; best = { kind: 'bar', p: q, n: V(g.x - q.x, Math.max(.2, g.y - q.y), g.z - q.z).normalize(), dir: V(x, C.y - A.y, z).normalize() }; } }
+  for (const c of cables || []) { if (c.a.b || c.b.b) continue; const N = nearest(c, g), q = V(N.x, N.y, N.z), d = N.d - .12; if (d < bs) { const a = along(c, Math.max(0, N.u - .01)), b = along(c, Math.min(1, N.u + .01)); bs = d; best = { kind: 'bar', p: q, n: V(g.x - q.x, Math.max(.2, g.y - q.y), g.z - q.z).normalize(), dir: V(b.x - a.x, b.y - a.y, b.z - a.z).normalize() }; } }
   return best;
 }
 // Where the palm goes and how it is turned for a grip. `fwd` is which way the player's own fingers point.

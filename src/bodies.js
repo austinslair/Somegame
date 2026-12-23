@@ -1,5 +1,6 @@
 // Loose things and tied lines. Everything here can be hooked, dragged, swung, thrown, or tied to something else. Plain numbers, so it runs in Node.
 import { isLand } from './city.js';
+import { things } from './strand.js';
 import { SOLID, basis, turn, touching, against, settle, clear, surface, shove, spot, where, reach, give, pace } from './solid.js';
 export { surface, reach, spot, where, basis };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z) || 1e-6;
@@ -7,7 +8,7 @@ export const KINDS = { crate: { r: .42, m: 22, b: .15 }, barrel: { r: .4, m: 26,
 const LOW = { crate: .424, barrel: .42, bin: .367, cone: .24, tyre: .09 };   // how high its middle sits, standing
 export class Bodies {
   constructor(city) {
-    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + (LOW[kind] || KINDS[kind].r), z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {};
+    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + (LOW[kind] || KINDS[kind].r), z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {}; this.onLine = () => {};
   }
   #make(kind, x, y, z, yaw = 0) { return { kind, ...KINDS[kind], mass: KINDS[kind].m, pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], w: [0, 0, 0], sleep: true, alive: true, held: false }; }
   add(kind, x, y, z) { const b = this.#make(kind, x, y, z); b.sleep = false; this.all.push(b); this.near.push(b); return b; }
@@ -41,6 +42,7 @@ export class Bodies {
   update(dt, p, foes = []) {
     if ((this.t -= dt) < 0) { this.t = .5; this.near = this.all.filter(b => b.alive && Math.abs(b.pos.x - p.pos.x) < 110 && Math.abs(b.pos.z - p.pos.z) < 110 || b.held); this.cables = this.cables.filter(c => (!c.a.b || c.a.b.alive) && (!c.b.b || c.b.b.alive)); }
     for (const b of this.near) if (!b.seen) { b.seen = true; if (b.sleep && SOLID[b.kind]) { const y = b.pos.y, x = b.pos.x; clear(b, this.city, isLand); b.sleep = Math.abs(b.pos.y - y) + Math.abs(b.pos.x - x) < .02; if (touching(b, this.city, isLand).some(c => c[6] > .05)) b.alive = false; } else if (b.sleep) { const C = this.#round(b), d = Math.max(0, ...C.map(c => c[6])); if (d > .01) { const c = C.find(c => c[6] === d); b.pos.x += c[3] * d; b.pos.y += c[4] * d; b.pos.z += c[5] * d; } } }   // nothing starts buried in a kerb
+    things(this, dt, p);
     for (const c of this.cables) { if (c.a.b) this.tug(c.a.b, this.end(c.b), c.len, dt, 1, c.a.on); if (c.b.b) this.tug(c.b.b, this.end(c.a), c.len, dt, 1, c.b.on); for (const e of [c.a.b, c.b.b]) if (e?.kind && e.stun !== undefined) e.stun = Math.max(e.stun, .1); }
     for (const b of this.near) {
       if (!b.alive) continue; if (b.held) { this.#carried(b, dt); continue; } b.pq = null; const q = b.pos, v = b.vel; let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = len3(dx, 0, dz);
@@ -50,7 +52,7 @@ export class Bodies {
       for (let k = 0; k < n; k++) {
         v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h; turn(b, h); C = S ? touching(b, this.city, isLand) : this.#round(b);
         for (const a of this.near) if (a !== b && a.alive && !(a.held && a.kind === 'web') && Math.abs(a.pos.x - q.x) < 1.2 && Math.abs(a.pos.y - q.y) < 1.2 && Math.abs(a.pos.z - q.z) < 1.2 && len3(a.pos.x - q.x, a.pos.y - q.y, a.pos.z - q.z) < (a.r + b.r) * 1.75) against(b, a, C);
-        if (C.length) { const hard = settle(b, C, mu, b.b); basis(b); if (hard > 3 && !b.touch) this.onHit(b, hard); touch ||= C.some(c => c[4] > .5); const drag = Math.exp(-h * (S ? .5 : b.kind === 'web' ? 1.4 : .5)); for (let i = 0; i < 3; i++) b.w[i] *= drag; if (!S) { v.x *= drag; v.z *= drag; } }
+        if (C.length) { const hard = settle(b, C, mu, b.b); basis(b); if (hard > 3 && !b.touch) this.onHit(b, hard); if (b.kind === 'web' && hard > 1.5) { const c = C.reduce((m, c) => c[6] > m[6] ? c : m); b.sn = [c[3], c[4], c[5]]; b.sv = -Math.min(9, hard * .7); b.sq ||= 0; } touch ||= C.some(c => c[4] > .5); const drag = Math.exp(-h * (S ? .5 : b.kind === 'web' ? 1.4 : .5)); for (let i = 0; i < 3; i++) b.w[i] *= drag; if (!S) { v.x *= drag; v.z *= drag; } }
       }
       b.touch = C.length > 0; { const w = len3(...b.w), lim = 26; if (w > lim) b.w = b.w.map(c => c * lim / w); }
       for (const f of foes) { if (!f.alive || f === b) continue; const x = f.pos.x - q.x, y = f.pos.y - q.y, z = f.pos.z - q.z; if (len3(x, y, z) < f.r + b.r + .15 && sp > 7 && (b.cd || 0) <= 0) { b.cd = .5; const l = len3(x, y, z); f.hit(Math.min(6, Math.ceil(sp * b.m / 160) + (sp > 18 ? 1 : 0)), { x: x / l, y: y / l, z: z / l }); v.x *= -.35; v.z *= -.35; v.y = Math.abs(v.y) * .4 + 2; } } b.cd = (b.cd || 0) - dt;

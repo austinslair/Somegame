@@ -1,6 +1,6 @@
 // Detailed furniture and bicycles, modelled in code. Everything faces +z. `y` 0 is the floor or the desk top.
 import * as THREE from 'three';
-import { merge, M, litMaterial } from './shading.js';
+import { merge, M, litMaterial, mat, END } from './shading.js';
 import { rng } from './city.js';
 import { loft } from './shapes.js';
 const cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), tor = (R, r, n = 24, m = 6) => new THREE.TorusGeometry(R, r, m, n);
@@ -90,15 +90,24 @@ export const DECOR = {
   plant: [() => plant(9, 1.5), [0xcbbfa6, 0x33261b, 0x4f7d3f, 0x7f9c45, 0x5a6b34]],
 };
 // Loose things you can hook and throw, centred on their middle so they roll properly. Slots: 0 main, 1 second, 2 dark, 3 metal
-// thick: how stout each turn is against the size of the ball, so a big one is wound from the same cord as a small one
-function windings(turns, thick) {
-  const p = [{ g: new THREE.SphereGeometry(.1112, 44, 28), s: 0 }], v = new THREE.Vector3(), q = new THREE.Quaternion(); let n = 5; const R = () => (n = n * 16807 % 2147483647) / 2147483647; for (let k = 0; k < turns; k++) { v.set(R() - .5, R() - .5, R() - .5).normalize(); q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v); const o = (R() - .5) * .13, e = (.0007 + R() * .0009) * thick, rr = Math.sqrt((.1118 + R() * .0016 * thick) ** 2 - o * o); p.push({ g: new THREE.TorusGeometry(rr, e, 3, 44), m: new THREE.Matrix4().compose(v.clone().multiplyScalar(o), q, new THREE.Vector3(1, 1, 1)), s: 1 }); }
-  for (let k = 0; k < 14; k++) { v.set(R() - .5, R() - .5, R() - .5).normalize(); const t = new THREE.Vector3(R() - .5, R() - .5, R() - .5).cross(v).normalize(), P = [v.clone().multiplyScalar(.111), v.clone().multiplyScalar(.1165).addScaledVector(t, .01), v.clone().multiplyScalar(.117 + R() * .008).addScaledVector(t, .02 + R() * .014)]; p.push({ g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 6, .0006 * thick, 3), s: 1 }); } return merge(p);
+// Web packed into a wad: a lumpy core, and over it the same silk cord as your lines, laid on wandering and uneven, dipping under itself, lifting off
+// across the hollows, with ends that never got tucked in. fine: how thin the cord is against the size of the ball, so a big one is wound from the same stuff
+const hump = (x, y, z) => .1035 + .0075 * Math.sin(x * 3.1 + y * 2.3 + 1) + .006 * Math.sin(y * 4.3 - z * 3.7 + 2) + .0044 * Math.sin(z * 6.1 + x * 5.3) + .0026 * Math.sin(x * 11 - y * 9 + z * 7) - .006 * Math.max(0, 1 - 5 * Math.abs(Math.sin(x * 2.7 + z * 3.3 + Math.sin(y * 4)) * .5));
+function wad(strands, fine) {
+  const v = [], nr = [], tn = [], sl = [], ix = [], S = new THREE.IcosahedronGeometry(1, 9).attributes.position, map = new Map(); let n = 11; const R = () => (n = n * 16807 % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = () => V(R() - .5, R() - .5, R() - .5).normalize();
+  for (let i = 0; i < S.count; i++) { const q = V(S.getX(i), S.getY(i), S.getZ(i)).normalize(), k = `${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)}`; let o = map.get(k); if (o === undefined) { map.set(k, o = v.length / 3); const h = hump(q.x, q.y, q.z), e = .02, a = V(0, 1, 0).cross(q).normalize(); if (a.lengthSq() < .5) a.set(1, 0, 0); const b = q.clone().cross(a), g = d => { const w = q.clone().addScaledVector(d, e).normalize(); return (hump(w.x, w.y, w.z) - h) / e / h; }, N = q.clone().addScaledVector(a, -g(a)).addScaledVector(b, -g(b)).normalize(); v.push(q.x * h, q.y * h, q.z * h); nr.push(...N); tn.push(...a); sl.push(0); } ix.push(o); }
+  const cord = (P, r) => { const M = 5, o = v.length / 3, T = V(), A = V(), B = V(); P.forEach((p, i) => { T.copy(P[Math.min(P.length - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize(); A.copy(p).normalize(); A.addScaledVector(T, -A.dot(T)).normalize(); B.crossVectors(T, A); const e = i / (P.length - 1), w = r * Math.min(1, .25 + 6 * Math.min(e, 1 - e)); for (let k = 0; k <= M; k++) { const a = k / M * 6.2832, c = Math.cos(a), s = Math.sin(a); v.push(p.x + (A.x * c * .8 + B.x * s) * w, p.y + (A.y * c * .8 + B.y * s) * w, p.z + (A.z * c * .8 + B.z * s) * w); nr.push(A.x * c + B.x * s, A.y * c + B.y * s, A.z * c + B.z * s); tn.push(T.x, T.y, T.z); sl.push(1 + Math.min(.9, a / 7)); } if (i) for (let k = 0; k < M; k++) { const q = o + (i - 1) * (M + 1) + k; ix.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); } }); };
+  for (let k = 0; k < strands; k++) {
+    const q = rnd(), d = rnd().cross(q).normalize(), L = .5 + R() * 1.9, r = (.0007 + R() ** 4 * .0034) * fine, N = Math.ceil(L * 11), P = [], f1 = 1 + R() * 3, f2 = R() * 6, up = R() < .4 ? .003 + R() * .006 : 0; let turn = (R() - .5) * .5;
+    for (let i = 0; i <= N; i++) { const h = hump(q.x, q.y, q.z), e = i / N; P.push(q.clone().multiplyScalar(h + r * .35 + .0016 * fine * Math.sin(i * .7 * f1 + f2) + up * Math.sin(Math.PI * e) ** 2)); turn += (R() - .5) * .9; turn *= .9; d.applyAxisAngle(q, turn * .18); const s = L / N, o = q.clone(); q.multiplyScalar(Math.cos(s)).addScaledVector(d, Math.sin(s)).normalize(); d.multiplyScalar(Math.cos(s)).addScaledVector(o, -Math.sin(s)).normalize(); }
+    cord(P, r);
+  }
+  for (let k = 0; k < 44; k++) { const q = rnd(), t = rnd().cross(q).normalize(), c = rnd().cross(q).normalize(), h = hump(q.x, q.y, q.z), l = .012 + R() * .032, P = []; for (let i = 0; i <= 8; i++) { const e = i / 8; P.push(q.clone().multiplyScalar(h + Math.sin(e * 2.2) * l * .42).addScaledVector(t, e * l).addScaledVector(c, e * e * l * .5)); } cord(P, (.0006 + R() * .0006) * fine); }
+  const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', v], ['normal', nr], ['tang', tn]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('slot', new THREE.Float32BufferAttribute(sl, 1)); g.setIndex(ix); return g;
 }
 export const LOOSE = {
-  // web wound into a ball: turn over turn of thread, a few standing proud and a few loose ends. webMat draws the rest of the windings
-web: [() => windings(46, 1), [0xc4c6c2, 0xdfe0db]],
-  web2: [() => windings(110, .34), [0xc4c6c2, 0xdfe0db]],
+  web: [() => wad(120, 1), []],
+  web2: [() => wad(230, .5), [1]],
   // a shipping crate: five planks to a side, battens and a brace nailed over them, iron corners. The grain is drawn by crateMat
   crate: [() => { const p = [at(box(.744, .744, .744), 5, 0, 0, 0)], e = .84, b = .1; for (let f = 0; f < 6; f++) { const m = f < 4 ? new THREE.Matrix4().makeRotationY(f * Math.PI / 2) : new THREE.Matrix4().makeRotationX(f === 4 ? -Math.PI / 2 : Math.PI / 2), q = (x, y, z, a, c, d, s, r = 0) => { const n = new THREE.Matrix4().makeRotationZ(r); n.setPosition(x, y, z); p.push({ g: box(a, c, d), m: n.premultiply(m), s }); };
     for (let k = -2; k < 3; k++) q(k * .148, 0, .376, .142, .75, .012, 1 + (k + 2) % 2 * 3); for (const s of [-1, 1]) { q(0, s * .365, .398, e, b, .036, 0); q(s * .365, 0, .398, b, .63, .036, 6); } if (f < 4) q(0, 0, .392, .84, .088, .024, 0, Math.PI / 4);
@@ -133,5 +142,22 @@ export function crateMat(p) { const m = litMaterial(p); m.fragmentShader = m.fra
       a*=.78+.34*h11(id*3.7);a*=1.+near*(.13*g1+.3*(fine-.5));vec2 kq=vec2(q.x/.148,q.y/.5+h11(id)*3.),kc=vec2(floor(kq.x+.5),floor(kq.y));float kr=length((kq-kc-vec2(h11(id*5.+kc.y)*.4-.2,.5))*vec2(.148,.5));a*=1.-.55*(1.-smoothstep(.006,.016,kr))*step(.45,h11(id*2.+kc.y*3.));a=mix(a,a*vec3(.62,.6,.6),.5*smoothstep(.55,.8,vn(vL.xy*4.+vL.z*3.)));a*=mix(.72,1.,smoothstep(-.42,-.25,vL.y));
       if(k!=0&&k!=6&&nl.y<max(nl.x,nl.z)&&max(abs(q.x),abs(q.y))<.3){vec2 s=vec2(abs(q.x)-.1,q.y+.0);float ar=min(max(abs(s.x)-.012,abs(s.y+.03)-.07),max(abs(s.x)+s.y*.8-.075,-s.y+.02));float ln=max(abs(q.x)-.19,abs(q.y+.13)-.008);a=mix(a,vec3(.03,.028,.027),.7*(1.-smoothstep(0.,.003+px,min(ar,ln)))*step(.3,vn(q*60.)));}}
       float gr=smoothstep(`); return m; }
-export function webMat(p) { const m = litMaterial(p); m.fragmentShader = m.fragmentShader.replace('float gr=smoothstep(', `if(k==0){vec3 u=normalize(vL);float top=0.,px=fwidth(vL.x)+fwidth(vL.y)+fwidth(vL.z);vec3 tn=vec3(0.);for(int i=0;i<16;i++){float f=float(i);vec3 d=normalize(vec3(h11(f*3.1+.7),h11(f*7.7+.3),h11(f*13.3+.9))-.5);float o=dot(u,d)*9.+h11(f*5.)*3.,w=abs(fract(o)-.5)*2.,h=smoothstep(.62,1.,w)*(.35+.65*h11(f*17.+floor(o)));if(h>top){top=h;tn=d*sign(fract(o)-.5);}}float nr=1.-smoothstep(.004,.02,px);a*=mix(.78,.3+.85*top,nr);a*=1.+.12*sin(vL.x*1900.+vL.y*1500.)*(1.-smoothstep(.0004,.0015,px));}
-      float gr=smoothstep(`); return m; }
+// lit exactly as the lines are: the same silk, shining along each cord, letting the sun through at the edges, dark down between
+export function webMat(p) {
+  return mat(`attribute float slot;attribute vec3 tang;varying vec3 vN,vP,vL,vT;varying float vS;
+    void main(){vS=slot;vL=position;vec4 p=vec4(position,1.);mat3 M=mat3(1.);
+    #ifdef USE_INSTANCING
+      p=instanceMatrix*p;M=mat3(instanceMatrix);
+    #endif
+    vP=p.xyz;vN=M*normal;vT=M*tang;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p.xyz-cameraPosition),1.);}`, `varying vec3 vN,vP,vL,vT;varying float vS;
+    void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP),T=normalize(vT),u=normalize(vL);float R=length(vL),F=${p[0] ? '2.4' : '1.'},ao=1.,tw=0.;vec3 a=vec3(.6,.62,.625);float px=max(length(fwidth(vL)),1e-5);
+      if(vS<.5){ // packed silk: layer on layer of finer threads, each layer pulled its own way
+        vec3 w=u+.34*sin(u.yzx*4.3+1.)+.2*sin(u.zxy*8.1+2.)+.05*sin(u.yxz*23.);float top=0.;vec3 tn=vec3(0.);
+        for(int i=0;i<9;i++){float f=float(i);vec3 d=normalize(vec3(h11(f*3.1+.7),h11(f*7.7+.3),h11(f*13.3+.9))-.5);float o=dot(w,d)*(15.+9.*h11(f*2.3))*F+f,id=floor(o),q=abs(fract(o)-.5)*2.,h=(1.-smoothstep(.25,.95,q))*(.3+.7*h11(f*17.+id))*(.65+.35*sin(dot(u,d.zxy)*6.+id*2.));if(h>top){top=h;tn=d*(fract(o)-.5);T=normalize(mat3(1.)*cross(d,u)+1e-4);}}
+        float near=1.-smoothstep(.0012,.0045,px*F);ao=mix(.42,.05+.95*top,near)*smoothstep(.086,.108,R);n=normalize(n+tn*1.5*near);a*=mix(.8,.6+.42*top,near);T=normalize(T-n*dot(T,n));
+      }else{float ph=fract(vS)*7.,x=dot(vL,normalize(vT+1e-5))*900.+ph*4.,f=1.-smoothstep(.7,2.4,fwidth(x));tw=sin(x)*f;a*=1.-.13*(.5-.5*tw);n=normalize(n+T*tw*.2);ao=mix(.4,1.,smoothstep(.092,.11,R));}
+      a*=.9+.16*vn(vL.xy*60.+vL.z*40.);float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(a*mix(.55,1.,ao),n,vP,sh,ao);
+      vec3 h=normalize(uSun+v);float s1=pow(sqrt(max(0.,1.-pow(dot(T,h),2.))),70.),rim=1.-abs(dot(n,v));col+=uSunCol*sh*s1*ao*(.12+.2*max(0.,tw))*step(0.,dot(n,uSun)+.2);
+      col+=a*uSunCol*sh*pow(max(dot(-v,uSun),0.),3.)*.3*rim;col+=a*uSunCol*sh*.05*smoothstep(-.7,.2,dot(n,uSun));col+=skyBase(reflect(-v,n))*pow(clamp(rim,0.,1.),3.)*.22*ao;
+      col+=a*(.02+.06*uNight)*ao;col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide });
+}

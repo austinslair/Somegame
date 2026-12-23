@@ -44,7 +44,8 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 | Zip along a line | | | yank your arm; strength is a setting |
 | Zip to a point | E | left trigger | |
 | Stand on a wall | Space facing it | A facing it | A beside it |
-| Run along a wall | Hold Space as you reach it. Look up, along or down to steer, let go to jump off | Hold A | Hold A |
+| Run along a wall | Swing into it, or hold Space as you reach it. Look up, along or down to steer. Let go of the web to jump off | Swing into it, or hold A | Swing into it, or hold A |
+| Sling with a strung web | Carry something onto the line with F, back away, F or click to let go | Same | Hold a thing against the line, step back, open your hand |
 | Hold on and climb | | | grip the building |
 | Jump, glide | Space, hold. Look down for speed, up to climb | A, hold | A, hold. Arms wide, tip them to turn |
 | Reel a web in or out | | | with a web out, right stick up or down |

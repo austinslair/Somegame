@@ -1,4 +1,5 @@
 // Movement: running, wall-running, two-line swinging, zipping, gliding, diving. Plain numbers only, so it is testable in Node.
+import { strung, rest, along, dip, put, free } from './strand.js';
 import { isLand } from './city.js';
 const G = 18.5, R = .4, H = 1.78, STEP = .65, BR = .17, UP = { x: 0, y: 1, z: 0 };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
@@ -138,10 +139,10 @@ export class Player {
   }
   // ---- running along a wall, for as long as the button is held. Your speed comes with you, and where you look is where you go
   get running() { return !!(this.stick && this.wr); }
-  #runOn(i, dt) {
+  #runOn(i, dt, auto = false) {
     const v = this.vel, sw = this.swinging, s = this.speed; if (this.webbed) { this.webbed.t += dt; if (!sw || this.grounded) this.webbed = null; else if (this.webbed.t < .5) return false; } if (this.wrT > 0 || this.wrOff || this.grounded || i.climb || i.flip || !i.look3 || !sw && (s < 3 || this.air < .2)) return false;
-    const h = this.wallNear(i); if (!h || this.webbed && v.x * h.nx + v.z * h.nz > -2) return false; const L = i.look3; if (!sw && v.x * h.nx + v.z * h.nz > -.5 && L.x * h.nx + L.z * h.nz > -.3) return false;
-    const tx = -h.nz, tz = h.nx, t = v.x * tx + v.z * tz; this.stickTo(h, true); this.wr = { t: 0, s: Math.max(11, Math.min(26, s)), side: Math.abs(t) > 3 ? Math.sign(t) : 0 };
+    const h = this.wallNear(i, auto ? .95 : 1.35); if (!h || auto && v.x * h.nx + v.z * h.nz > -1 || this.webbed && v.x * h.nx + v.z * h.nz > -2) return false; const L = i.look3; if (!sw && v.x * h.nx + v.z * h.nz > -.5 && L.x * h.nx + L.z * h.nz > -.3) return false;
+    const tx = -h.nz, tz = h.nx, t = v.x * tx + v.z * tz; this.stickTo(h, true); this.wr = { t: 0, s: Math.max(11, Math.min(26, s)), side: Math.abs(t) > 3 ? Math.sign(t) : 0, auto };
     const q = Math.hypot(t, v.y) || 1; this.wv = { x: tx * t, y: v.y, z: tz * t }; if (q < this.wr.s * .5) this.wv.y = this.wr.s * .6; return true;
   }
   #steer(dt, i, n) { // look along the wall to run along it, up to climb it, down to come down it; square on to it, you carry on the way you were going, or up
@@ -155,7 +156,7 @@ export class Player {
     let n = this.stick; const w = this.wv, p = this.pos, L = i.look3, U = i.up3 || { x: 0, y: 1, z: 0 }, c = this.city, face = -(L.x * n.x + L.y * n.y + L.z * n.z);
     let fx = L.x + U.x * face, fy = L.y + U.y * face, fz = L.z + U.z * face, d = fx * n.x + fy * n.y + fz * n.z; fx -= n.x * d; fy -= n.y * d; fz -= n.z * d; d = len3(fx, fy, fz) || 1; fx /= d; fy /= d; fz /= d; const rx = fy * n.z - fz * n.y, ry = fz * n.x - fx * n.z, rz = fx * n.y - fy * n.x;
     if (this.wr && i.climb) { this.wr = null; this.turnN++; }
-    if (this.wr && !i.glide) { if (this.wr.t < .22) { this.wr = null; this.turnN++; if (!i.hands) this.drop(); } else { this.emit('jump'); return this.leave(n.x * 5.5 + w.x, w.y * .8 + 4.5, n.z * 5.5 + w.z); } }   // a tap still just stands you on the wall
+    if (this.wr && i.glide) this.wr.auto = false; if (this.wr && !i.glide && !(this.wr.auto && this.swinging)) { if (this.wr.t < .22 && !this.wr.auto) { this.wr = null; this.turnN++; } else { this.emit('jump'); return this.leave(n.x * 5.5 + w.x, w.y * .8 + 4.5, n.z * 5.5 + w.z); } }   // a tap still just stands you on the wall
     if (this.wr) this.#steer(dt, i, n); else {
     const mag = Math.min(1, Math.hypot(i.sx, i.sy)), top = 12.5, k = 1 - Math.exp(-dt * (mag > .1 ? 8 : 13)); w.x += ((fx * i.sy + rx * i.sx) * top - w.x) * k; w.y += ((fy * i.sy + ry * i.sx) * top - w.y) * k; w.z += ((fz * i.sy + rz * i.sx) * top - w.z) * k; }
     if (i.climb) { const q = i.climb, e = q.x * n.x + q.y * n.y + q.z * n.z; w.x = q.x - n.x * e; w.y = q.y - n.y * e; w.z = q.z - n.z * e; }   // hand over hand along the wall
@@ -165,7 +166,7 @@ export class Player {
     if (i.hands && i.wind > 0) { const L = this.lines.find((l, q) => l.on && l.bond && !l.body && i.hands[q]); if (L) { const x = L.ax - p.x, y = L.ay - p.y - 1, z = L.az - p.z, D = len3(x, y, z) || 1; this.webbed = { t: 0 }; return this.leave(x / D * 7 + n.x * 4, y / D * 7 + 1.5, z / D * 7 + n.z * 4); } }   // wind in and the web lifts you off the wall
     // a web from each hand and you are the stone, on a wall as on the ground
     const pair = i.hands && !this.wr && this.lines.every((l, q) => l.on && l.bond && !l.body && i.hands[l.by ?? q]); if (pair) { for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); l.len = l.max = len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z); } this.#draw(dt, i); if (!this.stick) return; const k = 1 - .8 * (this.sl?.c || 0); w.x *= k ** (dt * 9); w.y *= k ** (dt * 9); w.z *= k ** (dt * 9); } else if (this.sl) this.sl = null;
-    if (i.hands && !pair) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; if (i.wind < 0) this.reel(l, i.wind, dt, 0, 0, 0, l.len); if (this.wr && l.bond && !l.kept && l.t > .12) { this.webbed = { t: 0 }; this.emit('jump'); this.leave(n.x * 6 + w.x, Math.max(2, w.y * .8 + 3), n.z * 6 + w.z); l.len = l.max = Math.max(3, len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z)); return; } this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = l.max = D; l.tension = l.kept ? 5 : 0; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
+    if (i.hands && !pair) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; if (i.wind < 0) this.reel(l, i.wind, dt, 0, 0, 0, l.len); if (this.wr && l.bond && !l.kept && l.t > .12) { this.webbed = { t: 0 }; this.emit('jump'); this.leave(n.x * 6 + w.x, Math.max(2, w.y * .8 + 3), n.z * 6 + w.z); l.len = l.max = Math.max(3, len3(l.ax - p.x - h.x, l.ay - p.y - h.y, l.az - p.z - h.z)); return; } this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = l.max = D; l.tension = l.kept ? 5 : 0; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > (l.kept ? 2.8 : 1.6)) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
     let left = len3(w.x, w.y, w.z) * dt; const steps = Math.max(1, Math.ceil(left / .14)); left /= steps;
     for (let q = 0; q < steps; q++) {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
@@ -192,12 +193,13 @@ export class Player {
   // a web in flight holds nothing yet: it pays out as it goes, and bites when it gets there
   #fly(dt) { for (let q = 0; q < 2; q++) { const l = this.lines[q]; if (l.on && l.by == null && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) this.emit('bond', q); } } }
   update(dt, i) {
-    this.#fly(dt);
+    this.#fly(dt); this.#sway(dt);
     this.crawling = !this.stick && this.city.crawl(this.pos); if (!i.hands) { if (this.crawling) { if (this.body.L > .73) this.tilt(UP, .72); } else if (this.body.L < .9) this.tilt(UP, H); }
     this.hurtT += dt; this.dodge = Math.max(0, this.dodge - dt); this.wallT -= dt; this.wrT = Math.max(0, (this.wrT || 0) - dt); if (!i.glide) this.wrOff = false;
     if (this.hurtT > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 14);
-    if (i.glide && !this.stick && !this.zip && !this.fl && this.#runOn(i, dt)) { i.jump = false; return; }
-    if (i.jump && !this.stick && !this.zip && !this.fl && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h); return; } }
+    const swung = !i.glide && this.speed > 7.5 && this.air > .12 && this.lines.some(l => l.on && l.bond && !l.loose && !l.body);   // swing into a wall with a web in your hand and your feet take over
+    if ((i.glide || swung) && !this.stick && !this.zip && !this.fl && this.#runOn(i, dt, swung)) { i.jump = false; return; }
+    if (i.jump && !this.stick && !this.zip && !this.fl && i.look3) { const h = this.wallNear(i, i.hands ? 1.35 : .85); if (h && (i.hands || -(h.nx * (i.mx || i.look3.x) + h.nz * (i.mz || i.look3.z)) > .35)) { i.jump = false; this.stickTo(h, true); return; } }
     if (this.fl) { this.hands = i.hands || this.hands; return this.#fling(dt); }
     if (this.keepN && (this.grounded || this.zip)) this.upright();
     if (this.stick) return this.#onWall(dt, i);   // gripping keeps you standing as you are
@@ -213,7 +215,7 @@ export class Player {
     if (this.dodge > .28) { /* keep dash velocity */ }
     else if (this.grounded) {
       this.sliding = false; if (this.body.L < 1.7 && !this.crawling) this.tilt(UP, H); const top = 15 * mag * (this.stair ? .45 : 1), k = 1 - Math.exp(-dt * (W ? 7 : 11)); v.x += (i.mx * (this.stair ? 6.8 : 15) - v.x) * k; v.z += (i.mz * (this.stair ? 6.8 : 15) - v.z) * k; this.state = W && top > 1 ? 'run' : 'idle';
-      if (i.jump) { v.y = 12.2; this.grounded = false; this.emit('jump'); }
+      if (i.jump) { v.y = 12.2 + this.pop; this.grounded = false; this.emit('jump'); }
     } else {
       this.air += dt;
       const wallrun = this.wallT > 0 && this.wall && -(i.mx * this.wall.x + i.mz * this.wall.z) > .3 && !(i.reel && (i.reel[0] || i.reel[1]));
@@ -263,7 +265,7 @@ export class Player {
     else if (this.grounded && !i.jump && i.flip && (this.body.u.y < .85 || i.slide)) this.#slide(dt, i, W);
     else if (this.grounded) {
       this.sliding = false; const s = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * (s > 9 ? 1.5 : W ? 9 : 12)); const go = this.stair ? 3.6 : 6.5; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; this.state = W ? 'run' : 'idle'; // fast landings slide
-      if (i.jump) { v.y = 9.5; this.grounded = false; this.emit('jump'); }
+      if (i.jump) { v.y = 9.5 + this.pop; this.grounded = false; this.emit('jump'); }
     } else if (i.glide && !sw && this.air > .22) { this.air += dt; this.#glide(dt, i, W); }
     else {
       this.air += dt; this.state = sw ? 'swing' : i.dive ? 'dive' : 'air'; v.y -= (i.dive && !sw ? 24 : sw ? 14.5 : v.y > 0 ? 12.5 : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * Math.min(1, dt * 1.5);   // light on the way up, lighter on the way down
@@ -407,10 +409,24 @@ export class Player {
       });
       if (!hit) break;
     }
-    this.wire = null; if (v.y <= .5 && this.cables) for (const c of this.cables) {   // stand on, walk or ride a line you have strung
-      if (c.a.b || c.b.b) continue; const A = c.a, B = c.b, x = B.x - A.x, z = B.z - A.z, L = x * x + z * z; if (L < 1) continue; const t = ((p.x - A.x) * x + (p.z - A.z) * z) / L; if (t < .01 || t > .99) continue; const qx = A.x + x * t, qz = A.z + z * t, y = A.y + (B.y - A.y) * t - c.sag * 4 * t * (1 - t), d = Math.hypot(p.x - qx, p.z - qz); if (d > .45 || p.y > y + .02 || p.y < y - .75) continue;
-      p.y = y; v.y = 0; p.x += (qx - p.x) * .25; p.z += (qz - p.z) * .25; this.grounded = true; this.wire = c; const h = Math.sqrt(L), g = (B.y - A.y) / h; if (Math.abs(g) > .14) { v.x -= x / h * g * .28; v.z -= z / h * g * .28; } }
+    this.#line();
     if (p.y < 0 && p.y > -2.5 && isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; this.grounded = true; }
+  }
+  // ---- standing on a strung web. It takes your weight: it dips under you, dips again at every step, sways, and gives back a hard landing
+  #line() {
+    const p = this.pos, v = this.vel; this.wire = null; if (v.y > .5 || !this.cables) return; const at = c => { const A = c.a, x = c.b.x - A.x, z = c.b.z - A.z, L = x * x + z * z; return L < 1 ? null : { t: ((p.x - A.x) * x + (p.z - A.z) * z) / L, x, z, L }; };
+    let R = this.ride, h = null; if (R && this.cables.includes(R.c)) { h = at(R.c); const q = h && rest(R.c, h.t); if (!h || h.t < .01 || h.t > .99 || Math.hypot(p.x - q.x - R.l.d[0], p.z - q.z - R.l.d[2]) > .6 || this.grounded && p.y > q.y + R.l.d[1] + .02) h = null; }
+    if (!h) { this.#off(); R = null; for (const c of this.cables) { if (!strung(c)) continue; const o = at(c); if (!o || o.t < .01 || o.t > .99) continue; const q = along(c, o.t); if (Math.hypot(p.x - q.x, p.z - q.z) > .45 || p.y > q.y + .02 || p.y < q.y - (this.grounded ? .3 : .75)) continue; h = o; const y = rest(c, o.t).y; R = this.ride = { c, l: put(c, { u: o.t, d: [0, p.y - y, 0], v: [0, Math.max(-13, v.y), 0], who: this }), s: 0, n: 1 }; if (v.y < -3) this.emit('wire', -v.y); break; } }
+    if (!R) return; const { c, l } = R, q = rest(c, h.t); l.u = h.t; p.y = q.y + l.d[1]; v.y = 0; p.x += (q.x + l.d[0] - p.x) * .25; p.z += (q.z + l.d[2] - p.z) * .25; this.grounded = true; this.wire = c; const H = Math.sqrt(h.L), g = (c.b.y - c.a.y) / H; if (Math.abs(g) > .14) { v.x -= h.x / H * g * .28; v.z -= h.z / H * g * .28; }
+  }
+  #off() { const R = this.ride; if (R) { free(R.l); this.ride = null; } }
+  // what the line has ready to give you if you jump now
+  get pop() { return this.ride ? Math.max(0, this.ride.l.v[1]) * .9 : 0; }
+  #sway(dt) {
+    const R = this.ride; if (!R) return; if (this.wire !== R.c || !R.c.loads?.includes(R.l)) return this.#off(); const { c, l } = R, s = Math.hypot(this.vel.x, this.vel.z), D = dip(c, l.u), w = Math.max(4.2, Math.min(9, Math.sqrt(15 / D))), n = Math.max(1, Math.ceil(dt / .01)), h = dt / n, x = c.b.x - c.a.x, z = c.b.z - c.a.z, L = Math.hypot(x, z), nx = -z / L, nz = x / L, room = Math.min(1, D * 3);
+    if (s > .5) { R.s += s * dt / .8; if (R.s > 1) { R.s %= 1; R.n = -R.n; l.v[1] -= Math.min(.9, .25 + s * .07) * room; l.v[0] += nx * R.n * .3 * room; l.v[2] += nz * R.n * .3 * room; c.hit = { u: l.u, v: [0, -1.5, 0] }; } }
+    for (let k = 0; k < n; k++) { l.v[1] += (w * w * (-D - l.d[1]) - .44 * w * l.v[1]) * h; l.d[1] += l.v[1] * h; for (const i of [0, 2]) { l.v[i] += (-15 * l.d[i] - 1.1 * l.v[i]) * h; l.d[i] = Math.max(-.16, Math.min(.16, l.d[i] + l.v[i] * h)); } }
+    if (l.v[1] > 2.6 && l.d[1] > -.03) { this.vel.y = l.v[1]; this.grounded = false; this.wire = null; this.emit('wire', l.v[1]); this.#off(); }   // thrown clear
   }
   hurt(n) { if (this.dodge > 0 || this.hurtT < .35) return false; this.hp -= n; this.hurtT = 0; this.emit('hurt', n); if (this.hp <= 0) { this.hp = this.maxHp; this.emit('down'); } return true; }
 }
