@@ -28,3 +28,9 @@ test('the sashes: up and down with your hand, stay where they are left, and open
     y = w.bar; assert.ok(w.grab(1, x, y, q.z)); steps(w, p, 1, idle, t => w.hold(1, x, y + t, q.z)); w.release(1); steps(w, p, .5); assert.equal(w.a, 1); assert.ok(q.open);
     y = w.bar; w.grab(1, x, y, q.z); steps(w, p, 1, idle, t => w.hold(1, x, y - t, q.z)); w.release(1); steps(w, p, .5); assert.equal(w.a, 0); assert.ok(!q.open); }
 });
+test('locked is locked: the handle, a shove and the use key all fail until the bolt is turned back', () => {
+  const said = [], d = new Door(city, k => said.push(k)), p = new Player(city), b = [d.x + d.bs, d.by, d.z + .06]; p.place(2409.3, .35, -125); assert.ok(d.grab(0, ...b, 0)); d.update(.05, p); d.release(0); assert.ok(d.locked, 'a quick squeeze');
+  d.toggle(); const g = d.at(d.hs, .085); assert.ok(d.grab(0, g.x, d.hy, g.z)); steps(d, p, .3, idle, () => d.hold(0, g.x, d.hy, g.z - .3)); d.release(0); d.touch({}, d.x + 1, 1.3, d.z + .1, dt, 0, -3); assert.ok(d.shut && d.a === 0 && said.filter(k => k === 'stuck').length === 2);
+  d.grab(0, ...b, .1); assert.ok(d.hold(0, ...b, .9)); assert.ok(!d.locked, 'a turn of the wrist'); d.update(dt, p); d.release(0); assert.ok(!d.locked); d.toggle(); steps(d, p, .5); assert.ok(!d.shut && !d.lock(true), 'no bolting an open door'); d.goal = 0; steps(d, p, 3); assert.ok(d.shut);
+  const i = city.windows.findIndex(w => w.sash), w = new Sash(city, i); assert.equal(w.grab(0, w.cx, w.cy, w.q.z + .1), null, 'not from outside'); assert.ok(w.grab(0, w.cx, w.cy, w.q.z - .05)); w.update(dt); w.release(0); assert.ok(w.locked); w.toggle(); steps(w, p, .5); assert.equal(w.a, 0); w.lock(false); w.toggle(); steps(w, p, 2); assert.equal(w.a, 1); w.goal = 0; steps(w, p, 2);
+});

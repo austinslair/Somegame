@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { gloveGeometry, thumbOver } from './shapes.js';
 import { Panel } from './ui.js';
 import { holdPhone } from './phone.js';
-import { surface, reach, basis } from './bodies.js';
+import { surface, basis } from './bodies.js';
 import { gripAt, seat, conform, fingerPoint } from './grip.js';
 const V = () => new THREE.Vector3(), a = V(), b = V(), d = V(), q = new THREE.Quaternion();
 const PALM = .0215, THUMB = .45, FIST = V(); { const t = V(); let n = 0; for (const f of [1, 2]) for (const s of [1, -1]) for (let u = 0; u <= 1.001; u += .1) { fingerPoint(f, u, .97, s, t); FIST.y += t.y; FIST.z += t.z; n++; } FIST.multiplyScalar(1 / n); FIST.x = 0; }
@@ -68,8 +68,8 @@ export class VR {
   #take(h) {
     const g = this.g, p = g.player, o = h.off, x = p.pos.x + o.x, y = p.pos.y + o.y, z = p.pos.z + o.z, other = this.hands.find(q => q !== h), l = other && p.lines[other.side];
     if (l?.on && other.off) { const A = [p.pos.x + other.off.x, p.pos.y + other.off.y, p.pos.z + other.off.z], D = [l.ax - A[0], l.ay - A[1], l.az - A[2]], n = Math.hypot(...D) || 1, t = ((x - A[0]) * D[0] + (y - A[1]) * D[1] + (z - A[2]) * D[2]) / n, d = Math.hypot(A[0] + D[0] / n * t - x, A[1] + D[1] / n * t - y, A[2] + D[2] / n * t - z); if (t > .02 && t < 1.8 && d < .3) { h.haul = other.side; h.bite = 0; h.cocked = true; p.grasp(other.side, h.side, t); return; } }
-    if ((h.fix = g.hinge(h.side, x, y, z))) return;
-    const b = g.bodies.near.find(b => b.alive && (!b.held || other?.hold === b) && Math.hypot(b.pos.x - x, b.pos.y - y, b.pos.z - z) < b.r * 1.8 + .24 && surface(b, x, y, z)[0] < .2); if (b) { h.hold = b; b.held = true; b.sleep = false; h.two = null; if (b.kind === 'web') g.net.claim(b); if (other) other.two = null; return; }
+    const S = this.#seen(h), roll = this.#roll(h); h.fd = { x: S.x - x, y: S.y - y, z: S.z - z }; if (!(h.fix = g.hinge(h.side, S.x, S.y, S.z, roll))) { h.fd = { x: 0, y: 0, z: 0 }; h.fix = g.hinge(h.side, x, y, z, roll); } if (h.fix) return;
+    const b = g.bodies.near.find(b => b.alive && (!b.held || other?.hold === b) && Math.hypot(b.pos.x - x, b.pos.y - y, b.pos.z - z) < b.r * 1.8 + .24 && surface(b, S.x, S.y, S.z)[0] < .15); if (b) { h.hold = b; b.held = true; b.sleep = false; h.two = null; if (b.kind === 'web') g.net.claim(b); if (other) other.two = null; return; }
     if (p.lines[h.side].on && !this.#reach(h)) { h.own = true; h.bite = 0; h.cocked = true; return; }   // nothing else in reach: close your fist on your own line
     const k = this.#reach(h); if (k) { h.climb = true; h.pin = null; h.found = k; }
   }
@@ -93,9 +93,9 @@ export class VR {
   }
   #hold(h, dt) { // it settles against your palm and turns with your wrist; let go mid-swing to throw it
     const g = this.g, p = g.player, b0 = h.hold, o2 = this.hands.find(o => o !== h && o.hold === b0); if (o2) { if (h.side) this.#both(h, o2, dt); return; } h.c.getWorldPosition(a); this.#turn(h, q); const P = V().set(0, -1, 0).applyQuaternion(q), F = V().set(0, 0, -1).applyQuaternion(q);
-    if (b0 !== h.heldB) { h.heldB = b0; h.hq = q.clone().invert().multiply(new THREE.Quaternion(...b0.q || [0, 0, 0, 1])); h.hs = 0; h.from = V().set(b0.pos.x, b0.pos.y, b0.pos.z).sub(a); if (b0.kind === 'crate') { // turn the nearest face to the palm
-        const m = new THREE.Matrix4().makeRotationFromQuaternion(h.hq), x = [0, 1, 2].map(i => V().setFromMatrixColumn(m, i)), k = x.map(v => Math.abs(v.y)).indexOf(Math.max(...x.map(v => Math.abs(v.y)))), t = V().set(0, Math.sign(x[k].y) || 1, 0); h.hq.premultiply(new THREE.Quaternion().setFromUnitVectors(x[k].normalize(), t)); } }
-    h.hs = Math.min(1, h.hs + dt * 6); const e = h.hs * h.hs * (3 - 2 * h.hs), to = P.multiplyScalar((b0.q?.length ? reach({ kind: b0.kind, r: b0.r, R: basis({ q: q.clone().multiply(h.hq).toArray() }) }, -P.x, -P.y, -P.z) : b0.r) + .036).addScaledVector(F, .045); to.lerpVectors(h.from, to, e); if (b0.q?.length) { const w = q.clone().multiply(h.hq); b0.q = new THREE.Quaternion(...b0.q).slerp(w, Math.max(e, .25)).toArray(); }
+    if (b0 !== h.heldB) { h.heldB = b0; h.hs = 0; h.hq = q.clone().invert().multiply(new THREE.Quaternion(...b0.q || [0, 0, 0, 1])); h.from = V().set(b0.pos.x, b0.pos.y, b0.pos.z).sub(a); h.hp = null;
+      if (b0.kind !== 'web' && b0.q) { const A = this.#seen(h), S = surface(b0, A.x, A.y, A.z), k = S[0] - .034; h.hp = h.from.clone().add(V().set(S[1], S[2], S[3]).multiplyScalar(k)).applyQuaternion(q.clone().invert()); h.from.applyQuaternion(q.clone().invert()); } }   // you hold it by the bit you took hold of; it only closes the last gap to your palm
+    h.hs = Math.min(1, h.hs + dt * 6); const e = h.hs * h.hs * (3 - 2 * h.hs), to = V(); if (h.hp) { to.lerpVectors(h.from, h.hp, e).applyQuaternion(q); b0.q = q.clone().multiply(h.hq).toArray(); } else { to.copy(P).multiplyScalar(b0.r + .036).addScaledVector(F, .045); to.lerpVectors(h.from, to.clone(), e); if (b0.q?.length) b0.q = new THREE.Quaternion(...b0.q).slerp(q.clone().multiply(h.hq), Math.max(e, .25)).toArray(); }
     b0.pos.x = a.x + to.x; b0.pos.y = a.y + to.y; b0.pos.z = a.z + to.z; const k = Math.min(1.9, 1 + 8 / (b0.m + 4)); h.toss ||= V(); h.toss.lerp(h.w, Math.min(1, dt * 22)); b0.vel.x = h.toss.x * k + p.vel.x; b0.vel.y = h.toss.y * k + p.vel.y; b0.vel.z = h.toss.z * k + p.vel.z;
   }
   // the far end of a web, as something to tie to
@@ -114,9 +114,13 @@ export class VR {
   #tie(h) { // press the stick with a line out: tie its far end to whatever this hand points at
     const g = this.g, l = g.player.lines[h.side], r = this.cast(h); if (!r) return; const from = l.track && l.body ? { b: l.track, on: l.at } : { x: l.x, y: l.y, z: l.z, n: l.n }, to = r.foe ? (r.foe.mass >= 1e6 || r.foe === l.track ? null : { b: r.foe }) : { x: r.x, y: r.y, z: r.z, n: { x: r.nx || 0, y: r.ny || 0, z: r.nz || 0 } }; if (!to) return; g.tieBetween(from, to); l.on = l.vr = false; l.track = l.body = null; h.want = 0; this.haptic(h.side, 1, 90);
   }
-  #reach(h) { const p = this.g.player.pos, o = h.off; return gripAt(this.g.city, this.g.bodies.cables, V().set(p.x + o.x, p.y + o.y, p.z + o.z), this.g.camera.getWorldPosition(b), .3); }
+  #reach(h) { const at = this.#seen(h), k = gripAt(this.g.city, this.g.bodies.cables, at, this.g.camera.getWorldPosition(b), .22), t = h.tp; if (k?.kind === 'flat' && h.touched && t?.n && Math.hypot(t.x - at.x, t.y - at.y, t.z - at.z) < .12) { k.p.set(t.x - t.n.x * .034, t.y - t.n.y * .034, t.z - t.n.z * .034); k.n.set(t.n.x, t.n.y, t.n.z); } return k; }   // a palm already on the wall holds on right there
+  // where the glove you can see is, which is not always where the controller is: it stops at walls
+  #seen(h) { const p = this.g.player.pos, v = V().set(p.x + h.off.x, p.y + h.off.y, p.z + h.off.z); return h.ease && h.fresh && h.ease.length() < .7 ? v.add(h.ease) : v; }
   #touching(h) { return !!this.#reach(h); }
   // how the glove is turned on the controller: thumb up and palm in
+  // how far the wrist is rolled, for bolts and catches
+  #roll(h) { const r = V().set(1, 0, 0).applyQuaternion(h.c.quaternion); return Math.atan2(r.y, Math.hypot(r.x, r.z) * Math.sign(V().set(0, 1, 0).applyQuaternion(h.c.quaternion).y || 1)); }
   #turn(h, out) { const s = h.side ? 1 : -1; h.c.getWorldQuaternion(out); return out.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.g.set.vrHand * Math.PI / 180, 0, -s * Math.PI / 2, 'XYZ'))); }
   update(dt, inp) {
     const g = this.g, p = g.player, cam = g.camera; let mx = 0, my = 0; const haul = [0, 0], yank = [0, 0], hs = [null, null], fwd = cam.getWorldDirection(V()); inp.useHeld = false; let climb = null; const swap = g.set.vrCast === 1;
@@ -124,7 +128,7 @@ export class VR {
     for (const h of this.hands) {
       const gp = h.src?.gamepad; if (!gp) continue; const B = i => !!gp.buttons[i]?.pressed, E = (k, v) => { const o = h.b[k]; h.b[k] = v; return v && !o; }, ax = gp.axes.length > 2 ? gp.axes[2] : gp.axes[0] || 0, ay = gp.axes.length > 2 ? gp.axes[3] : gp.axes[1] || 0, i = h.side;
       const trigger = B(0), rawGrip = B(1), Gr = E('g', rawGrip); this.#pocket(h, rawGrip, Gr); this.#mask(h, rawGrip, Gr); const grip = rawGrip && !h.grab; this.#track(h, dt); hs[i] = h.off; h.hitT -= dt;
-      h.gT = rawGrip ? (h.gT || 0) + dt : 0; if (Gr) h.used = false; if (h.fix && (!rawGrip || !h.fix.hold(h.side, p.pos.x + h.off.x, p.pos.y + h.off.y, p.pos.z + h.off.z))) { h.fix.release(h.side); h.fix = null; h.used = true; this.haptic(i, .3, 30); }
+      h.gT = rawGrip ? (h.gT || 0) + dt : 0; if (Gr) h.used = false; if (h.fix && (!rawGrip || !h.fix.hold(h.side, p.pos.x + h.off.x + h.fd.x, p.pos.y + h.off.y + h.fd.y, p.pos.z + h.off.z + h.fd.z, this.#roll(h)))) { h.fix.release(h.side); h.fix = null; h.used = true; this.haptic(i, .3, 30); }
       if (h.own && !rawGrip && p.lines[i].on && B(0) && !swap) { h.own = false; h.used = true; }   // trigger still down: it stays shot
       if (h.own && p.lines[i].on) { const l = p.lines[i], x = l.ax - p.pos.x - h.off.x, y = l.ay - p.pos.y - h.off.y, z = l.az - p.pos.z - h.off.z, pull = -(h.raw.x * x + h.raw.y * y + h.raw.z * z) / (Math.hypot(x, y, z) || 1); if (pull < .5) h.cocked = true; else if (h.cocked && pull > (l.cl > 0 || l.tail > .1 ? 3.4 : 1.6)) { h.cocked = false; yank[i] = pull; this.haptic(i, 1, 90); } }
       if (h.own && (!rawGrip || !p.lines[i].on)) { if (p.lines[i].on && !this.#give(i) && !this.#stickEnd(h, i)) p.letGo(i); h.own = false; h.used = true; this.haptic(i, .3, 30); }
@@ -195,7 +199,7 @@ export class VR {
   // The hand you see. It sits thumb-up with the palm turned in, the way you hold a controller, and it is solid: it stops at walls,
   // lays its palm flat on them, folds its fingers when they run into something, closes round what it holds, and is dragged by a loaded line.
   #pose(h, dt) {
-    const g = this.g, p = g.player, s = h.side ? 1 : -1, l = p.lines[h.side], T = h.at ||= V(), Q = h.rot ||= new THREE.Quaternion(), goal = V(), rot = new THREE.Quaternion(), eye = g.camera.getWorldPosition(V()); h.c.getWorldPosition(goal); this.#turn(h, rot);
+    const g = this.g, p = g.player, s = h.side ? 1 : -1, l = p.lines[h.side], T = h.at ||= V(), Q = h.rot ||= new THREE.Quaternion(), goal = V(), rot = new THREE.Quaternion(), eye = g.camera.getWorldPosition(V()), was = V().set(0, 0, -1).applyQuaternion(Q); h.c.getWorldPosition(goal); this.#turn(h, rot);
     const F = V().set(0, 0, -1).applyQuaternion(rot), P = V().set(0, -1, 0).applyQuaternion(rot), ray = (o, v, d) => g.city.ray(o.x, o.y, o.z, v.x, v.y, v.z, d); let touch = null, flat = 0, fold = 0, deep = 0;
     const ball = h.hold?.kind === 'web' ? h.hold : null, pair = ball && this.hands.every(o => o.hold === ball), seatO = ball && V().set(0, -(ball.r + PALM), -.05 + .024 * Math.min(1, ball.r / .1));
     if (ball) { // the palm lies on it and the fingers close round it. Between two hands it sits in the middle and both palms turn to face it
@@ -203,12 +207,12 @@ export class VR {
       h.pin = null; } else if (h.fix) { // closed round a handle or a sash rail: the hand goes where the thing goes, your wrist still turns a little
       const k = h.fix.grip(), K = h.fixK ||= { kind: 'bar', p: V(), dir: V(), n: V() }, tw = rot.clone(); K.p.set(...k.p); K.dir.set(...k.dir); K.n.set(...k.n); seat(K, F, s, goal, rot); rot.slerp(tw, .16); h.pin = null; } else
     if (h.climb) { // it bites where you took hold; the wrist is still yours to turn, and past a hand's breadth it slides over the surface after you
-      const hold = k => { seat(k, F, s, (h.pin.p ||= V()), (h.pin.r ||= new THREE.Quaternion())); h.pin.k = k; h.pin.fit = null; };
-      if (!h.pin) { h.pin = { o: V(), c: rot.clone(), t: 0 }; hold(h.found || gripAt(g.city, g.bodies.cables, goal, eye, .5) || { kind: 'flat', p: goal.clone(), n: V().copy(P).negate() }); h.found = null; h.pin.o.copy(goal).sub(h.pin.p); }
+      const hold = (k, f = F) => { seat(k, f, s, (h.pin.p ||= V()), (h.pin.r ||= new THREE.Quaternion())); h.pin.k = k; h.pin.fit = null; };
+      if (!h.pin) { h.pin = { o: V(), c: rot.clone(), t: 0 }; hold(h.found || gripAt(g.city, g.bodies.cables, this.#seen(h), eye, .24) || { kind: 'flat', p: this.#seen(h), n: V().copy(P).negate() }, was); h.found = null; h.pin.o.copy(goal).sub(h.pin.p); }
       const pin = h.pin, k = pin.k, m = V().copy(goal).sub(pin.p).sub(pin.o); pin.t += dt; const along = k.kind === 'ledge' ? V(-k.n.z, 0, k.n.x).set(-k.n.z, 0, k.n.x) : k.kind === 'bar' ? k.dir : null; if (along) m.copy(V().copy(along).multiplyScalar(m.dot(along))); else m.addScaledVector(k.n, -m.dot(k.n));
-      const L = m.length(), room = .06; if (L > room) { m.multiplyScalar((L - room) / L); const was = pin.p.clone(), to = gripAt(g.city, g.bodies.cables, V().copy(k.p).add(m), eye, .2); if (to && to.kind === k.kind) { const o = pin.o.clone(); hold(to); pin.o.copy(o); if (pin.p.distanceTo(was) > .35) pin.p.copy(was); } m.clampLength(0, room); }
+      const L = m.length(), room = .24; if (L > room) { m.multiplyScalar((L - room) / L); const was = pin.p.clone(), to = gripAt(g.city, g.bodies.cables, V().copy(k.p).add(m), eye, .2); if (to && to.kind === k.kind) { const o = pin.o.clone(); hold(to); pin.o.copy(o); if (pin.p.distanceTo(was) > .35) pin.p.copy(was); } } m.set(0, 0, 0);   // it stays exactly where you took hold until your arm is far past it
       // your own wrist still turns it, about half as far, so you can shift your grip
-      goal.copy(pin.p).add(m); const tw = rot.clone().multiply(pin.c.clone().invert()); rot.copy(pin.r).premultiply(new THREE.Quaternion().slerp(tw, k.kind === 'ledge' ? .22 : .45)); touch = null; flat = 0; }
+      goal.copy(pin.p).add(m); const tw = rot.clone().multiply(pin.c.clone().invert()); rot.copy(pin.r).premultiply(new THREE.Quaternion().slerp(tw, k.kind === 'ledge' ? .15 : .25)); touch = null; flat = 0; }
     else { h.pin = null; const door = g.doors[+(goal.x > 2419.6)], D = door.touch((h.leaf ||= [{}, {}])[door.i], goal.x, goal.y, goal.z, dt, h.w.x, h.w.z); h.push = D ? .2 : (h.push || 0) - dt; if (D) { goal.x = D.x; goal.z = D.z; touch = V().set(...D.n); flat = .8; } const q = V().copy(goal).sub(eye), d = q.length(); q.divideScalar(d || 1); const c = !D && d > .05 && ray(eye, q, d + .035); if (D) { /* on the leaf */ } else if (c && c.t < d + .03) { deep = d - c.t; touch = V().set(c.nx, c.ny, c.nz); goal.set(c.x, c.y, c.z).addScaledVector(touch, .03); } else { const c = ray(goal, P, .075); if (c) { touch = V().set(c.nx, c.ny, c.nz); goal.addScaledVector(touch, Math.max(0, .03 - c.t)); } } if (touch) flat = Math.min(.96, .55 + deep * 8 + Math.max(0, -P.dot(touch)) * .5); }
     if (touch && flat > 0) { // palm to the surface, fingers up it
       const f = V().copy(F).addScaledVector(V().set(0, 1, 0).applyQuaternion(this.q), h.climb ? .12 : .75); f.addScaledVector(touch, -f.dot(touch)); if (f.lengthSq() < .01) f.copy(F).addScaledVector(touch, .01 - F.dot(touch)); f.normalize(); const zz = f.clone().negate(), xx = V().crossVectors(touch, zz).normalize(); const lay = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, touch, zz)); rot.slerp(lay, flat); }

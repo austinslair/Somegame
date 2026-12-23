@@ -22,9 +22,9 @@ export function gripAt(city, cables, g, eye, R = .3) {
     const lo = [B[o], B[o + 1], B[o + 2]], hi = [B[o + 3], B[o + 4], B[o + 5]], p = [g.x, g.y, g.z], c = p.map((v, i) => Math.max(lo[i], Math.min(hi[i], v)));
     // the four upright faces: is there an edge at the top to hook over?
     for (const [i, s] of [[0, -1], [0, 1], [2, -1], [2, 1]]) {
-      const f = s > 0 ? hi[i] : lo[i], j = 2 - i, away = (p[i] - f) * s, e = i ? eye.z : eye.x; if (away < -.24 || away > R || (e - f) * s < -.12 || hi[j] - lo[j] < .12) continue; const top = hi[1], dy = p[1] - top; if (dy < -.26 || dy > .22 || p[j] < lo[j] - .06 || p[j] > hi[j] + .06) continue;
+      const f = s > 0 ? hi[i] : lo[i], j = 2 - i, away = (p[i] - f) * s, e = i ? eye.z : eye.x; if (away < (R < .25 ? -.12 : -.24) || away > R || (e - f) * s < -.12 || hi[j] - lo[j] < .12) continue; const top = hi[1], dy = p[1] - top; if (dy < (R < .25 ? -.13 : -.26) || dy > (R < .25 ? .15 : .22) || p[j] < lo[j] - .06 || p[j] > hi[j] + .06) continue;
       const q = c.slice(); q[i] = f; q[1] = top; const at = d => { const v = q.slice(); v[i] += d * s; return v; }, a = at(-.05), b = at(.05); if (!free(a[0], top + .06, a[2]) || !free(b[0], top + .06, b[2]) || !free(b[0], top - .05, b[2])) continue;
-      const d = hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - .16; if (d < bs) { bs = d; best = { kind: 'ledge', p: V(...q), n: V(i ? 0 : s, 0, i ? s : 0), top }; }
+      const d = hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - (R < .25 ? .06 : .16); if (d < bs) { bs = d; best = { kind: 'ledge', p: V(...q), n: V(i ? 0 : s, 0, i ? s : 0), top }; }
     }
     let n = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], d = hyp(...n); if (d < 1e-4) { let m = 1e9, k = 0, s = 1; for (let i = 0; i < 3; i++) for (const [t, w] of [[p[i] - lo[i], -1], [hi[i] - p[i], 1]]) if (t < m) { m = t; k = i; s = w; } n = [0, 0, 0]; n[k] = s; c[k] = s > 0 ? hi[k] : lo[k]; d = m > .3 ? 9 : .001; } else { const k = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs))); n = n.map((v, i) => i === k ? Math.sign(v) : 0); }
     if (d < bs) { bs = d; best = { kind: 'flat', p: V(...c), n: V(...n) }; }

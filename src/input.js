@@ -1,5 +1,5 @@
 // Keyboard + mouse, touch and gamepad all fill the same small state object.
-const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'swing', ShiftRight: 'swing', KeyE: 'zip', KeyJ: 'strike', KeyF: 'yank', KeyQ: 'pulse', KeyC: 'dive', KeyX: 'dodge', KeyR: 'use', KeyH: 'mask', KeyG: 'place', KeyV: 'sling', KeyT: 'tie', KeyM: 'map', KeyB: 'phone', KeyN: 'ball', KeyP: 'pause', Escape: 'pause' };
+const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'swing', ShiftRight: 'swing', KeyE: 'zip', KeyJ: 'strike', KeyF: 'yank', KeyQ: 'pulse', KeyC: 'dive', KeyX: 'dodge', KeyR: 'use', KeyH: 'mask', KeyG: 'place', KeyV: 'sling', KeyT: 'tie', KeyM: 'map', KeyB: 'phone', KeyN: 'ball', KeyL: 'lock', KeyP: 'pause', Escape: 'pause' };
 export class Input {
   constructor(el, ui) {
     this.el = el; this.down = {}; this.hit = {}; this.lx = 0; this.ly = 0; this.sx = 0; this.sy = 0; this.sens = 1; this.touch = false; this.lookT = 9; this.enabled = false; this.pad = {};

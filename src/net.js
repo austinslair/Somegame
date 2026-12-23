@@ -94,15 +94,15 @@ export class Net {
   // ---- doors, windows, the clock and tag
   #shared(f, p) {
     this.#hearBalls(f, p.b);
-    if (Array.isArray(p.d)) p.d.slice(0, 16).forEach(e => { if (!Array.isArray(e)) return; const [i, n, a] = e, h = this.hinges[i]; if (!h || !Number.isInteger(n) || n < 1 || n > 1e9 || !num(a, 2)) return; const held = h.o.held !== null; if (newer(n, f.peer, h.n, h.by) || n === h.n && f.peer === h.by) { if (held) { h.n = Math.max(h.n, n); return; } if (n !== h.n || h.a !== a) h.t = .6; h.n = n; h.by = f.peer; h.a = Math.max(0, Math.min(h.max, a)); } });
+    if (Array.isArray(p.d)) p.d.slice(0, 16).forEach(e => { if (!Array.isArray(e)) return; const [i, n, a, k] = e, h = this.hinges[i]; if (!h || !Number.isInteger(n) || n < 1 || n > 1e9 || !num(a, 2)) return; const held = h.o.held !== null; if (newer(n, f.peer, h.n, h.by) || n === h.n && f.peer === h.by) { if (held) { h.n = Math.max(h.n, n); return; } if (n !== h.n || h.a !== a) h.t = .6; h.n = n; h.by = f.peer; h.a = Math.max(0, Math.min(h.max, a)); if (k === 0 || k === 1) { h.o.locked = h.k = !!(k && h.a < .02); if (h.k && h.o.goal) h.o.goal = null; } } });
     const c = p.c; if (Array.isArray(c) && Number.isInteger(c[0]) && c[0] < 1e9 && num(c[1], 24) && c[1] >= 0 && (newer(c[0], f.peer, this.clock.n, this.clock.by || '') || c[0] === this.clock.n && f.peer === this.clock.by)) { this.clock.n = c[0]; this.clock.by = f.peer; if (!this.g.story.active && Math.abs(this.g.day.hour - c[1]) > .12) this.g.day.hour = c[1]; this.hour = this.g.day.hour; }
     const t = p.tag; if (t && Number.isInteger(t.n) && t.n < 1e9 && typeof t.it === 'string' && t.it.length < 40 && newer(t.n, f.peer, this.tagS.n, this.tagS.by || '')) this.#tagged({ n: t.n, it: t.it, by: f.peer });
   }
   #hingeSync(dt) {
-    if (!this.hinges.length) this.hinges = [...this.g.doors.map(o => ({ o, max: 1.62 })), ...this.g.win.filter(w => w.sash).map(w => ({ o: w.sash, max: 1 }))].map(h => ({ ...h, n: 0, by: '', a: 0, last: 0, t: 0 }));
+    if (!this.hinges.length) this.hinges = [...this.g.doors.map(o => ({ o, max: 1.62 })), ...this.g.win.filter(w => w.sash).map(w => ({ o: w.sash, max: 1 }))].map(h => ({ ...h, n: 0, by: '', a: 0, last: 0, t: 0, k: h.o.locked }));
     let send = false; for (const h of this.hinges) { const o = h.o, mine = o.held !== null || o.goal !== null; if (mine) h.t = 0;
       if (h.t > 0) { h.t -= dt; o.goal = null; if (o.shut && h.a > .02) o.unlatch(); const v = (h.a - o.a) * Math.min(1, dt * 14); if (!o.shut) { o.a += v; o.v = 0; } if (h.a < .02 && o.a < .03) { o.a = 0; h.t = 0; } h.last = o.a; continue; }
-      if (Math.abs(o.a - h.last) > .012 || h.last !== o.a && (o.a === 0 || o.a === h.max)) { if (h.by !== this.me) { h.n++; h.by = this.me; } h.last = h.a = o.a; send = true; } }
+      if (o.locked !== h.k || Math.abs(o.a - h.last) > .012 || h.last !== o.a && (o.a === 0 || o.a === h.max)) { if (h.by !== this.me) { h.n++; h.by = this.me; } h.last = h.a = o.a; h.k = o.locked; send = true; } }
     if (send) this.dirtyD = true;
   }
   #clockSync() {
@@ -126,7 +126,7 @@ export class Net {
     if (this.it === this.me && this.me && now() - this.tagS.at > 2500) for (const f of F) if (f.has && f.playing && Math.hypot(f.pos.x - p.x, f.pos.y - p.y, f.pos.z - p.z) < 2.3) { if (f.peer === this.tagS.by && now() - this.tagS.at < 9000) continue; this.#tag(f.peer); break; }
     if ((this.fives -= dt) < 0 && g.vr.on) for (const f of F) if (f.H?.root.visible && f.d < 4) for (const [i, w] of (g.vr.wrists || []).entries()) if (w) for (const j of [0, 1]) if (f.H.hand(j, this.hv ||= V()).distanceTo(w.p) < .17) { this.fives = .8; g.vr.haptic(i, .9, 70); g.sound.play('knock', .8); }
     // twenty times a second on the move, twice when nothing happens
-    const still = p.x === this.px && p.z === this.pz && p.y === this.py && !g.vr.on && !busy; if (this.soon) this.acc = 9; this.acc += dt; if (this.acc < (F.length ? still ? .5 : .05 : 1.5)) return; this.acc = 0; this.px = p.x; this.py = p.y; this.pz = p.z; const o = { g: this.#pose(), pl: g.playing ? 1 : 0 }; if (busy || this.soon || (this.bt = (this.bt || 0) + 1) % 8 === 0) o.b = this.#ballList(); this.soon = false; if (this.dirtyD) { this.dirtyD = false; o.d = this.hinges.map((h, i) => [i, h.n, r3(h.a), h.by]).filter(e => e[1] > 0 && e[3] === this.me).map(e => e.slice(0, 3)); } this.room.presence(o).catch(() => {});
+    const still = p.x === this.px && p.z === this.pz && p.y === this.py && !g.vr.on && !busy; if (this.soon) this.acc = 9; this.acc += dt; if (this.acc < (F.length ? still ? .5 : .05 : 1.5)) return; this.acc = 0; this.px = p.x; this.py = p.y; this.pz = p.z; const o = { g: this.#pose(), pl: g.playing ? 1 : 0 }; if (busy || this.soon || (this.bt = (this.bt || 0) + 1) % 8 === 0) o.b = this.#ballList(); this.soon = false; if (this.dirtyD) { this.dirtyD = false; o.d = this.hinges.map((h, i) => [i, h.n, r3(h.a), h.o.locked ? 1 : 0, h.by]).filter(e => e[1] > 0 && e[4] === this.me).map(e => e.slice(0, 4)); } this.room.presence(o).catch(() => {});
   }
   visit(f) { const g = this.g, c = g.city, y = c.floorBelow(f.pos.x, f.pos.y + .6, f.pos.z), s = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4], [0, 0]].find(([a, b]) => { let n = 0; c.query(f.pos.x + a - .4, y + .3, f.pos.z + b - .4, f.pos.x + a + .4, y + 1.8, f.pos.z + b + .4, () => n++); return !n && Math.abs(c.floorBelow(f.pos.x + a, y + 1, f.pos.z + b) - y) < .4; }) || [0, 0]; g.leavePhone(); g.goTo([f.pos.x + s[0], y, f.pos.z + s[1]], () => {}); }
 }
