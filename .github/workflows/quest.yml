@@ -16,10 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Write the city down from the web game
+        timeout-minutes: 15
         shell: bash
         run: |
           ( pip install playwright && python3 -m playwright install --with-deps chromium-headless-shell
-            (PORT=8099 node serve.mjs &) ; sleep 2; mkdir -p quest/data
+            (PORT=8099 node serve.mjs > /dev/null 2>&1 < /dev/null &) ; sleep 2; mkdir -p quest/data
             python3 quest/tools/bake.py http://localhost:8099/index.html quest/data && node quest/tools/sounds.mjs quest/data && ls -la quest/data ) 2>&1 | tee build.log
       - name: Check that it moves like the web game
         shell: bash
@@ -34,7 +35,7 @@ jobs:
           gh release delete quest-latest --yes --cleanup-tag || true
           gh release create quest-latest quest/build/longline.apk --target "$GITHUB_SHA" --prerelease --title "Longline for Quest (build ${{ github.run_number }})" --notes-file quest/RELEASE.md
       - name: Keep the build log where it can be read
-        if: failure()
+        if: failure() || cancelled()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete quest-log --yes --cleanup-tag || true
