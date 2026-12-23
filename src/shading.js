@@ -81,8 +81,10 @@ export class Daylight {
   }
   get name() { return this.wetTo > .5 ? 'storm' : Object.keys(NAMED).slice(0, 4).reduce((a, b) => Math.abs(NAMED[b] - this.hour) < Math.abs(NAMED[a] - this.hour) ? b : a); }
   get clock() { const m = Math.floor(this.hour * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60 / 5) * 5).padStart(2, '0')}`; }
-  set(name) { this.hour = NAMED[name]; this.wetTo = name === 'storm' ? 1 : 0; this.wet = this.wetTo; this.#paint(); this.void = this.busy; const t = toHalf(this.city.shadow(...this.dir.toArray())); for (const q of this.tex) { q.image.data.set(t); q.needsUpdate = true; } this.last.copy(this.dir); }
-  #show(half) { this.side ^= 1; const t = this.tex[this.side]; t.image.data.set(half); t.needsUpdate = true; }
+  set(name) { this.hour = NAMED[name]; this.wetTo = name === 'storm' ? 1 : 0; this.wet = this.wetTo; this.#paint(); this.void = this.busy; const t = toHalf(this.city.shadow(...this.dir.toArray())); for (const q of this.tex) { q.image.data.set(t); q.clearUpdateRanges(); q.needsUpdate = true; } this.strip = null; this.last.copy(this.dir); }
+  // the new shadows go up to the GPU a strip at a time, then fade in: all at once was a visible hitch
+  #show(half) { this.strip = { half, y: 0 }; }
+  #feed() { const s = this.strip, t = this.tex[this.side ^ 1], { width: w, height: h } = t.image, n = Math.min(40, h - s.y), a = s.y * w, b = (s.y + n) * w; t.image.data.set(s.half.subarray(a, b), a); t.clearUpdateRanges(); for (let y = s.y; y < s.y + n; y++) t.addUpdateRange(y * w * 4, w * 4);   /* three counts texels in fours, a row at a time */ t.needsUpdate = true; if ((s.y += n) >= h) { this.strip = null; this.side ^= 1; } }
   #paint() {
     const h = this.hour % 24; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++; const a = KEYS[i], b = KEYS[i + 1], f = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0]))), k = f * f * (3 - 2 * f), v = a.map((x, n) => x + (b[n] - x) * k), w = this.wet, tmp = this.tmp ||= new THREE.Color(), C = (u, n, wet) => u.value.setRGB(v[n], v[n + 1], v[n + 2]).lerp(tmp.setRGB(...wet).multiplyScalar(.15 + .85 * (1 - v[22])), w);
     C(U.uSunCol, 1, [.35, .42, .46]); C(U.uTop, 4, [.09, .13, .15]); C(U.uHor, 7, [.25, .32, .33]); C(U.uAmb, 10, [.3, .37, .4]); C(U.uBounce, 13, [.13, .14, .14]); U.uGlow.value.setRGB(v[16], v[17], v[18]).multiplyScalar(1 - w);
@@ -92,7 +94,7 @@ export class Daylight {
   update(dt) {
     if (this.minutes > 0) this.hour = (this.hour + dt * 24 / (this.minutes * 60)) % 24; this.wet += Math.sign(this.wetTo - this.wet) * Math.min(Math.abs(this.wetTo - this.wet), dt * .25); this.#paint();
     const k = U.uShK; k.value += Math.sign(this.side - k.value) * Math.min(Math.abs(this.side - k.value), dt / 1.6);
-    if (!this.busy && Math.abs(this.side - k.value) < .01 && this.dir.angleTo(this.last) > (this.worker ? .02 : .12)) { this.last.copy(this.dir); if (this.worker) { this.busy = true; this.worker.postMessage({ sun: this.dir.toArray() }); } else this.#show(toHalf(this.city.shadow(...this.dir.toArray()))); }
+    if (this.strip) this.#feed(); else if (!this.busy && Math.abs(this.side - k.value) < .01 && this.dir.angleTo(this.last) > (this.worker ? .02 : .12)) { this.last.copy(this.dir); if (this.worker) { this.busy = true; this.worker.postMessage({ sun: this.dir.toArray() }); } else this.#show(toHalf(this.city.shadow(...this.dir.toArray()))); }
   }
 }
 
