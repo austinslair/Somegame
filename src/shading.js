@@ -8,11 +8,17 @@ export const U = {
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
   uShadowB: { value: null }, uShK: { value: 0 }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLit: { value: 0 }, uFog: { value: .0003 }, uCloud: { value: .4 }, uStars: { value: 0 }, uRain: { value: 0 }, uSea: { value: -4 }, uMist: { value: .0008 }, uClA: { value: null }, uClB: { value: null }, uWx: { value: null }, uClK: { value: 0 }, uClT: { value: new THREE.Vector2() },
   uPL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Color(1, .62, .3)) }, uExp: { value: 1 },
-  uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
+  uDet: { value: null }, uShadow: { value: null }, uCells: { value: null }, uCam: { value: new THREE.Vector3() },
 };
 
+// The surface tiles (detail.js): a flat grey stands in until the worker has them ready
+const tiles = d => { const t = new THREE.DataArrayTexture(d.data, d.size, d.size, d.layers); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+U.uDet.value = tiles({ data: new Uint8Array(24).map((_, i) => i >= 20 ? [255, 255, 128, 128][i & 3] : (i & 3) === 3 ? 184 : 128), size: 1, layers: 6 });
+if (typeof Worker !== 'undefined') try { const w = new Worker(new URL('./detail-worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const o = U.uDet.value; U.uDet.value = tiles(e.data); o.dispose(); w.terminate(); }; w.onerror = () => w.terminate(); } catch { /* the plain tiles stay */ }
+
 export const COMMON = /* glsl */`
-uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
+uniform sampler2DArray uDet;uniform vec4 uPL[4];uniform vec3 uPC[4];uniform float uExp;uniform float uTime,uLit,uFog,uCloud,uStars,uRain,uSea,uMist; uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uCam; uniform sampler2D uShadow,uShadowB,uCells,uWx,uClA,uClB;uniform float uClK;uniform vec2 uClT;uniform float uShK,uNight;uniform vec3 uGlow;
+vec4 det(vec2 u,float l){return texture(uDet,vec3(u,l));}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}

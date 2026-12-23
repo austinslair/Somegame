@@ -133,7 +133,9 @@ export class City {
       else if (t === 4 || t === 5) this.#shore(x0, z0, x1, z1, r, t);
     }
     // trees scattered over the parks and the waterfront keep off the streets that run along their edges
-    for (const c of this.chunks.values()) { const T = c.trees, K = []; for (let k = 0; k < T.length; k += 4) if (T[k + 1] > 0 || !this.paved(T[k], T[k + 2], 1.2)) K.push(T[k], T[k + 1], T[k + 2], T[k + 3]); c.trees = K; }
+    // and stand clear of each other: no two trunks out of one hole
+    const stood = new Map(), clear = (x, z) => { const i = Math.floor(x / 4), j = Math.floor(z / 4); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of stood.get((i + a) * 9973 + j + b) || []) if (Math.hypot(q[0] - x, q[1] - z) < 3.6) return false; const k = i * 9973 + j; stood.set(k, [...stood.get(k) || [], [x, z]]); return true; };
+    for (const c of this.chunks.values()) { const T = c.trees, K = []; for (let k = 0; k < T.length; k += 4) if ((T[k + 1] > 0 || !this.paved(T[k], T[k + 2], 1.2)) && clear(T[k], T[k + 2])) K.push(T[k], T[k + 1], T[k + 2], T[k + 3]); c.trees = K; }
     this.#bridge();
     this.#house(); this.#second();
     this.#loft();
