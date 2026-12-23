@@ -34,7 +34,7 @@ export class Phone {
   up() { const f = this.f; this.f = null; if (!f || f.moved || !f.q) return false; this.#fire(f.q); return true; }
   tap(u, v) { const q = this.under(u, v); if (!q) return false; this.down(u, v); this.up(); return true; }
   wheel(d) { if (!this.zone) return; this.scroll[this.app] = Math.max(0, Math.min(this.over || 0, (this.scroll[this.app] || 0) + d)); this.draw(); }
-  #fire(q) { q[4](); this.g.sound.play(q[6] ? 'key' : 'bite'); this.draw(); }
+  #fire(q) { q[4](); this.g.sound.play(q[6] ? 'key' : 'key'); this.draw(); }
   note(text, app) { if (this.g.set.quiet && app === 'squall') return; this.banner = { text, app, t: 4 }; if (this.hand) this.g.vr.haptic(this.hand.side, .5, 60); else if (this.g.vr.on) { this.g.vr.haptic(1, .25, 40); this.g.ui.toast(text.length > 70 ? text.slice(0, 68) + '…' : text); } else if (this.g.open !== 'phone') this.g.ui.toast(text.length > 70 ? text.slice(0, 68) + '…' : text); }
   update(dt, on) {
     this.spare.visible = !this.hand && this.g.hero.root.visible; if (this.banner && (this.banner.t -= dt) < 0) this.banner = null; this.typed = (this.typed || 0) + dt; const f = this.f; if (f?.rep && (f.t += dt) > .45) { f.t = .39; f.rep(); this.g.sound.play('key'); this.draw(); }
