@@ -1,10 +1,13 @@
 // Loose things and tied lines. Everything here can be hooked, dragged, swung, thrown, or tied to something else. Plain numbers, so it runs in Node.
 import { isLand } from './city.js';
+import { SOLID, basis, turn, touching, against, settle, clear, surface, shove, spot, where, reach, give, pace } from './solid.js';
+export { surface, reach, spot, where, basis };
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z) || 1e-6;
 export const KINDS = { crate: { r: .42, m: 22, b: .15 }, barrel: { r: .4, m: 26, b: .2 }, bin: { r: .36, m: 12, b: .25 }, cone: { r: .24, m: 4, b: .35 }, ball: { r: .17, m: 1.5, b: .72 }, tyre: { r: .34, m: 10, b: .5 }, web: { r: .115, m: .8, b: .5 } };
+const LOW = { crate: .424, barrel: .42, bin: .367, cone: .24, tyre: .09 };   // how high its middle sits, standing
 export class Bodies {
   constructor(city) {
-    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + KINDS[kind].r, z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {};
+    this.city = city; this.all = city.loose.map(([kind, x, z, y = 0, yaw = 0]) => this.#make(kind, x, y + (LOW[kind] || KINDS[kind].r), z, yaw)); this.near = []; this.cables = []; this.t = 0; this.onHit = () => {};
   }
   #make(kind, x, y, z, yaw = 0) { return { kind, ...KINDS[kind], mass: KINDS[kind].m, pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], w: [0, 0, 0], sleep: true, alive: true, held: false }; }
   add(kind, x, y, z) { const b = this.#make(kind, x, y, z); b.sleep = false; this.all.push(b); this.near.push(b); return b; }
@@ -14,34 +17,45 @@ export class Bodies {
   ballAt(x, y, z, reach) { let best = null, m = reach; for (const b of this.near) { if (b.kind !== 'web' || !b.alive || b.held) continue; const d = len3(b.pos.x - x, b.pos.y - y, b.pos.z - z) - b.r; if (d < m) { m = d; best = b; } } return best; }
   target(o, d, range, cone) { let best = null, s = 1e9; for (const b of this.near) { if (b.held) continue; const x = b.pos.x - o.x, y = b.pos.y - o.y, z = b.pos.z - o.z, l = len3(x, y, z); if (l > range) continue; const a = Math.acos(Math.min(1, (x * d.x + y * d.y + z * d.z) / l)) - b.r / l; if (a < cone && a * 3 + l * .02 < s) { s = a * 3 + l * .02; best = b; } } return best; }
   // One end of a line pulling on a thing: spring, damping, and the hand's own motion carried down the line
-  tug(b, end, len, dt, gain = 1) {
-    const p = b.pos, v = b.vel, x = end.x - p.x, y = end.y - p.y, z = end.z - p.z, d = len3(x, y, z), n = [x / d, y / d, z / d], e = d - len, hv = [end.vx || 0, end.vy || 0, end.vz || 0], pull = hv[0] * n[0] + hv[1] * n[1] + hv[2] * n[2], light = Math.min(1, 40 / (b.mass || 20)); b.sleep = false; if (e <= 0) return 0;
-    const r = v.x * n[0] + v.y * n[1] + v.z * n[2], a = (Math.min(4, e) * 60 - Math.min(0, r) * 9) * dt * light; let k = a; if (pull > .8) k += Math.max(0, Math.min(26, pull * 5 * gain) - r) * Math.min(1, dt * 12) * light;
-    v.x += n[0] * k + (hv[0] - pull * n[0]) * 7 * gain * dt * light; v.y += n[1] * k + (hv[1] - pull * n[1]) * 7 * gain * dt * light; v.z += n[2] * k + (hv[2] - pull * n[2]) * 7 * gain * dt * light;
+  tug(b, end, len, dt, gain = 1, on = null) {
+    const p = b.pos, v = b.vel, g = on && b.q ? where(b, on) : p, x = end.x - g.x, y = end.y - g.y, z = end.z - g.z, d = len3(x, y, z), n = [x / d, y / d, z / d], e = d - len, hv = [end.vx || 0, end.vy || 0, end.vz || 0], pull = hv[0] * n[0] + hv[1] * n[1] + hv[2] * n[2], light = Math.min(1, 40 / (b.mass || 20)); b.sleep = false; if (e <= 0) return 0;
+    const arm = g !== p && [g.x - p.x, g.y - p.y, g.z - p.z], u = arm ? pace(b, arm) : [v.x, v.y, v.z], r = u[0] * n[0] + u[1] * n[1] + u[2] * n[2], a = (Math.min(4, e) * 60 - Math.min(0, r) * 9) * dt * light; let k = a; if (pull > .8) k += Math.max(0, Math.min(26, pull * 5 * gain) - r) * Math.min(1, dt * 12) * light;
+    const q = i => n[i] * k + (hv[i] - pull * n[i]) * 7 * gain * dt * light; if (arm) { const m = 1 / give(b, arm, ...n), f = .35 * b.mass + .65 * m; shove(b, arm, q(0) * f, q(1) * f, q(2) * f); const c = b.mass - f; v.x += q(0) * c / b.mass; v.y += q(1) * c / b.mass; v.z += q(2) * c / b.mass; const s = Math.exp(-dt * 1.2); for (let i = 0; i < 3; i++) b.w[i] *= s; } else { v.x += q(0); v.y += q(1); v.z += q(2); }
     if (e > 1.5) { const o = (e - 1.5) * .3; p.x += n[0] * o; p.y += n[1] * o; p.z += n[2] * o; } return k * (b.mass || 20) / dt;
   }
   // ends are {x,y,z} for a fixed point or {b} for a thing
-  tie(a, b) { const A = this.end(a), B = this.end(b), c = { a, b, len: len3(A.x - B.x, A.y - B.y, A.z - B.z) }; c.sag = c.a.b || c.b.b ? 0 : Math.min(1.1, .12 + c.len * .012); this.cables.push(c); if (this.cables.length > 12) this.cables.shift(); return c; }
-  end(e) { return e.b ? e.b.pos : e; }
+  tie(a, b) { const A = this.end(a), B = this.end(b), c = { a, b, len: len3(A.x - B.x, A.y - B.y, A.z - B.z) }; for (const [e, o] of [[a, B], [b, A]]) if (e.b?.q && SOLID[e.b.kind] && !e.on) e.on = spot(e.b, o); c.sag = c.a.b || c.b.b ? 0 : Math.min(1.1, .12 + c.len * .012); this.cables.push(c); if (this.cables.length > 12) this.cables.shift(); return c; }
+  end(e) { return e.b ? e.on ? where(e.b, e.on) : e.b.pos : e; }
+  // what a ball is against
+  #round(b) {
+    const q = b.pos, C = [], B = this.city.cb, add = (x, y, z, d) => C.push([-x * b.r, -y * b.r, -z * b.r, x, y, z, d, null]); if (q.y < b.r && q.y > -1.5 && isLand(q.x, q.z)) add(0, 1, 0, b.r - q.y);
+    this.city.query(q.x - b.r, q.y - b.r, q.z - b.r, q.x + b.r, q.y + b.r, q.z + b.r, o => { const x = q.x - Math.max(B[o], Math.min(q.x, B[o + 3])), y = q.y - Math.max(B[o + 1], Math.min(q.y, B[o + 4])), z = q.z - Math.max(B[o + 2], Math.min(q.z, B[o + 5])), l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-4) { if (l < b.r) add(x / l, y / l, z / l, b.r - l); } else { const e = [B[o + 3] - q.x, q.x - B[o], B[o + 4] - q.y, q.y - B[o + 1], B[o + 5] - q.z, q.z - B[o + 2]], k = e.indexOf(Math.min(...e)), n = [0, 0, 0]; n[k >> 1] = k & 1 ? -1 : 1; add(...n, e[k] + b.r); } }); return C;
+  }
+  // in your hands: it stops at walls and floors, knocks into things, and leaves with the spin you gave it
+  #carried(b, dt) {
+    if (SOLID[b.kind]) clear(b, this.city, isLand); else basis(b); const o = b.pq || b.q, k = 2 / Math.max(dt, .004), [x, y, z, w] = b.q, [X, Y, Z, W] = [-o[0], -o[1], -o[2], o[3]], g = w * W - x * X - y * Y - z * Z < 0 ? -k : k, t = [(w * X + x * W + y * Z - z * Y) * g, (w * Y - x * Z + y * W + z * X) * g, (w * Z + x * Y - y * X + z * W) * g], l = len3(...t), m = l > 16 ? 16 / l : 1; for (let i = 0; i < 3; i++) b.w[i] += (t[i] * m - b.w[i]) * Math.min(1, dt * 20); b.pq = b.q;
+    for (const a of this.near) if (a !== b && a.sleep && len3(a.pos.x - b.pos.x, a.pos.y - b.pos.y, a.pos.z - b.pos.z) < (a.r + b.r) * 1.6) { a.sleep = false; a.rest = 0; }
+  }
+  // a hand, a shoulder or a line pushing on one point of it
+  poke(b, at, x, y, z) { basis(b); shove(b, [at.x - b.pos.x, at.y - b.pos.y, at.z - b.pos.z], x, y, z); b.sleep = false; b.rest = 0; }
   update(dt, p, foes = []) {
     if ((this.t -= dt) < 0) { this.t = .5; this.near = this.all.filter(b => b.alive && Math.abs(b.pos.x - p.pos.x) < 110 && Math.abs(b.pos.z - p.pos.z) < 110 || b.held); this.cables = this.cables.filter(c => (!c.a.b || c.a.b.alive) && (!c.b.b || c.b.b.alive)); }
-    for (const c of this.cables) { if (c.a.b) this.tug(c.a.b, this.end(c.b), c.len, dt); if (c.b.b) this.tug(c.b.b, this.end(c.a), c.len, dt); for (const e of [c.a.b, c.b.b]) if (e?.kind && e.stun !== undefined) e.stun = Math.max(e.stun, .1); }
+    for (const c of this.cables) { if (c.a.b) this.tug(c.a.b, this.end(c.b), c.len, dt, 1, c.a.on); if (c.b.b) this.tug(c.b.b, this.end(c.a), c.len, dt, 1, c.b.on); for (const e of [c.a.b, c.b.b]) if (e?.kind && e.stun !== undefined) e.stun = Math.max(e.stun, .1); }
     for (const b of this.near) {
-      if (b.held || !b.alive) continue; const q = b.pos, v = b.vel; let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = len3(dx, 0, dz);
+      if (!b.alive) continue; if (b.held) { this.#carried(b, dt); continue; } b.pq = null; const q = b.pos, v = b.vel; let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = len3(dx, 0, dz);
       if (b.kind === 'web' && !b.sleep && b.rest === 0 && q.y > p.pos.y + .45) d = 9;   // it is coming to your hands: your chest does not bat it away
-      if (d < b.r + .38 && q.y > p.pos.y - b.r && q.y < p.pos.y + 1.9) { const push = Math.max(1.2, p.speed * (b.m < 6 ? 1.25 : .7)); dx /= d; dz /= d; if (v.x * dx + v.z * dz < push) { v.x += dx * push * .6; v.z += dz * push * .6; if (b.m < 6) v.y += push * .22; b.sleep = false; } }
-      if (b.sleep) continue; const n = Math.max(1, Math.min(8, Math.ceil(len3(v.x, v.y, v.z) * dt / (b.r * .7)))), h = dt / n; let touch = false, sp = len3(v.x, v.y, v.z);
+      const near = d < b.r * 1.6 + .38 && q.y > p.pos.y - b.r && q.y < p.pos.y + 1.9 && surface(b, p.pos.x, Math.max(p.pos.y + .1, Math.min(p.pos.y + 1.7, q.y)), p.pos.z); if (near && near[0] < .36) { const push = Math.max(1.2, p.speed * (b.m < 6 ? 1.25 : .7)); { const l = Math.hypot(near[1], near[3]); if (l > .2) { dx = -near[1] / l; dz = -near[3] / l; d = 1; } } dx /= d; dz /= d; if (v.x * dx + v.z * dz < push) { v.x += dx * push * .6; v.z += dz * push * .6; if (b.m < 6) v.y += push * .22; b.sleep = false; } }
+      if (b.sleep) continue; let sp = len3(v.x, v.y, v.z), touch = false, C; const S = SOLID[b.kind], n = Math.max(1, Math.min(8, Math.ceil((sp + len3(...b.w) * b.r * .5) * dt / (b.r * .4)))), h = dt / n, mu = S?.mu ?? (b.kind === 'ball' ? .6 : .9);
       for (let k = 0; k < n; k++) {
-        v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h;
-        const hit = (nx, ny, nz, pen) => { q.x += nx * pen; q.y += ny * pen; q.z += nz * pen; const r = v.x * nx + v.y * ny + v.z * nz; if (r < 0) { const j = -r * (1 + (r < -1.4 ? b.b : 0)); v.x += nx * j; v.y += ny * j; v.z += nz * j; if (r < -3) this.onHit(b, -r); } if (ny > .5) { touch = true; const f = Math.exp(-h * (b.kind === 'ball' || b.kind === 'tyre' ? .5 : b.kind === 'web' ? 1.4 : 3.2)); v.x *= f; v.z *= f; } };
-        if (q.y < b.r && q.y > -1.5 && isLand(q.x, q.z)) hit(0, 1, 0, b.r - q.y);
-        const B = this.city.cb; this.city.query(q.x - b.r, q.y - b.r, q.z - b.r, q.x + b.r, q.y + b.r, q.z + b.r, o => { const cx = Math.max(B[o], Math.min(q.x, B[o + 3])), cy = Math.max(B[o + 1], Math.min(q.y, B[o + 4])), cz = Math.max(B[o + 2], Math.min(q.z, B[o + 5])), x = q.x - cx, y = q.y - cy, z = q.z - cz, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-4) { if (l < b.r) hit(x / l, y / l, z / l, b.r - l); } else { const up = B[o + 4] - q.y; if (up < 1) hit(0, 1, 0, up + b.r); else { q.x -= v.x * h * 2; q.z -= v.z * h * 2; v.x *= -.3; v.z *= -.3; } } });
+        v.y -= (b.kind === 'web' ? 9.8 : 14) * h; q.x += v.x * h; q.y += v.y * h; q.z += v.z * h; turn(b, h); C = S ? touching(b, this.city, isLand) : this.#round(b);
+        for (const a of this.near) if (a !== b && a.alive && !(a.held && a.kind === 'web') && Math.abs(a.pos.x - q.x) < 1.2 && Math.abs(a.pos.y - q.y) < 1.2 && Math.abs(a.pos.z - q.z) < 1.2 && len3(a.pos.x - q.x, a.pos.y - q.y, a.pos.z - q.z) < (a.r + b.r) * 1.75) against(b, a, C);
+        if (C.length) { const hard = settle(b, C, mu, b.b); basis(b); if (hard > 3 && !b.touch) this.onHit(b, hard); touch ||= C.some(c => c[4] > .5); const drag = Math.exp(-h * (S ? .5 : b.kind === 'web' ? 1.4 : .5)); for (let i = 0; i < 3; i++) b.w[i] *= drag; if (!S) { v.x *= drag; v.z *= drag; } }
       }
+      b.touch = C.length > 0; { const w = len3(...b.w), lim = 26; if (w > lim) b.w = b.w.map(c => c * lim / w); }
       for (const f of foes) { if (!f.alive || f === b) continue; const x = f.pos.x - q.x, y = f.pos.y - q.y, z = f.pos.z - q.z; if (len3(x, y, z) < f.r + b.r + .15 && sp > 7 && (b.cd || 0) <= 0) { b.cd = .5; const l = len3(x, y, z); f.hit(Math.min(6, Math.ceil(sp * b.m / 160) + (sp > 18 ? 1 : 0)), { x: x / l, y: y / l, z: z / l }); v.x *= -.35; v.z *= -.35; v.y = Math.abs(v.y) * .4 + 2; } } b.cd = (b.cd || 0) - dt;
       if (q.y < -6) { b.alive = false; continue; }
-      if (touch) { b.w[0] = v.z / b.r; b.w[2] = -v.x / b.r; b.w[1] *= .96; } const s = len3(...b.w); if (s > .05) { const a = s * dt / 2, k = Math.sin(a) / s, [x, y, z, w] = [b.w[0] * k, b.w[1] * k, b.w[2] * k, Math.cos(a)], [X, Y, Z, W] = b.q; b.q = [w * X + x * W + y * Z - z * Y, w * Y - x * Z + y * W + z * X, w * Z + x * Y - y * X + z * W, w * W - x * X - y * Y - z * Z]; }
-      sp = len3(v.x, v.y, v.z); if (touch && sp < 1.6 && b.kind !== 'ball' && b.kind !== 'web') { const [X, Y, Z, W] = b.q, yaw = Math.atan2(2 * (W * Y + X * Z), 1 - 2 * (Y * Y + X * X)), t = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], g = (t[1] * Y + t[3] * W < 0 ? -1 : 1), m = Math.min(1, dt * 7); b.q = b.q.map((c, i) => c + (t[i] * g - c) * m); const L = Math.hypot(...b.q); b.q = b.q.map(c => c / L); }
-      b.rest = touch && sp < .35 ? (b.rest || 0) + dt : 0; if (b.rest > .9 && !b.line) { b.sleep = true; v.x = v.y = v.z = 0; }
+      sp = len3(v.x, v.y, v.z) + len3(...b.w) * b.r; if (touch && sp < .5) { const f = Math.exp(-dt * 5); v.x *= f; v.z *= f; for (let i = 0; i < 3; i++) b.w[i] *= f; }
+      b.rest = touch && sp < .3 ? (b.rest || 0) + dt : 0; if (b.rest > .6 && !b.line) { b.sleep = true; v.x = v.y = v.z = 0; b.w = [0, 0, 0]; }
     }
   }
 }
