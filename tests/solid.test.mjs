@@ -13,7 +13,7 @@ test('a barrel on its side rolls, and turns as far as it travels', () => {
   const B = fresh(), b = B.add('barrel', 180, .32, 1450); b.q = [0, 0, Math.SQRT1_2, Math.SQRT1_2]; run(B, .4); b.vel.z = 3; let a = 0, z = b.pos.z; run(B, .3); a = 0; z = b.pos.z; run(B, .6, () => { a += b.w[0] * DT; }); assert.ok(Math.abs((b.pos.z - z) - a * .295) < .15, `${b.pos.z - z} against ${a * .295}`); assert.ok(b.pos.z - z > .5);
 });
 test('thrown at a wall it bounces off with no corner through', () => {
-  const w = city.buildings.find(q => q.h > 60 && !q.open && q.w > 24), face = w.z + w.d / 2; near.pos.x = w.x; near.pos.z = face; for (const v of [6, 14, 28]) { const B = fresh(), b = B.add('crate', w.x, 12, face + 2.8); tilt(b, .3, .4); b.vel.z = -v; let deep = 0; run(B, 1.2, () => { for (const c of touching(b, city, land)) if (Math.abs(c[5]) > .5) deep = Math.max(deep, c[6]); }); assert.ok(deep < .12, `${v}: ${deep}`); assert.ok(b.pos.z > face); } near.pos.x = 180; near.pos.z = 1465;
+  const w = city.buildings.find(q => q.plain && q.h > 60 && !q.open && q.w > 24), face = w.z + w.d / 2; near.pos.x = w.x; near.pos.z = face; for (const v of [6, 14, 28]) { const B = fresh(), b = B.add('crate', w.x, 12, face + 2.8); tilt(b, .3, .4); b.vel.z = -v; let deep = 0; run(B, 1.2, () => { for (const c of touching(b, city, land)) if (Math.abs(c[5]) > .5) deep = Math.max(deep, c[6]); }); assert.ok(deep < .12, `${v}: ${deep}`); assert.ok(b.pos.z > face); } near.pos.x = 180; near.pos.z = 1465;
 });
 test('left half over an edge it tips off', () => {
   const B = fresh(), under = B.add('crate', 180, .424, 1450), b = B.add('crate', 180.6, 1.28, 1450); run(B, 4); assert.ok(b.pos.y < .9, `still up at ${b.pos.y}`); assert.ok(under.pos.y < .45);

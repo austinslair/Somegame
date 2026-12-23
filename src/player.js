@@ -121,6 +121,14 @@ export class Player {
   // drifting off a wall you keep facing the way you stood, until you land, stick somewhere else or right yourself
   upright() { if (this.keepN) { this.keepN = null; this.turnN = (this.turnN || 0) + 1; } }
   stickTo(h, keep = false) { if (keep) for (const l of this.lines) l.kept = l.on; else this.drop(); this.wr = this.webbed = null; this.keepN = null; this.zip = this.cling = this.sl = null; this.stick = { x: h.nx, y: h.ny, z: h.nz }; Object.assign(this.pos, { x: h.x, y: h.y, z: h.z }); const k = this.vel, d = k.x * h.nx + k.y * h.ny + k.z * h.nz; this.wv = { x: (k.x - d * h.nx) * .5, y: (k.y - d * h.ny) * .5, z: (k.z - d * h.nz) * .5 }; this.wf ||= { x: 0, y: 1, z: 0 }; this.wf = { x: 0, y: h.ny ? 0 : 1, z: h.ny ? 1 : 0 }; this.grounded = false; this.turnN = (this.turnN || 0) + 1; this.emit('stick'); }
+  // Going up a wall and there is a cornice or a balcony over your head: reach out round its edge and pull up over it.
+  #lip(n) {
+    const p = this.pos, c = this.city, B = c.cb, a = c.ray(p.x, p.y + 1, p.z, 0, 1, 0, H - .1); if (!a || a.ny >= 0 || a.o < 0) return false;
+    const o = a.o, edge = n.x ? (n.x > 0 ? B[o + 3] : B[o]) : n.z > 0 ? B[o + 5] : B[o + 2], out = (edge - (n.x ? p.x : p.z)) * (n.x || n.z); let top = B[o + 4]; if (out < 0 || out > 1.9 || top - a.y > 1.6) return false;
+    const x = n.x ? edge - n.x * .03 : p.x, z = n.z ? edge - n.z * .03 : p.z; for (let k = 0; k < 3; k++) { let t = top; c.query(x - .02, top - .02, z - .02, x + .02, top + .3, z + .02, q => { if (B[q + 4] < top + 1.4) t = Math.max(t, B[q + 4]); }); if (t === top) break; top = t; }
+    const X = n.x ? edge + n.x * (R + .03) : p.x, Z = n.z ? edge + n.z * (R + .03) : p.z; let n2 = 0; c.query(X - R * .9, p.y + .1, Z - R * .9, X + R * .9, top + .2, Z + R * .9, () => n2++); if (n2) return false;
+    if (n.x) p.x = X; else p.z = Z; this.wallT = 0; this.vault(n, top); return true;
+  }
   // ---- running along a wall, for as long as the button is held. Your speed comes with you, and where you look is where you go
   get running() { return !!(this.stick && this.wr); }
   #runOn(i, dt) {
@@ -152,7 +160,7 @@ export class Player {
     for (let q = 0; q < steps; q++) {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
         const dx = w.x / s, dy = w.y / s, dz = w.z / s, a = c.ray(p.x + n.x * .5, p.y + n.y * .5, p.z + n.z * .5, dx, dy, dz, left + .38);
-        if (a && a.ny < 0 && dy > .3 && Math.abs(n.y) < .5 && a.o >= 0) { const B = c.cb, o = a.o, f = n.x ? (n.x > 0 ? B[o + 3] : B[o]) : n.z > 0 ? B[o + 5] : B[o + 2], over = Math.abs(f - (n.x ? p.x : p.z)); if (over < .85) { if (n.x) p.x = f; else p.z = f; p.y = B[o + 1] + .08; this.step = .3; continue; } }
+        if (a && a.ny < 0 && dy > .3 && Math.abs(n.y) < .5 && a.o >= 0) { const B = c.cb, o = a.o, f = n.x ? (n.x > 0 ? B[o + 3] : B[o]) : n.z > 0 ? B[o + 5] : B[o + 2], over = Math.abs(f - (n.x ? p.x : p.z)); if (over < 1.7) { if (n.x) p.x = f; else p.z = f; p.y = B[o + 1] + .08; this.step = .3; continue; } }
         if (a && a.ny < 0 && this.wr) return this.leave(n.x * 4 + w.x * .5, -1, n.z * 4 + w.z * .5);
         if (a) { // an inside corner, or the pavement: carry on up the next surface
           Object.assign(p, { x: a.x, y: a.y, z: a.z }); if (a.ny > 0) { this.stick = null; this.turnN++; this.grounded = true; p.x += n.x * (R + .05); p.z += n.z * (R + .05); Object.assign(this.vel, { x: n.x * s * .6, y: 0, z: n.z * s * .6 }); this.emit('unstick'); return; }
@@ -201,7 +209,7 @@ export class Player {
       const wallrun = this.wallT > 0 && this.wall && -(i.mx * this.wall.x + i.mz * this.wall.z) > .3 && !(i.reel && (i.reel[0] || i.reel[1]));
       if (wallrun && this.swinging) { this.release(0, false); this.release(1, false); v.y = Math.max(v.y, Math.min(16, this.speed * .5)); }
       if (wallrun) {
-        v.y += (12.5 - v.y) * Math.min(1, dt * 7); v.x += (-this.wall.x * 3 + (this.wall.x ? 0 : i.mx * 9) - v.x) * Math.min(1, dt * 9); v.z += (-this.wall.z * 3 + (this.wall.z ? 0 : i.mz * 9) - v.z) * Math.min(1, dt * 9); this.state = 'wall';
+        v.y += (12.5 - v.y) * Math.min(1, dt * 7); v.x += (-this.wall.x * 3 + (this.wall.x ? 0 : i.mx * 9) - v.x) * Math.min(1, dt * 9); v.z += (-this.wall.z * 3 + (this.wall.z ? 0 : i.mz * 9) - v.z) * Math.min(1, dt * 9); this.state = 'wall'; if (this.#lip(this.wall)) return this.move(dt);
         if (i.jump) { v.x = this.wall.x * 11; v.z = this.wall.z * 11; v.y = 12; this.wallT = 0; this.emit('jump'); }
       } else if (this.swinging) this.#swingForces(dt, i, W);
       else if (i.glide && this.air > .22) this.#glide(dt, i, W);

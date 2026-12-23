@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { City } from '../src/city.js'; import { Player } from '../src/player.js';
-const city = new City(), DT = 1 / 72, H = x => ({ x, y: 1.4, z: 0, vx: 0, vy: 0, vz: 0 }), b = city.buildings.find(b => b.h > 60 && !b.open && b.w > 24 && Math.abs(b.x) < 800);
+const city = new City(), DT = 1 / 72, H = x => ({ x, y: 1.4, z: 0, vx: 0, vy: 0, vz: 0 }), b = city.buildings.find(b => b.plain && b.side > 0 && b.h > 60 && !b.open && b.w > 24 && Math.abs(b.x) < 800);
 const look = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 for (const vr of [true, false]) {
   const inp = (L, glide = true) => ({ mx: 0, mz: 0, sx: 0, sy: 0, jump: false, dive: false, glide, look3: L, look: L, arm: 2.2, assist: 0, ...(vr ? { hands: [H(-.25), H(.25)] } : {}) });

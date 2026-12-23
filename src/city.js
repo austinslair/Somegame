@@ -56,11 +56,15 @@ const lin = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255].
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 // facade styles understood by the building shader
-export const S = { FLAT: 0, PUNCHED: 1, GLASS: 2, RIBBON: 3, WALKUP: 4, CLAP: 5, PANE: 6, GRASS: 7, INSIDE: 8, GLOW: 9 };
+export const S = { FLAT: 0, PUNCHED: 1, GLASS: 2, RIBBON: 3, WALKUP: 4, CLAP: 5, PANE: 6, GRASS: 7, INSIDE: 8, GLOW: 9, DECO: 10, ARCADE: 11, CURTAIN: 12, GRID: 13, RESI: 14, CORNICE: 15, LOUVRE: 16, SCREEN: 17 };
 
 const BRICK = [0x7a4a3c, 0x8a5a48, 0x674539, 0xa5835f, 0x8d7460, 0x5d4a43, 0x94705c];
 const STONE = [0xb9ab93, 0xa79c8b, 0xc7bba6, 0x8f8a82, 0xd0c6b4];
 const STEEL = [0x4d6570, 0x5a6f7c, 0x3e5560, 0x6d7d80, 0x50606e, 0x5d7a78];
+const CONCRETE = [0xa8a49b, 0x938f88, 0xbdb7ab, 0x7f7d79], IRON = [0xd8d2c2, 0x5f7468, 0x8d5b4a, 0x3d4a55, 0xb9a98a, 0x6d7f8c, 0xc9c4ba], WHITE = [0xd9d6cd, 0xc8c3b8, 0xaeb2b1, 0xb7a58c], BRONZE = [0x4a3524, 0x3b3a36, 0x2f3a3f];
+// blocks given over to one building of note
+const MARK = { '2,2': 'needle', '0,1': 'twins', '3,5': 'stack', '0,7': 'station', '-1,4': 'frame', '0,-4': 'museum', '1,1': 'square', '1,2': 'square' };
+const snap = h => Math.max(2, Math.round(h / 3.8)) * 3.8;
 const AWNING = [0x2f6b5e, 0xc4502f, 0xe0a436, 0x2f4f77, 0x7b3650, 0xd8d0bd];
 
 export class City {
@@ -78,7 +82,7 @@ export class City {
     this.loose = [];       // crates, barrels and so on: see bodies.js
     this.lamps = [];       // where the street light glows sit
     this.furniture = [];   // detailed models drawn by props.js
-    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = []; this.awnings = []; this.stops = []; this.stoops = [];   // opening windows, fixed glass, pitched roofs
+    this.windows = []; this.panes = []; this.roofs = []; this.glows = []; this.parked = []; this.awnings = []; this.stops = []; this.stoops = []; this.needles = []; this.marks = [];   // opening windows, fixed glass, pitched roofs
     this.stats = { boxes: 0, enterable: 0, breezeways: 0 };
     this.#layout();
     this.#index();
@@ -155,9 +159,9 @@ export class City {
     const x0 = X0 + 4, z0 = Z0 + 4, x1 = X1 - 4, z1 = Z1 - 4; this.lot = [x0, x1];
     if (i === 13 && j === -2) return this.#homeBlock(z0, r);
     if (i === 11 && j === -2) return this.#loftBlock(x0, z0, x1, z1, r);
-    const d = this.density(cx, cz), queens = cx > 1500;
+    const d = this.density(cx, cz), queens = cx > 1500, mark = MARK[i + ',' + j]; if (mark && this.#mark(mark, x0, z0, x1, z1, r)) return;
     if (r() < .035 && d < .8) {                       // pocket square
-      for (let k = 0; k < 14; k++) this.tree(x0 + r() * (x1 - x0), z0 + r() * (z1 - z0), 1 + r() * .5);
+      this.#square(x0, z0, x1, z1, r);
       return;
     }
     if (d > .45 && r() < .42) {                       // two big towers
@@ -186,43 +190,137 @@ export class City {
     return Math.round(h / 3.8) * 3.8;
   }
 
+  // One lot. Low lots are often shared by a run of narrow fronts, each with a height and a colour of its own.
   #tower(x0, z0, x1, z1, h, r, side) {
-    const w = x1 - x0, d = z1 - z0, seed = Math.floor(r() * 997);
-    const tall = h > 60;
-    const style = tall ? pick(r, [S.GLASS, S.GLASS, S.PUNCHED, S.RIBBON, S.PUNCHED]) : pick(r, [S.WALKUP, S.PUNCHED, S.WALKUP]);
-    const color = style === S.GLASS ? pick(r, STEEL) : style === S.RIBBON ? pick(r, [...STONE, ...STEEL]) : tall ? pick(r, STONE) : pick(r, [...BRICK, ...BRICK, ...STONE]);
-    const open = w > 13 && r() < (tall ? .16 : .1);
-    let y = 0;
-    if (open) { this.#hollow(x0, z0, x1, z1, side, color, r, h); y = 6; }
-    // tiers
-    const tiers = [];
-    if (h > 74 && r() < .85) {
-      const a = Math.max(12, h * (.18 + r() * .2)), i1 = 2 + r() * Math.min(w, d) * .11;
-      tiers.push([a, 0]);
-      if (h > 130 && r() < .7) { tiers.push([h * (.62 + r() * .2), i1]); tiers.push([h, i1 + 2 + r() * Math.min(w, d) * .1]); }
-      else tiers.push([h, i1]);
-    } else tiers.push([h, 0]);
-    const gapY = h > 100 && r() < .2 ? Math.round(h * (.4 + r() * .2) / 3.8) * 3.8 : -1;
-    let top = 0, inset = 0;
-    for (const [t, ins] of tiers) {
-      if (t <= y) continue;
-      const a = x0 + ins, b = z0 + ins, c = x1 - ins, e = z1 - ins;
-      if (gapY > y + 6 && gapY + 7 < t - 6) {
-        this.box(a, y, b, c, gapY, e, color, style, { seed });
-        this.#breezeway(a, b, c, e, gapY, 7, color, r);
-        this.box(a, gapY + 7, b, c, t, e, color, style, { seed });
-      } else this.box(a, y, b, c, t, e, color, style, { seed });
-      if (style !== S.GLASS && style !== S.RIBBON) for (const [lo, hi, k] of [[-1.4, -1.2, .12], [-.8, -.3, .28], [-.3, .12, .6]]) { const L = a <= this.lot[0] + .1 || ins > k + .2 ? k : -.02, R = c >= this.lot[1] - .1 || ins > k + .2 ? k : -.02; this.box(a - L, t + lo, b - k, c + R, t + hi, e + k, color, 0, { near: true, solid: k > .5 }); }
-      for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b + .3, a + .3, e - .3], [c - .3, b + .3, c, e - .3]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true });
-      y = t; top = t; inset = ins;
+    const w = x1 - x0, q = rng(Math.floor(x0 * 17 + z0 * 5 + h) + 77);
+    if (h < 42 && w > 19 && q() < (x0 > 1500 ? .3 : .46)) {
+      const n = Math.min(4, Math.max(2, Math.round(w / (8 + q() * 4)))), cut = [x0]; for (let k = 1; k < n; k++) cut.push(x0 + w * (k + (q() - .5) * .22) / n); cut.push(x1);
+      for (let k = 0; k < n; k++) this.#raise(cut[k], z0, cut[k + 1], z1, snap(h + Math.round((q() - .5) * 4) * 3.8), r, side, 'row'); return;
     }
-    this.#roof(x0 + inset, z0 + inset, x1 - inset, z1 - inset, top, r, tall, color);
-    this.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, h: top, open });
-    const flats = style === S.WALKUP && seed % 10 < 3;   // facade.js asks the same of the same whole number, so a door never lands on a shop window
-    if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, color); if (!open && !flats) this.box(x0 + (x0 <= this.lot[0] + .1 ? -.22 : .02), 4.3, z0 - .22, x1 + (x1 >= this.lot[1] - .1 ? .22 : -.02), 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
-    if (style === S.WALKUP || style === S.PUNCHED) { // air conditioners in a few windows
-      const done = new Set(), r = rng(seed * 13 + 7), cw = style === S.WALKUP ? 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(h, 46), n = Math.floor(w * top0 / 190), sill = style === S.WALKUP ? .92 : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < tiers[0][0] && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) { const X = x0 + (c + .5) * w / nx; this.chunk(X, zf).ac.push(X, f * 3.8 + sill, zf, side > 0 ? 0 : Math.PI); } } }
-    if (style === S.WALKUP && h > 14 && h < 40 && r() < .45) this.#escape((x0 + x1) / 2, side > 0 ? z1 : z0, side, h);
+    this.#raise(x0, z0, x1, z1, h, r, side);
+  }
+  // a parapet round a flat top, and under it, if the front asks for one, a bracketed cornice
+  #cap(a, b, c, e, t, color, ornate, ins = 0) {
+    if (ornate) for (const [lo, hi, k, s] of [[-1.34, -1.2, .12, 0], [-1.0, -.24, .34, S.CORNICE], [-.24, .14, .62, 0]]) { const L = a <= this.lot[0] + .1 || ins > k + .2 ? k : -.02, R = c >= this.lot[1] - .1 || ins > k + .2 ? k : -.02; this.box(a - L, t + lo, b - k, c + R, t + hi, e + k, color, s, { near: true, solid: k > .5 }); }
+    for (const [p, q, u, v] of [[a, b, c, b + .3], [a, e - .3, c, e], [a, b + .3, a + .3, e - .3], [c - .3, b + .3, c, e - .3]]) this.box(p, t, q, u, t + .62, v, color, 0, { near: true });
+  }
+  // beds, shrubs and a low rail on a terrace: [a,b]-[c,e] is the terrace, less the box that stands on it
+  #garden(a, b, c, e, y, r) {
+    if (c - a < 2.2 || e - b < 2.2) return; const lx = c - a > e - b, n = Math.max(1, Math.floor((lx ? c - a : e - b) / 5.5));
+    for (let k = 0; k < n; k++) { if (r() < .25) continue; const t = (k + .5) / n, x = lx ? a + (c - a) * t : (a + c) / 2, z = lx ? (b + e) / 2 : b + (e - b) * t, hx = lx ? 1.7 : Math.min(.75, (c - a) / 2 - .5), hz = lx ? Math.min(.75, (e - b) / 2 - .5) : 1.7; if (hx < .3 || hz < .3) continue;
+      this.box(x - hx, y, z - hz, x + hx, y + .5, z + hz, 0x5a4a3b, 0, { near: true }); this.box(x - hx + .08, y + .5, z - hz + .08, x + hx - .08, y + .56, z + hz - .08, 0x3f5a28, S.GRASS, { near: true, solid: false }); if (r() < .6) this.tree(x, z, .2 + r() * .1, y + .4); }
+  }
+  // balconies up one face: a slab and a rail on every floor
+  #balconies(a, c, z, s, y0, y1, color, gap) {
+    const W = c - a, n = Math.max(1, Math.round(W / 11)); for (let y = Math.ceil(y0 / 3.8) * 3.8; y < Math.min(y1 - 3, 96); y += 3.8) for (let k = 0; k < n; k++) { if ((Math.round(y / 3.8) + k) % gap) continue; const p = a + W * k / n + 1.1, q = a + W * (k + 1) / n - 1.1, Z = z + s * 1.45;
+      this.box(p, y - .2, Math.min(z, Z), q, y, Math.max(z, Z), 0xb9b5ab, 0, { near: true }); this.box(p, y, Math.min(Z, Z - s * .06), q, y + 1, Math.max(Z, Z - s * .06), color, 0, { near: true }); }
+  }
+  #raise(x0, z0, x1, z1, h, r, side, row) {
+    const w = x1 - x0, d = z1 - z0, m = Math.min(w, d), tall = h > 60, seed = Math.floor(r() * 997), P = [], far = x0 > 1500 && this.density((x0 + x1) / 2, (z0 + z1) / 2) < .1;
+    const add = (a, b, c, e, y0, y1, style, color, cap = 0, sd = seed) => { if (y1 > y0 + .1) P.push({ a, b, c, e, y0, y1, style, color, cap, sd }); };
+    const kind = row ? pick(r, ['walk', 'walk', 'walk', 'arcade', 'stone']) : tall ? (h < 84 ? pick(r, ['slab', 'grid', 'deco', 'resi', 'stone', 'resi', 'setback']) : pick(r, ['slab', 'slab', 'deco', 'deco', 'cross', 'shift', 'grid', 'resi', 'bundle', 'split']))
+      : far ? pick(r, ['walk', 'walk', 'stone', 'court']) : pick(r, ['walk', 'walk', 'arcade', 'arcade', 'court', 'court', 'stone', 'pent', 'resi', 'grid']);
+    const open = w > 13 && m > 13 && r() < (tall ? .16 : .1); let style = S.PUNCHED, color, top, ornate = false, pent = null;
+    const glass = pick(r, [...STEEL, ...STEEL, ...BRONZE]), stone = pick(r, STONE), brick = pick(r, BRICK), base = snap(Math.max(11.4, Math.min(h * .2, 26)));
+    if (kind === 'walk') { style = S.WALKUP; color = pick(r, [...BRICK, ...BRICK, ...STONE]); add(x0, z0, x1, z1, 0, h, style, color, 2); }
+    else if (kind === 'stone') { color = r() < .5 ? stone : brick; if (h > 74) { add(x0, z0, x1, z1, 0, base, style, color, 2); add(x0 + 2.5, z0 + 2.5, x1 - 2.5, z1 - 2.5, base, h, style, color, 2); } else add(x0, z0, x1, z1, 0, h, style, color, 2); }
+    else if (kind === 'arcade') { style = S.ARCADE; color = pick(r, IRON); h = Math.min(h, 34.2); add(x0, z0, x1, z1, 0, h, style, color, 2); }
+    else if (kind === 'court') { // two wings round a light court open to the street
+      color = r() < .7 ? brick : stone; if (w < 21 || h < 19) add(x0, z0, x1, z1, 0, h, style, color, 2); else { const g = w * (.12 + r() * .06), dp = d * (.3 + r() * .15), mx = (x0 + x1) / 2, zc = side > 0 ? z1 - dp : z0 + dp; add(x0, z0, x1, z1, 0, 7.6, style, color, 1); add(x0, side > 0 ? z0 : zc, x1, side > 0 ? zc : z1, 7.6, h, style, color, 2); for (const [p, q] of [[x0, mx - g], [mx + g, x1]]) add(p, side > 0 ? zc : z0, q, side > 0 ? z1 : zc, 7.6, h, style, color, 2); top = [x0, side > 0 ? z0 : zc, x1, side > 0 ? zc : z1]; pent = [mx - g, side > 0 ? zc : z0, mx + g, side > 0 ? z1 : zc, 7.6]; } }
+    else if (kind === 'pent') { style = r() < .5 ? S.WALKUP : S.PUNCHED; color = pick(r, [...BRICK, ...STONE]); const t = snap(h * .8), i = Math.min(3.6, m * .16); add(x0, z0, x1, z1, 0, t, style, color, 2); add(x0 + i, z0 + i, x1 - i, z1 - i, t, t + (h > 26 ? 7.6 : 3.8), S.CURTAIN, pick(r, STEEL), 1, 20 + seed % 9); pent = [x0 + .4, side > 0 ? z1 - i : z0 + .4, x1 - .4, side > 0 ? z1 - .4 : z0 + i, t]; }
+    else if (kind === 'resi') { style = S.RESI; color = seed / 10 % 4 >= 2 ? brick : pick(r, WHITE); const i = tall ? 1.8 : 0; if (tall) add(x0, z0, x1, z1, 0, 7.6, S.PUNCHED, stone, 1); add(x0 + i, z0 + i, x1 - i, z1 - i, tall ? 7.6 : 0, h, style, color, 1); const g = 1 + seed % 2, rail = pick(r, [0x39454a, 0x8fa3a6, 0xc9c6bd, 0x2a2f31]); this.#balconies(x0 + i, x1 - i, side > 0 ? z1 - i : z0 + i, side, 7.6, h, rail, g); if (tall && r() < .6) this.#balconies(x0 + i, x1 - i, side > 0 ? z0 + i : z1 - i, -side, 11.4, h, rail, g); }
+    else if (kind === 'grid') { style = S.GRID; color = pick(r, CONCRETE); const i = tall ? 2 + r() * 2 : 0; if (tall) add(x0, z0, x1, z1, 0, 11.4, style, color, 1); add(x0 + i, z0 + i, x1 - i, z1 - i, tall ? 11.4 : 0, h, style, color, 1); }
+    else if (kind === 'setback') { style = S.CURTAIN; color = glass; const n = 3, t = [0, .45, .76, 1].map(k => snap(h * k)); t[0] = 0; for (let k = 0; k < n; k++) { const i = k * m * .08; add(x0 + i, side > 0 ? z0 + i * .4 : z0 + i, x1 - i, side > 0 ? z1 - i : z1 - i * .4, t[k], t[k + 1], style, color, 1); } pent = [x0 + .5, side > 0 ? z1 - m * .08 : z0 + .5, x1 - .5, side > 0 ? z1 - .5 : z0 + m * .08, t[1]]; }
+    else if (kind === 'deco') { // stepped stone: wide shoulders, a shaft with its corners cut away, and a crown in small steps
+      style = S.DECO; color = pick(r, [...STONE, 0xa8886a, 0x8c6f5c]); ornate = true; const s = m * .055, y = [0, base, snap(h * .4), snap(h * .86), snap(h * .94), h], n = m * .12; add(x0, z0, x1, z1, 0, y[1], style, color, 1); add(x0 + s, z0 + s, x1 - s, z1 - s, y[1], y[2], style, color, 1);
+      const a = x0 + 2.2 * s, b = z0 + 2.2 * s, c = x1 - 2.2 * s, e = z1 - 2.2 * s; add(a + n, b, c - n, e, y[2], y[3], style, color, 1); add(a, b + n, c, e - n, y[2], y[3] - 7.6, style, color, 1); add(a + n + s, b + n * .6, c - n - s, e - n * .6, y[3], y[4], style, color, 1); add(a + n + 2 * s, b + n * .6 + s, c - n - 2 * s, e - n * .6 - s, y[4], y[5], style, color, 1);
+      if (h > 120 && r() < .75) { const H = 16 + h * .12 * (.6 + r()), X = (x0 + x1) / 2, Z = (z0 + z1) / 2, R = Math.min(c - a, e - b) * .12; this.needles.push([X, h, Z, H, R, seed % 3]); for (let k = 0; k < 4; k++) { const q = R * (1 - k * .24); this.solid(X - q, h + H * k * .13, Z - q, X + q, h + H * (k + 1) * .13, Z + q); } this.solid(X - .3, h + H * .5, Z - .3, X + .3, h + H, Z + .3); top = [0, 0, 1, 1]; } }
+    else if (kind === 'cross') { // glass with notched corners, and gardens where the arms stop short
+      style = S.CURTAIN; color = glass; const i = 1.5 + r() * 2, n = m * .2, a = x0 + i, b = z0 + i, c = x1 - i, e = z1 - i, t = snap(h * (.74 + r() * .14)); add(x0, z0, x1, z1, 0, base, style, color, 1); add(a + n, b, c - n, e, base, h - 5.7, style, color, 1); add(a, b + n, c, e - n, base, t, style, color, 1); add(a + n + .5, b + .5, c - n - .5, e - .5, h - 5.7, h, S.LOUVRE, 0x7c8588, 1); pent = [a + .5, b + n + .5, a + n - .5, e - n - .5, t]; top = [a + n, b, c - n, e]; }
+    else if (kind === 'shift') { // blocks set one on another, each pushed off the last, with a dark neck between
+      style = S.CURTAIN; const n = h > 150 ? 4 : 3, i = 3.2, o = 2.7; let y = 0; for (let k = 0; k < n; k++) { const t = snap(h * (k + 1) / n), dx = [0, 1, -1, 1][k] * o, dz = [0, -1, 1, 0][k] * o * .8; if (k) { add(x0 + i + o + 2, z0 + i + o + 2, x1 - i - o - 2, z1 - i - o - 2, y, y + 3.8, S.RIBBON, 0x4a5052); y += 3.8; } add(x0 + (k ? i : 0) + dx, z0 + (k ? i : 0) + dz, x1 - (k ? i : 0) + dx, z1 - (k ? i : 0) + dz, y, t, style, k % 2 ? glass : pick(r, STEEL), 1, (seed + k * 10) % 997); y = t; } const q = P[P.length - 1]; top = [q.a, q.b, q.c, q.e]; }
+    else if (kind === 'bundle') { // tubes bound together, letting go one by one
+      style = S.CURTAIN; color = pick(r, BRONZE); const i = 1.5, a = x0 + i, b = z0 + i, c = x1 - i, e = z1 - i, u = (c - a) / 3, v = (e - b) / 3, y = [base, snap(h * .45), snap(h * .7), snap(h * .88), h - 3.8]; add(x0, z0, x1, z1, 0, y[0], style, color, 1, 30 + seed % 9); const sd = 30 + seed % 9; add(a, b, c, e, y[0], y[1], style, color, 1, sd); add(a + u, b, c - u, e, y[1], y[3], style, color, 1, sd); add(a, b + v, a + u, e - v, y[1], y[2], style, color, 1, sd); add(c - u, b + v, c, e - v, y[1], y[3] - 7.6, style, color, 1, sd); add(a + u, b + v, c - u, e, y[3], y[4], style, color, 1, sd); add(a + u + .5, b + v + .5, c - u - .5, e - .5, y[4], h, S.LOUVRE, 0x4a4d4e, 1); top = [a + u, b + v, c - u, e]; }
+    else if (kind === 'split') { // two slabs of unlike glass side by side
+      style = S.CURTAIN; color = glass; const k = x0 + w * (.4 + r() * .2), t = snap(h * (.7 + r() * .15)), i = 1.6, g2 = pick(r, [...STEEL, 0xa8a49b]), L = r() < .5; add(x0, z0, x1, z1, 0, base, style, color, 1); add(x0 + i, z0 + i + (L ? 0 : 2), k, z1 - i - (L ? 0 : 2), base, L ? h : t, style, L ? color : g2, 1); add(k, z0 + i + (L ? 2 : 0), x1 - i, z1 - i - (L ? 2 : 0), base, L ? t : h, L ? S.GRID : style, L ? pick(r, CONCRETE) : color, 1, (seed + 10) % 997); top = L ? [x0 + i, z0 + i, k, z1 - i] : [k, z0 + i, x1 - i, z1 - i]; }
+    else { // a clean slab on a podium, plant screened at the top
+      style = r() < .72 ? S.CURTAIN : S.RIBBON; color = style === S.RIBBON ? pick(r, [...STONE, ...STEEL]) : glass; const i = 2 + r() * m * .1; add(x0, z0, x1, z1, 0, base, r() < .5 ? style : S.PUNCHED, r() < .5 ? color : stone, 1); add(x0 + i, z0 + i, x1 - i, z1 - i, base, h - 5.7, style, color, 1); add(x0 + i + .6, z0 + i + .6, x1 - i - .6, z1 - i - .6, h - 5.7, h, S.LOUVRE, 0x8b9294, 1); }
+    // an open floor part way up some of the taller shafts
+    const fc = P[0].color; let gapped = false; for (const p of [...P]) if (!gapped && p.y1 - p.y0 > 60 && p.c - p.a > 16 && p.e - p.b > 16 && kind !== 'cross' && kind !== 'deco' && r() < .3) { gapped = true; const g = snap(p.y0 + (p.y1 - p.y0) * (.4 + r() * .25)); P.push({ ...p, y0: g + 7, }); p.y1 = g; p.cap = -1; this.#breezeway(p.a, p.b, p.c, p.e, g, 7, p.color, r); }
+    if (open) this.#hollow(x0, z0, x1, z1, side, fc, r, h);
+    let hi = P[0]; for (const p of P) { const y0 = open && p.y0 < 6 ? 6 : p.y0; if (p.y1 <= y0) continue; this.box(p.a, y0, p.b, p.c, p.y1, p.e, p.color, p.style, { seed: p.sd }); if (p.cap >= 0) { if (p.cap) this.#cap(p.a, p.b, p.c, p.e, p.y1, p.color, p.cap === 2, p.a - x0); if (p.y1 > hi.y1 || p.y1 === hi.y1 && (p.c - p.a) * (p.e - p.b) > (hi.c - hi.a) * (hi.e - hi.b)) hi = p; } }
+    if (pent && pent[4] < 260) this.#garden(...pent, r);
+    top ||= [hi.a, hi.b, hi.c, hi.e]; this.#roof(...top, hi.y1, r, tall, hi.style === S.LOUVRE ? 0x8b9294 : hi.color);
+    this.buildings.push({ x: (top[0] + top[2]) / 2 || (x0 + x1) / 2, z: (top[1] + top[3]) / 2 || (z0 + z1) / 2, w, d, h: hi.y1, open, plain: P.length === 1 && style !== S.RESI, side }); if (top[2] === 1) { const q = this.buildings.at(-1); q.x = (hi.a + hi.c) / 2; q.z = (hi.b + hi.e) / 2; q.sharp = true; }
+    const flats = P[0].style === S.WALKUP && seed % 10 < 3;   // facade.js asks the same of the same whole number, so a door never lands on a shop window
+    if (!open) this.#front(x0, z0, x1, z1, side, r, tall, flats, fc); if (!open && !flats) this.box(x0 + (x0 <= this.lot[0] + .1 ? -.22 : .02), 4.3, z0 - .22, x1 + (x1 >= this.lot[1] - .1 ? .22 : -.02), 4.52, z1 + .22, 0x8f897c, 0, { near: true, solid: false });
+    const va = Math.floor(seed / 10) % 4, one = P[0].y1 > 14 ? P[0] : null; if (one && (one.style === S.WALKUP || one.style === S.PUNCHED && !va)) { // air conditioners in a few windows
+      const done = new Set(), r = rng(seed * 13 + 7), wk = one.style === S.WALKUP, cw = wk ? va > 2 ? 3.1 : 2.6 : 2.9, nx = Math.max(1, Math.floor(w / cw + .5)), top0 = Math.min(one.y1, 46), n = Math.floor(w * top0 / 190), sill = wk ? [.92, .92, .78, .85][va] : .78; for (let k = 0; k < n; k++) { const c = Math.floor(r() * nx), f = 2 + Math.floor(r() * (top0 / 3.8 - 2)), zf = side > 0 ? z1 : z0; if (f * 3.8 + 3 < one.y1 && Math.abs((c + .5) * w / nx - w / 2) > 3.2 && !done.has(c + ',' + f) && done.add(c + ',' + f)) { const X = x0 + (c + .5) * w / nx; this.chunk(X, zf).ac.push(X, f * 3.8 + sill, zf, side > 0 ? 0 : Math.PI); } } }
+    if (P[0].style === S.WALKUP && w > 7 && h > 14 && h < 40 && r() < .5) this.#escape((x0 + x1) / 2, side > 0 ? z1 : z0, side, h);
+  }
+
+  // a neighbourhood square: four lawns behind stone kerbs, paths between, benches, trees, and something in the middle
+  #square(x0, z0, x1, z1, r) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, N = { near: true }, st = 0xa79c8b, B = (a, b, c, e, y, h, col, s = 0, o = N) => this.box(a, y, b, c, y + h, e, col, s, o);
+    for (const s of [-1, 1]) for (const f of [-1, 1]) { const a = Math.min(cx + s * 13, cx + s * ((x1 - x0) / 2 - 3)), c = Math.max(cx + s * 13, cx + s * ((x1 - x0) / 2 - 3)), b = Math.min(cz + f * 4, cz + f * ((z1 - z0) / 2 - 4)), e = Math.max(cz + f * 4, cz + f * ((z1 - z0) / 2 - 4));
+      B(a, b, c, e, 0, .16, 0x4e6530, S.GRASS); for (const [p, q, u, v] of [[a - .3, b - .3, c + .3, b], [a - .3, e, c + .3, e + .3], [a - .3, b, a, e], [c, b, c + .3, e]]) B(p, q, u, v, 0, .34, st);
+      for (let k = 0; k < 4; k++) this.tree(a + 5 + (c - a - 10) * (k + .5) / 4 + (r() - .5) * 4, b + 4 + r() * (e - b - 8), .85 + r() * .45, .1);
+      for (let k = 0; k < 3; k++) { const X = a + (c - a) * (k + .5) / 3, Z = cz + f * 3.3; B(X - .95, Z - .22, X + .95, Z + .22, .4, .07, 0x6a4a30); B(X - .95, Z + f * .2 - .03, X + .95, Z + f * .2 + .03, .52, .4, 0x6a4a30); for (const q of [-.8, .8]) B(X + q - .04, Z - .2, X + q + .04, Z + .2, 0, .4, 0x2b3134); } }
+    if (r() < .55) { for (const [h, R] of [[.2, 6.4], [.4, 5.9]]) B(cx - R, cz - R, cx + R, cz + R, 0, h, st); for (const [p, q, u, v] of [[-5.6, -5.6, 5.6, -5], [-5.6, 5, 5.6, 5.6], [-5.6, -5, -5, 5], [5, -5, 5.6, 5]]) B(cx + p, cz + q, cx + u, cz + v, .4, .45, 0xb9ab93); B(cx - 5, cz - 5, cx + 5, cz + 5, .4, .26, 0x2f5a60, S.CURTAIN, { near: true, seed: 3 }); B(cx - .8, cz - .8, cx + .8, cz + .8, .6, 1.5, st); B(cx - 1.9, cz - 1.9, cx + 1.9, cz + 1.9, 2.1, .3, 0xb9ab93); B(cx - .35, cz - .35, cx + .35, cz + .35, 2.4, 1.3, st); B(cx - .85, cz - .85, cx + .85, cz + .85, 3.7, .22, 0xb9ab93); }   // a fountain
+    else { B(cx - 3.4, cz - 3.4, cx + 3.4, cz + 3.4, 0, .3, st); B(cx - 2.6, cz - 2.6, cx + 2.6, cz + 2.6, .3, .3, st); B(cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5, .6, 2.6, 0xb9ab93); B(cx - 1.8, cz - 1.8, cx + 1.8, cz + 1.8, 3.2, .3, st); B(cx - .75, cz - .75, cx + .75, cz + .75, 3.5, 7, 0xb9ab93); B(cx - .55, cz - .55, cx + .55, cz + .55, 10.5, 5, 0xb9ab93); B(cx - .3, cz - .3, cx + .3, cz + .3, 15.5, 1, 0xb08a42); }   // a column
+    for (const s of [-1, 1]) for (const f of [-1, 1]) { const c = this.chunk(cx, cz); c.posts.push(cx + s * 10, 0, cz + f * 4.6, s * -Math.PI / 2); c.lamps.push(cx + s * 8.1, 6, cz + f * 4.6); }
+  }
+  // ---- buildings of note, one to a block. Curved and carved parts are modelled in landmarks.js to the same numbers.
+  #mark(kind, x0, z0, x1, z1, r) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, B = (a, b, c, e, y0, y1, col, s, sd = 0, cap = 1) => { this.box(a, y0, b, c, y1, e, col, s, { seed: sd }); if (cap) this.#cap(a, b, c, e, y1, col, cap === 2, 5); }, done = (x, z, w, d, h) => this.buildings.push({ x, z, w, d, h, open: false, mark: kind });
+    const sq = (hx, hz, y0, y1, col, s, sd, cap) => B(cx - hx, cz - hz, cx + hx, cz + hz, y0, y1, col, s, sd, cap);
+    if (kind === 'needle') { // the Meridian: the tallest stone in the city
+      const c = 0xc9bda4; sq(66, 30.5, 0, 19, c, S.DECO, 4); sq(44, 27, 19, 45.6, c, S.DECO, 4); sq(30, 24, 45.6, 98.8, c, S.DECO, 4); sq(20, 22, 98.8, 235.6, c, S.DECO, 4); sq(25, 15, 98.8, 220.4, c, S.DECO, 4); sq(17, 18, 235.6, 273.6, c, S.DECO, 4); sq(21, 11, 235.6, 258.4, c, S.DECO, 4); sq(13, 13, 273.6, 296.4, c, S.DECO, 4); sq(10, 10, 296.4, 311.6, c, S.DECO, 4); sq(7.5, 7.5, 311.6, 323, c, S.DECO, 4);
+      this.needles.push([cx, 323, cz, 78, 5.4, 0]); for (let k = 0; k < 5; k++) { const q = 5.4 * (1 - k * .2); this.solid(cx - q, 323 + k * 8, cz - q, cx + q, 331 + k * 8, cz + q); } this.solid(cx - .4, 363, cz - .4, cx + .4, 401, cz + .4); done(cx - 36, cz, 132, 61, 45.6);
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) this.#garden(cx + s * (47 + k * 6), cz - 26, cx + s * (52 + k * 6), cz + 26, 19, r); return true;
+    }
+    if (kind === 'twins') { // two glass towers a street apart, tied by three bridges you can run across
+      const g = 0x54707a; B(x0, z0, x1, z1, 0, 11.4, 0xb9ab93, S.PUNCHED, 30); for (const [s, h] of [[-1, 228], [1, 205.2]]) { const X = cx + s * 44; B(X - 17, cz - 22, X + 17, cz + 22, 11.4, h, g, S.CURTAIN, 11); B(X - 12, cz - 26, X + 12, cz + 26, 11.4, h - 19, g, S.CURTAIN, 11); B(X - 14, cz - 18, X + 14, cz + 18, h, h + 7.6, 0x7c8588, S.LOUVRE); this.#roof(X - 14, cz - 18, X + 14, cz + 18, h + 7.6, r, true, 0x7c8588); done(X, cz, 34, 52, h + 7.6); }
+      for (const [y, z, w] of [[76, -8, 5], [121.6, 9, 5], [167.2, 0, 7]]) { this.box(cx - 27, y - 1.2, cz + z - w, cx + 27, y, cz + z + w, 0x9ba1a2, 0); this.box(cx - 27, y + 5.4, cz + z - w, cx + 27, y + 6.2, cz + z + w, 0x9ba1a2, 0); for (const s of [-1, 1]) { this.box(cx - 27, y, cz + z + s * w - .1, cx + 27, y + 1.1, cz + z + s * w + .1, 0x6f8b92, 0, { near: true }); this.prop(cx, y + 5.3, cz + z + s * (w - .8), 52, .08, .2, 0xffe2b0, S.GLOW); } for (let k = -4; k <= 4; k++) for (const s of [-1, 1]) this.box(cx + k * 6 - .16, y, cz + z + s * w - .16, cx + k * 6 + .16, y + 5.4, cz + z + s * w + .16, 0x9ba1a2, 0, { near: true }); }
+      this.#garden(cx - 20, z0 + 6, cx + 20, z0 + 11, 11.4, r); this.#garden(cx - 20, z1 - 11, cx + 20, z1 - 6, 11.4, r); return true;
+    }
+    if (kind === 'stack') { // five glass boxes put down a little carelessly
+      const T = [[0, 0, 34, 27, 26.6], [-7, 2, 27, 21, 49.4], [8, -3, 25, 19, 45.6], [-4, 4, 22, 17, 41.8], [6, -1, 19, 15, 38]]; let y = 0; B(x0, z0, cx - 40, z1, 0, 19, 0xa8a49b, S.GRID, 12); B(cx + 40, z0, x1, z1, 0, 26.6, 0xa8a49b, S.GRID, 12); this.#roof(x0, z0, cx - 40, z1, 19, r, false, 0xa8a49b);
+      T.forEach(([dx, dz, hx, hz, h], k) => { if (k) { B(cx - 9, cz - 8, cx + 9, cz + 8, y, y + 5.7, 0x3a4144, S.RIBBON, 3, 0); y += 5.7; } B(cx + dx - hx, cz + dz - hz, cx + dx + hx, cz + dz + hz, y, y + h, [0x5a6f7c, 0x6d7d80, 0x4d6570, 0x5d7a78, 0x50606e][k], S.CURTAIN, [1, 12, 21, 13, 2][k]); y += h; }); const [dx, dz, hx, hz] = T[4]; this.#roof(cx + dx - hx, cz + dz - hz, cx + dx + hx, cz + dz + hz, y, r, true, 0x5a6f7c); done(cx + dx, cz + dz, 68, 54, y); return true;
+    }
+    if (kind === 'square') { // Crossway: plain blocks that carry the screens
+      for (const [a, c, s] of [[x0, cx - 2, -1], [cx + 2, x1, 1]]) { const h = snap(56 + r() * 60), seed = Math.floor(r() * 997); B(a, z0, c, z1, 0, 22.8, 0x7f7d79, S.PUNCHED, seed); B(a + 5, z0 + 5, c - 5, z1 - 5, 22.8, h, pick(r, STEEL), S.CURTAIN, seed); this.#roof(a + 5, z0 + 5, c - 5, z1 - 5, h, r, true, 0x8b9294); done((a + c) / 2, cz, c - a, z1 - z0, h);
+        const scr = (p, q, u, v, y, H) => { this.box(p, y, q, u, y + H, v, 0x15181a, S.SCREEN, { seed: Math.floor(r() * 900) }); }, X = s < 0 ? a : c, f = s; scr(Math.min(X, X + f * .5), z0 + 3, Math.max(X, X + f * .5), z0 + 27, 6, 14); scr(Math.min(X, X + f * .5), z1 - 26, Math.max(X, X + f * .5), z1 - 4, 5.6, 9); const Y = s < 0 ? a + 5 : c - 5; scr(Math.min(Y, Y + f * .6), cz - 12, Math.max(Y, Y + f * .6), cz + 12, 27, Math.min(26, h - 32));
+        for (const [z, q] of [[z0, -1], [z1, 1]]) { scr(a + 8, Math.min(z, z + q * .5), a + 34, Math.max(z, z + q * .5), 6, 12); scr(a + 40, Math.min(z, z + q * .5), a + 54, Math.max(z, z + q * .5), 5.6, 15); } }
+      return true;
+    }
+    if (kind === 'frame') { // still going up: bare floors, columns, a core, and a crane over the lot
+      const c = 0xa39f96, F = 4.4, n = 19, hx = 21, hz = 20; for (let k = 1; k <= n; k++) { const e = k > n - 2 ? 9 : 0; this.box(cx - hx, k * F - .32, cz - hz, cx + hx - e, k * F, cz + hz, c, 0); }
+      for (const X of [-19.5, -6.5, 6.5, 19.5]) for (const Z of [-18.5, -6, 6, 18.5]) this.box(cx + X - .4, 0, cz + Z - .4, cx + X + .4, (X > 12 ? n - 2 : n) * F + (X + Z > 20 ? 1.6 : 2.4), cz + Z + .4, c, 0);
+      this.box(cx - 4, 0, cz - 4, cx + 4, n * F + 7, cz + 4, 0x8f8b83, 0); for (let k = 1; k < n - 4; k++) for (const s of [-1, 1]) if ((k * 7 + s) % 5 > 1) this.box(cx - hx + .1, k * F + .02, cz + s * (hz - .12) - .05, cx + hx - .1, k * F + F - .34, cz + s * (hz - .12) + .05, 0x54707a, S.CURTAIN, { seed: 1 });
+      for (let k = 1; k <= n; k += 1) { const e = k > n - 2 ? 9 : 0; for (const [p, q, u, v] of [[cx - hx, cz - hz, cx + hx - e, cz - hz + .06], [cx - hx, cz + hz - .06, cx + hx - e, cz + hz], [cx - hx, cz - hz, cx - hx + .06, cz + hz], [cx + hx - e - .06, cz - hz, cx + hx - e, cz + hz]]) this.box(p, k * F + .95, q, u, k * F + 1.05, v, 0xd9822b, 0, { near: true, solid: false }); }
+      for (const [a, b, c2, e] of [[x0, z0, x1, z0 + .1], [x0, z1 - .1, x1, z1], [x0, z0, x0 + .1, z1], [x1 - .1, z0, x1, z1]]) for (const [p, q] of a === c2 - .1 || c2 - a < 1 ? [[b, cz - 4], [cz + 4, e]] : [[a, cx - 5], [cx + 5, c2]]) c2 - a < 1 ? this.box(a, 0, p, c2, 2.4, q, 0x2f6b5e, 0, { near: true }) : this.box(p, 0, b, q, 2.4, e, 0x2f6b5e, 0, { near: true });
+      const X = cx + 30, Z = cz + 10, H = n * F + 26; this.marks.push({ kind: 'crane', x: X, z: Z, h: H }); this.solid(X - 1, 0, Z - 1, X + 1, H + 3, Z + 1); this.solid(X - 52, H, Z - .7, X + 16, H + 1.7, Z + .7); this.solid(X + 11, H - 2.6, Z - 1.2, X + 16, H, Z + 1.2);
+      for (const [a, b, s, q] of [[-50, -14, 3, 1], [-46, -14, 3, 1], [-48, 14, 2.5, 1], [44, -20, 3, 0]]) { this.prop(cx + a, 0, cz + b, s * 2, 2.6, 2.4, q ? 0x3c5d74 : 0xb5662c, 0, true); } for (let k = 0; k < 9; k++) this.loose.push([['crate', 'barrel', 'cone'][k % 3], cx - 36 + k * 1.7, cz - 18 + (k % 4) * 2, 0, k]); this.lot2 = 1; done(cx - 12, cz, 42, 40, n * F); return true;
+    }
+    if (kind === 'station') { // Union Yard: a hall with doors on both streets, open right through
+      const st = 0xc4b79d, hx = 46, hz = 25, t = 2.4, Y = 23, I = S.INSIDE; this.marks.push({ kind: 'station', x: cx, z: cz });
+      for (const s of [-1, 1]) { this.box(cx + s * (hx - t / 2) - t / 2, 0, cz - hz, cx + s * (hx - t / 2) + t / 2, Y, cz + hz, st, 0); const Z = cz + s * (hz - t / 2), W = (a, b, y0, y1) => this.box(cx + a, y0, Z - t / 2, cx + b, y1, Z + t / 2, st, 0); let p = -hx + t; for (let k = -2; k <= 2; k++) { const a = k * 16 - 4.6, b = k * 16 + 4.6; W(p, a, 0, Y); W(a, b, 17.4, Y); if (Math.abs(k) === 2) W(a, b, 0, 1.4); this.solid(cx + a, Math.abs(k) === 2 ? 1.4 : 8.7, Z - .3, cx + b, 17.4, Z + .3); p = b; } W(p, hx - t, 0, Y);
+        for (let k = -2; k <= 3; k++) for (const o of [-1.1, 1.1]) this.solid(cx + k * 16 - 8 + o - .8, 0, cz + s * (hz + 1.6) - .8, cx + k * 16 - 8 + o + .8, 17, cz + s * (hz + 1.6) + .8); this.solid(cx - hx, 17, cz + s * (hz + 1.5) - 1.5, cx + hx, Y, cz + s * (hz + 1.5) + 1.5); this.box(cx - hx - 1, Y, cz + s * (hz + .6) - 2.4, cx + hx + 1, Y + 1.2, cz + s * (hz + .6) + 2.4, st, S.CORNICE); }
+      this.box(cx - hx + 1, 0, cz - hz + 1, cx + hx - 1, .06, cz + hz - 1, 0xb3a68f, I, { near: true }); for (const s of [-1, 1]) this.box(cx - hx, Y, Math.min(cz + s * 18.4, cz + s * (hz - 1)), cx + hx, Y + .8, Math.max(cz + s * 18.4, cz + s * (hz - 1)), st, 0);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI, b = (k + 1) / 14 * Math.PI, z0 = Math.cos(b) * 19, z1 = Math.cos(a) * 19, y0 = Math.sin(a) * 11, y1 = Math.sin(b) * 11, lo = Math.min(y0, y1), hi = Math.max(y0, y1); this.solid(cx - hx + 1, Y + .8 + lo - .2, cz + z0 - .3, cx + hx - 1, Y + .8 + hi, cz + z1 + .3); } for (const s of [-1, 1]) this.solid(cx + s * (hx - 1.5) - .5, Y + .8, cz - 17, cx + s * (hx - 1.5) + .5, Y + 9, cz + 17);
+      this.heights.push(cx - hx, cz - 17, cx + hx, cz + 17, Y + 7); for (let k = -3; k <= 3; k++) { for (const q of [-1, 1]) { this.prop(cx + k * 12, Y - 7, cz + q * 9, .04, 14, .04, 0x2b3134, I); this.prop(cx + k * 12, Y - 7.9, cz + q * 9, 1.5, .9, 1.5, 0xffe2b0, S.GLOW); this.prop(cx + k * 12, Y - 7, cz + q * 9, 1.8, .12, 1.8, 0x3a2f1c, I); } }
+      this.prop(cx, 0, cz, 5, 1.15, 5, 0x6a4a30, I, true); this.prop(cx, 1.15, cz, 5.4, .1, 5.4, 0xc9b88f, I, true); this.prop(cx, 1.25, cz, .5, 2.4, .5, 0xb08a42, I, true); for (const s of [-1, 1]) { this.prop(cx + s * (hx - 2.7), 5.5, cz, .3, 5, 26, 0x15181a, S.SCREEN, true); for (let k = -1; k <= 1; k++) for (const q of [-1, 1]) { this.prop(cx + s * 22 + k * 9, .42, cz + q * 9, 5, .1, .7, 0x6a4a30, I, true); this.prop(cx + s * 22 + k * 9, .5, cz + q * 9, 5, .55, .08, 0x6a4a30, I, true); for (const o of [-2.2, 2.2]) this.prop(cx + s * 22 + k * 9 + o, 0, cz + q * 9, .1, .42, .6, 0x2b3134, I, false); } }
+      for (const s of [-1, 1]) { this.#raise(s < 0 ? x0 : cx + hx + 3, z0, s < 0 ? cx - hx - 3 : x1, z1, 22.8, r, 1); } done(cx, cz, 92, 50, Y + 8); return true;
+    }
+    if (kind === 'museum') { // the City Museum: steps, a columned porch, long wings and a green dome
+      const st = 0xcfc5b0, Z = cz - 8; this.marks.push({ kind: 'museum', x: cx, z: Z }); this.box(cx - 62, 0, Z - 20, cx + 62, 3, Z + 20, st, 0); for (const s of [-1, 1]) { this.box(Math.min(cx + s * 24, cx + s * 60), 3, Z - 18, Math.max(cx + s * 24, cx + s * 60), 17, Z + 18, st, 0); this.#cap(Math.min(cx + s * 24, cx + s * 60), Z - 18, Math.max(cx + s * 24, cx + s * 60), Z + 18, 17, st, true, 5); this.#roof(Math.min(cx + s * 34, cx + s * 58), Z - 16, Math.max(cx + s * 34, cx + s * 58), Z + 16, 17, r, false, st); }
+      this.box(cx - 24, 3, Z - 18, cx + 24, 21, Z + 16, st, 0); this.#cap(cx - 24, Z - 18, cx + 24, Z + 16, 21, st, true, 5); for (let k = 0; k < 8; k++) this.box(cx - 22 - k * .0, 0, Z + 20, cx + 22, 3 - k * .375, Z + 20.5 + k * .5, 0xb9af9b, 0, { near: true });
+      for (let k = 0; k < 8; k++) { const X = cx - 19.25 + k * 5.5; this.solid(X - .8, 3, Z + 19 - .8, X + .8, 17, Z + 19 + .8); } this.solid(cx - 22, 17, Z + 16, cx + 22, 19.6, Z + 20.2); for (let k = 0; k < 6; k++) this.solid(cx - 22 + k * 3.4, 19.6 + k * .95, Z + 14, cx + 22 - k * 3.4, 20.55 + k * .95, Z + 20.2); this.heights.push(cx - 22, Z + 16, cx + 22, Z + 20, 22);
+      const R = 11.5; this.solid(cx - R, 21.6, Z - R - 1, cx + R, 29.5, Z + R - 1); for (let k = 0; k < 7; k++) { const q = R * Math.sqrt(1 - ((k + .5) / 7) ** 2) * .96; this.solid(cx - q, 29.5 + k * 1.75, Z - 1 - q, cx + q, 31.25 + k * 1.75, Z - 1 + q); } this.solid(cx - 1.3, 41, Z - 2.3, cx + 1.3, 46, Z + .3); this.heights.push(cx - 9, Z - 10, cx + 9, Z + 8, 38); done(cx - 46, Z, 124, 40, 17);
+      for (const s of [-1, 1]) { this.box(Math.min(cx + s * 26, cx + s * 64), 0, Z + 24, Math.max(cx + s * 26, cx + s * 64), .05, z1 - .5, 0x4e6530, S.GRASS, { near: true, solid: false }); for (let k = 0; k < 3; k++) this.tree(cx + s * (33 + k * 12), Z + 30, .8); } return true;
+    }
+    return false;
   }
 
   #front(x0, z0, x1, z1, side, r, tall, flats, color) {

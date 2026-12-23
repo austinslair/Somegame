@@ -25,7 +25,7 @@ test('swinging down an avenue makes ground and never enters a wall', () => {
   run(p, 25, () => {
     if (!p.swinging && held <= 0 && p.pos.y < 75) { const a = p.findAnchor(0, -1); if (a) { p.attach(p.side, a); p.side ^= 1; swings++; held = 0; } }
     if (p.swinging) { held += 1 / 60; if (held > .5 && p.vel.y > 7 || held > 4) { p.release(0); p.release(1); held = 0; } }
-    maxS = Math.max(maxS, p.speed); return { ...idle(), mz: -1 };
+    maxS = Math.max(maxS, p.speed); return { ...idle(), mz: -1, mx: Math.max(-1, Math.min(1, (180 - p.pos.x) / 8)) };
   });
   let inside = 0; city.query(p.pos.x - .2, p.pos.y + .5, p.pos.z - .2, p.pos.x + .2, p.pos.y + 1, p.pos.z + .2, () => inside++);
   assert.equal(inside, 0); assert.ok(swings > 4, `${swings} swings`); assert.ok(p.pos.z < 1500 - 350, `only reached ${p.pos.z}`); assert.ok(maxS > 24 && maxS < 80);
@@ -52,4 +52,9 @@ test('the house next door: its own door, stairs and windows, and no other buildi
 });
 test('every lift lands on open floor', () => {
   for (const q of city.points) if (q.to) { let n = 0; city.query(q.to[0] - .3, q.to[1] + .7, q.to[2] - .3, q.to[0] + .3, q.to[1] + 1.7, q.to[2] + .3, () => n++); assert.equal(n, 0, JSON.stringify(q)); }
+});
+test('the buildings of note stand, and you can cross the station hall and get over a ledge from below', () => {
+  assert.deepEqual([...new Set(city.buildings.filter(b => b.mark).map(b => b.mark))].sort(), ['frame', 'museum', 'needle', 'square', 'stack', 'station', 'twins']); assert.ok(Math.abs(city.topAt(450, 225) - 401) < 1);
+  const p = new Player(city); p.place(90, 0, 708); run(p, 6, () => ({ ...idle(), mz: -.8, mx: p.pos.z > 665 && p.pos.z < 690 && p.pos.x < 97 ? .8 : p.pos.z < 664 && p.pos.x > 91 ? -.8 : 0 })); assert.ok(p.pos.z < 640 && p.pos.y < 1, JSON.stringify(p.pos));
+  const b = city.buildings.find(b => b.plain && b.side > 0 && b.h > 18 && b.h < 30 && b.w > 12 && Math.abs(b.x) < 800); const q = new Player(city); q.place(b.x + 2, b.h - 9, b.z + b.d / 2 + .6); q.grounded = false; run(q, 2.5, () => ({ ...idle(), mz: -1 })); assert.ok(q.pos.y > b.h - .5 && q.pos.z < b.z + b.d / 2, `${JSON.stringify(q.pos)} of ${b.h}`);
 });

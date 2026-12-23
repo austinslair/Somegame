@@ -21,8 +21,9 @@ WebXR only runs on `https://` or `localhost`. The simplest host is GitHub Pages:
 
 ## What is in it
 
-- About 13,800 buildings on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
-- Over 1,400 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
+- About 19,400 buildings of a dozen kinds, from brick rows and cast-iron arcades to stepped stone and glass towers, on an 8 km Manhattan and a stretch of Queens, joined by a bridge you can run, swing or glide across
+- Buildings of note: Union Yard station (swing straight through the hall), the City Museum, the Meridian, the Halyard twins and their bridges, a stack of glass boxes, a tower still going up under its crane, and the lit screens of Crossway
+- Over 1,200 buildings with open ground-floor rooms, lifts to the roofs, and open floors high in the towers that you can swing through
 - Ten story missions in three parts, with a decision that changes the ending and a final boss, four timed line runs with best times, street calls, and thirty harbour lights to relight
 - A working phone: Squall (an in-game social feed whose people are made up and answer what you post), a camera with selfies, texts and calls, a map with pins, jobs, music, suits, and a keyboard you can touch or type on. Nothing leaves the game
 - Nico's two-storey house in Queens: porch, living room, kitchen, stairs, bedrooms, a front door on a real hinge with a handle you grip, three upstairs sash windows you pull up and down by hand (climb in from the porch roof), and a bed that changes the time of day
@@ -80,7 +81,7 @@ Phones get on-screen buttons. Turn the phone sideways for more room. VR has snap
 
 ## Code map
 
-`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/cars.js` vehicles · `src/hero.js` character, suits and IK · `src/people.js` everybody's bodies, faces and clothes, unpacked from `src/figures.js`, which `node tools/figure.mjs` sculpts · `src/shapes.js` lofting and jointed gloves · `src/enemies.js` machines and boss · `src/missions.js` story · `src/phone.js` the handset, `src/apps.js` its apps, `src/social.js` Squall, `src/lens.js` the camera · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
+`src/city.js` layout, interiors, collisions · `src/cityview.js` drawing the city · `src/shading.js` light, sky, shadows · `src/player.js` movement and lines · `src/bodies.js` loose objects and tied lines · `src/shadow.js`, `src/shadow-worker.js` city shadows · `src/props.js` bicycles and furniture · `src/facade.js` building fronts and ground · `src/landmarks.js` station, museum, crane and spires · `src/detail.js` surface textures · `src/cars.js` vehicles, unpacked from `src/carmesh.js`, which `node tools/car.mjs` shapes · `src/hero.js` character, suits and IK · `src/people.js` everybody's bodies, faces and clothes, unpacked from `src/figures.js`, which `node tools/figure.mjs` sculpts · `src/shapes.js` lofting and jointed gloves · `src/enemies.js` machines and boss · `src/missions.js` story · `src/phone.js` the handset, `src/apps.js` its apps, `src/social.js` Squall, `src/lens.js` the camera · `src/vr.js` headset · `src/ui.js`, `src/input.js`, `src/audio.js` · `src/main.js` ties it together
 
 To add a mission, add an entry to `MISSIONS` in `src/missions.js`. The step helpers at the top of that file (`go`, `rings`, `fight`, `jobs`, `use`, `say`, `hear`, `photo`, `posted`, `choose`) cover most ideas.
 

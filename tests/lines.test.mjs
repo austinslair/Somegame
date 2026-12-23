@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { City } from '../src/city.js'; import { Player } from '../src/player.js'; import { Bodies, Drape, Cord } from '../src/bodies.js';
 const city = new City(), DT = 1 / 72, H = (x = 0, y = 1.4, z = 0) => ({ x, y, z, vx: 0, vy: 0, vz: 0 }), inp = o => ({ mx: 0, mz: 0, hands: [H(-.25), H(.25)], climb: null, look3: { x: 0, y: 0, z: -1 }, sx: 0, sy: 0, look: { x: 0, z: -1 }, assist: 0, arm: 2.2, ...o });
 test('a line bends round a corner and straightens again', () => {
-  const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), y = 30, x1 = b.x + b.w / 2, z1 = b.z + b.d / 2;
+  const b = city.buildings.find(b => b.plain && b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), y = 30, x1 = b.x + b.w / 2, z1 = b.z + b.d / 2;
   const at = (x, z) => { p.pos.x = x; p.pos.y = y; p.pos.z = z; p.vel.x = p.vel.y = p.vel.z = 0; p.grounded = false; }; at(x1 + 6, b.z - 2); p.cast(1, { x: x1 + .05, y: 38, z: b.z - 6, ny: 0, top: b.h }, H(.25)); p.update(DT, inp()); assert.equal(p.lines[1].pts.length, 0);
   const L = p.lines[1].len; at(x1 - 5, z1 + 6); p.update(DT, inp()); const l = p.lines[1]; assert.ok(l.pts.length >= 1, 'no bend'); assert.ok(Math.abs(l.pts[0].x - x1) < .3 && Math.abs(l.pts[0].z - z1) < .3, JSON.stringify(l.pts)); assert.ok(l.len < L + 30); at(x1 + 6, b.z - 2); for (let k = 0; k < 6; k++) { p.update(DT, inp()); at(x1 + 6, b.z - 2); } assert.equal(l.pts.length, 0);
 });
@@ -22,14 +22,14 @@ test('a cast line uncoils, pulls straight, and stays calm however fast you trave
 test('a line let go hangs from its far end', () => { const d = new Drape(24), pts = [{ x: 180, y: 20, z: 1460 }, { x: 180, y: 50, z: 1430 }]; d.from(pts, { x: 0, y: 0, z: -10 }); let P; for (let k = 0; k < 130; k++) P = d.step(null, pts[1], 42, DT, null); assert.ok(P[0].y < 20 && Math.hypot(P[23].x - 180, P[23].y - 50) < 1e-6); });
 
 test('a second fist on a line takes the weight, climbs it, and keeps it when the first hand lets go', () => {
-  const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 30; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
+  const b = city.buildings.find(b => b.plain && b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 30; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
   p.cast(0, { x: x + .05, y: 52, z: b.z, ny: 0, nx: 1, top: b.h }, H(-.25)); const l = p.lines[0], I = (a, c, haul) => ({ ...inp(), hands: [a, c], haul }); for (let t = 0; t < 3; t += DT) p.update(DT, I(H(-.2, 1.3), H(.2, 1.3)));
   const L = l.len, y0 = p.pos.y; p.grasp(0, 1, .5); assert.equal(l.by, 1); assert.ok(Math.abs(l.len - (L - .5)) < .02); let y = 1.8; for (let t = 0; t < 2; t += DT) { y = Math.max(1.2, y - DT * .4); p.update(DT, I(H(-.2, 1.3), H(-.1, y), [y > 1.2 ? DT * .4 : 0, 0])); }
   assert.ok(p.pos.y > y0 + .3, `pulled up ${p.pos.y - y0}`); assert.ok(p.speed < 6, 'no jerk ' + p.speed); p.pass(0); assert.ok(!p.lines[0].on && p.lines[1].on && p.lines[1].by == null, 'the line changed hands'); const y1 = p.pos.y; for (let t = 0; t < 1; t += DT) p.update(DT, I(H(-.2, .8), H(-.1, 1.2))); assert.ok(Math.abs(p.pos.y - y1) < .8, 'still hanging ' + (p.pos.y - y1));
   p.grasp(1, 0, .4); p.ungrasp(1, H(-.1, 1.2)); assert.equal(p.lines[1].by, null); assert.ok(Number.isFinite(p.lines[1].len)); p.letGo(1); assert.ok(!p.lines[1].on);
 });
 test('a sharp tug with the second fist sends you up the line', () => {
-  const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 25; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
+  const b = city.buildings.find(b => b.plain && b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 25; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
   p.cast(0, { x: x + .05, y: 55, z: b.z, ny: 0, nx: 1, top: b.h }, H(-.25)); const I = y => ({ ...inp(), arm: 4.5, hands: [H(-.2, 1.3), H(.2, 1.7)], yank: y }); for (let t = 0; t < 3; t += DT) p.update(DT, I());
   p.grasp(0, 1, .4); const y0 = p.pos.y; p.update(DT, I([2, 0])); assert.ok(p.vel.y > 6 && p.vel.y < 24, 'boost ' + p.vel.y); let top = 0; for (let t = 0; t < 1; t += DT) { p.update(DT, I()); top = Math.max(top, p.pos.y - y0); } assert.ok(top > 2, 'rose ' + top);
 });

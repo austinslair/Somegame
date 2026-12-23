@@ -11,6 +11,7 @@ import { postGeo, hydrantGeo, mailGeo, streetMat, decalGeo, treeShade, signalGeo
 import { buildBridge } from './bridge.js';
 import { sculpt, thin, figure, figureMat, PAINT } from './people.js';
 import { buildingMat, groundMat } from './facade.js';
+import { buildLandmarks } from './landmarks.js';
 import { loft } from './shapes.js';
 import { CHUNK, NEXT, BRIDGE, landPolygons, isLand, rng } from './city.js';
 
@@ -127,6 +128,7 @@ export class CityView {
     const sky = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), skyMat()); sky.frustumCulled = false; sky.renderOrder = 5; this.group.add(sky);
     this.fronts = [[city.awnings, awningGeo(), awningMat(), 60, 130], [city.stoops, stoopGeo(), stoopMat(), 26, 75], [city.stops, shelterGeo(), shelterMat(), 8, 150, new THREE.InstancedMesh(shelterGlass(), shelterPane(), 8)]].map(([all, g, m, n, D, also]) => { const im = new THREE.InstancedMesh(g, m, n); im.setColorAt(0, new THREE.Color()); im.frustumCulled = false; im.count = 0; this.group.add(im); if (also) { also.instanceMatrix = im.instanceMatrix; also.frustumCulled = false; also.renderOrder = 7; also.count = 0; this.group.add(also); } return { all, im, n, D, also }; });
     this.#traffic(); this.#walkers();
+    buildLandmarks(this.group, city);
     this.quality(quality);
   }
 
@@ -231,7 +233,7 @@ this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dc
   // lighten the scene in steps if a headset cannot hold its frame rate
   trim(n) { this.trimmed = n; this.nearD = [190, 120, 60][n]; this.matB.uniforms.uSee.value = [46, 26, 14][n]; this.farD = [3200, 2300, 1600][n]; this.cars.children.forEach((m, i) => { const c = Math.floor(this.carN[i] * [.5, .25, .15][n]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 90, 50][n]; this.lodT = 0; }
   quality(q) { this.trimmed = 0; this.bridge.quality(q); this.walkers.geometry = q ? this.walkers.userData.full : this.walkers.userData.lite;   // 0 headset/phone, 1 balanced, 2 high
-    this.q = q; this.nearD = [190, 480, 760][q]; this.farD = [3200, 5200, 9000][q];
+    this.q = q; this.nearD = [175, 480, 760][q]; this.farD = [3200, 5200, 9000][q];
     this.matB.uniforms.uSee.value = q ? 130 : 46;
     this.parkT = 0; this.parked = null; this.jobs = null; this.cars.children.forEach((m, i) => { m.geometry = q ? m.userData.full : m.userData.lite; const c = Math.floor(this.carN[i] * [.5, .8, 1][q]); if (m.userData.lod) m.userData.lod.max = c; else m.geometry.instanceCount = c; }); this.walkers.userData.lod.max = [150, 320, 520][q]; this.lodT = 0;
   }
@@ -250,6 +252,7 @@ this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dc
       if (c.main) c.main.visible = d < far; if (c.halo) c.halo.visible = d < 380 && U.uLit.value > .12; if (c.bikes) c.bikes.visible = d < 60 && p.y < 90; if (c.tanks) c.tanks.visible = d < nearD; 
     }
     for (const c of this.fine) { const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) - 90; c.m[0].visible = c.near ? d < nearD && p.y < 520 : d < nearD * 1.5; if (c.dark) c.dark.visible = d < 110 && p.y < 260; }
+    for (const m of this.city.markMeshes || []) m.visible = !home && Math.hypot(m.position.x - p.x, m.position.z - p.z) < [900, 2000, 4000][this.q];
     const low = p.y < 260; this.cars.visible = p.y < 420; this.walkers.visible = low && p.y < 160;
     // dress the nearest rooms, one per frame, and pack away the ones you leave
     if ((this.roomT = (this.roomT || 0) - dt) < 0) { this.roomT = .4; const R = this.q ? 62 : 44; this.want = p.y > 60 ? [] : this.city.rooms.filter(q => Math.abs(q.x - p.x) < 90 && Math.abs(q.z - p.z) < 90).map(q => [Math.hypot(q.x - p.x, q.z - p.z) - q.r, q]).filter(q => q[0] < R).sort((a, b) => a[0] - b[0]).slice(0, this.q ? 12 : 7).map(q => q[1]); for (const [q, o] of this.rooms) if (!this.want.includes(q) && Math.hypot(q.x - p.x, q.z - p.z) > R + q.r + 25) { for (const m of o) { this.group.remove(m); m.isInstancedMesh ? m.dispose() : m.geometry.dispose(); } this.rooms.delete(q); } }
