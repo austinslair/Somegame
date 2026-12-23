@@ -9,9 +9,9 @@ import { shelterGeo, shelterGlass, shelterMat, shelterPane } from './busstop.js'
 import { awningGeo, awningMat, stoopGeo, stoopMat } from './fronts.js';
 import { postGeo, hydrantGeo, mailGeo, streetMat, decalGeo, treeShade, signalGeo, signals, hvacGeo, skyGeo, dishGeo, headGeo, tankGeo, tankFar, CYCLE } from './street.js';
 import { buildBridge } from './bridge.js';
-import { personGeo, figure } from './people.js';
+import { sculpt, figure, figureMat, PAINT } from './people.js';
 import { buildingMat, groundMat } from './facade.js';
-import { loft, skull } from './shapes.js';
+import { loft } from './shapes.js';
 import { CHUNK, NEXT, BRIDGE, landPolygons, isLand, rng } from './city.js';
 
 const waterMat = () => mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vP.y=uSea;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
@@ -114,13 +114,13 @@ export class CityView {
 
   // Two sizes of one crowd: the detailed model for whoever is near you, a light one for the rest. `where` says how far off each one is.
   #lod(m, set, far, where, hi) {
-    const { full, lite } = m.userData; lite.setAttribute('iA', full.attributes.iA); lite.setAttribute('iB', full.attributes.iB); const f = new THREE.Mesh(far, m.material); f.frustumCulled = false; f.userData.isFar = true; m.add(f); const l = { m, f, set, where, max: set.length }; if (hi) { l.h = new THREE.Mesh(hi, m.material); l.h.frustumCulled = false; l.h.userData.isFar = true; m.add(l.h); } m.userData.lod = l; this.lods.push(l);
+    const { full, lite } = m.userData; lite.setAttribute('iA', full.attributes.iA); lite.setAttribute('iB', full.attributes.iB); const f = new THREE.Mesh(far, m.material); f.frustumCulled = false; f.userData.isFar = true; m.add(f); const l = { m, f, set, where, max: set.length }; if (hi) { l.h = new THREE.Mesh(hi, m.material); l.h.frustumCulled = false; l.h.userData.isFar = true; l.h.userData.n = hi.instanceCount; m.add(l.h); } m.userData.lod = l; this.lods.push(l);
   }
   #sortLods(p) {
-    const t = U.uTime.value, R = [55, 110, 190][this.q ?? 2]; for (const l of this.lods) { const N = l.m.userData.full, F = l.f.geometry, H = !this.q && l.h?.geometry, n = [0, 0, 0]; for (let i = 0; i < l.max; i++) { const o = l.set[i], e = l.where(o, p, t), k = H && e < 17 && n[2] < 5 ? 2 : e < R ? 0 : 1, G = k > 1 ? H : k ? F : N, j = n[k]++; G.attributes.iA.setXYZW(j, o[0], o[1], o[2], o[3]); G.attributes.iB.setXY(j, o[4], o[5]); } N.instanceCount = l.m.userData.lite.instanceCount = n[0]; F.instanceCount = n[1]; if (l.h) { l.h.visible = n[2] > 0; l.h.geometry.instanceCount = n[2]; } for (const G of H ? [N, F, H] : [N, F]) for (const a of ['iA', 'iB']) G.attributes[a].needsUpdate = true; }
+    const t = U.uTime.value, R = [55, 110, 190][this.q ?? 2]; for (const l of this.lods) { const N = l.m.userData.full, F = l.f.geometry, H = (!this.q || l.always) && l.h?.geometry, n = [0, 0, 0]; for (let i = 0; i < l.max; i++) { const o = l.set[i], e = l.where(o, p, t), k = H && e < 17 && n[2] < l.h.userData.n ? 2 : e < R ? 0 : 1, G = k > 1 ? H : k ? F : N, j = n[k]++; G.attributes.iA.setXYZW(j, o[0], o[1], o[2], o[3]); G.attributes.iB.setXY(j, o[4], o[5]); } N.instanceCount = l.m.userData.lite.instanceCount = n[0]; F.instanceCount = n[1]; if (l.h) { l.h.visible = n[2] > 0; l.h.geometry.instanceCount = n[2]; } for (const G of H ? [N, F, H] : [N, F]) for (const a of ['iA', 'iB']) G.attributes[a].needsUpdate = true; }
   }
   #inst(geo, n, fill) {
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setAttribute('slot', geo.attributes.slot); g.index = geo.index;
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setAttribute('slot', geo.attributes.slot); if (geo.attributes.bone) g.setAttribute('bone', geo.attributes.bone); g.index = geo.index;
     const A = new Float32Array(n * 4), B = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const r = fill(i); A.set(r.slice(0, 4), i * 4); B.set(r.slice(4, 6), i * 2); }
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 2)); g.instanceCount = n; return g;
   }
@@ -159,32 +159,42 @@ export class CityView {
     this.still = ['sedan', 'suv', 'van'].map(name => { const n = [40, 30, 14][['sedan', 'suv', 'van'].indexOf(name)], z = () => [0, 0, 1, 0, 0, 0], full = this.#inst(carGeo(name), n, z), lite = this.#inst(carGeo(name, true), n, z), dg = this.#inst(decalGeo(name === 'van' ? 2.8 : 2.35, name === 'van' ? 1.05 : .97, 0), n, z); lite.setAttribute('iA', full.attributes.iA); const m = new THREE.Mesh(full, mat(pv, fs, { uniforms: { uText } })), dm = new THREE.Mesh(dg, decal(pv.replace('void main(){vec3 q', 'varying vec3 vQ;void main(){vQ=vec3(position.xz,slot);vec3 q'), {})); dm.renderOrder = 2; const f = new THREE.Mesh(this.#inst(carGeo(name, 2), n, z), m.material); const h = new THREE.Mesh(this.#inst(carGeo(name), 3, z), m.material); for (const o of [m, dm, f, h]) { o.frustumCulled = false; this.group.add(o); } m.userData = { full, lite }; return { m, dm, f, h, n }; });
   }
   #walkers() {
-    this.person = figure(); const n = 520, R = Math.random, fill = [], full = this.#inst(personGeo(), n, i => fill[i] ||= [i < 210 ? 0 : 1, i < 210 ? i % 3 : i % 5, (R() < .5 ? -1 : 1) * (i < 210 ? 15 : 9), R(), 1.05 + R() * .55, i % 4]), lite = this.#inst(personGeo(true), n, i => fill[i]), crowdFar = this.#inst(coarse(personGeo(2), [.075, .11, .075]), n, i => fill[i]);
-    this.walkers = new THREE.Mesh(full, mat(CARS + `
+    const n = 520, R = Math.random, fill = [], full = this.#inst(sculpt('mid'), n, i => fill[i] ||= [i < 210 ? 0 : 1, i < 210 ? i % 3 : i % 5, (R() < .5 ? -1 : 1) * (i < 210 ? 15 : 9), R(), 1.05 + R() * .55, i % 4]), lite = this.#inst(sculpt('mid'), n, i => fill[i]), crowdFar = this.#inst(sculpt('far'), n, i => fill[i]);
+    this.walkers = new THREE.Mesh(full, mat(CARS.replace('varying', 'attribute vec4 bone;varying vec3 vB,vHr;varying vec4 vT;varying') + `
+      float W(float i){return (abs(bone.x-i)<.6?1.-bone.z:0.)+(abs(bone.y-i)<.6?bone.z:0.);}   // how much this point follows bones i-.5 and i+.5
       void turn(inout vec3 p,inout vec3 n,float y,float a,float w){a*=w;float c=cos(a),s=sin(a),d=p.y-y;float z=p.z;p.z=z*c-d*s;p.y=y+d*c+z*s;float nz=n.z;n.z=nz*c-n.y*s;n.y=n.y*c+nz*s;}
       void main(){bool av=iA.x<.5;float per=av?180.:90.,num=av?3.:5.;vec2 cam=av?uCam.xz:uCam.zx;float id=line(cam.x,per,iA.y,num);float road=id*per,out1=sign(iA.z);
         // everyone keeps to the pavement of their own block, up one side and back
-        float Q=av?90.:180.,nq=av?4.:2.,cell=line(cam.y-Q*.5,Q,mod(iB.y,nq),nq),h=h11(iA.w*71.7+id*5.1+cell*3.3),len=av?62.:140.,u=mod(h*2.*len+iB.x*uTime,2.*len);float dir=u<len?1.:-1.;float s=cell*Q+(Q-len)*.5+(u<len?u:2.*len-u);
+        float Q=av?90.:180.,nq=av?4.:2.,cell=line(cam.y-Q*.5,Q,mod(iB.y,nq),nq),h=fract(iA.w*7.17+id*.618+cell*.382),len=av?62.:140.,u=mod(h*2.*len+iB.x*uTime,2.*len);float dir=u<len?1.:-1.;float s=cell*Q+(Q-len)*.5+(u<len?u:2.*len-u);
         float c=road+iA.z+out1*(dir>0.?2.15:2.75)+out1*(h11(h*77.)-.5)*.3;vec2 p=av?vec2(c,s):vec2(s,c);float id1=cellId(p);
-        vec3 q=position,nn=normal;bool lg=h11(h*41.)<.45,cp=h11(h*53.)<.2&&!lg,bg=h11(h*67.)<.38,ct=h11(h*73.)<.32;if((slot>4.5&&slot<5.5&&!lg)||(slot>5.5&&slot<6.5&&!cp)||(slot>6.5&&slot<7.5&&!bg)||(slot>7.5&&slot<8.5&&!ct))q=vec3(0.,1.2,0.);
-        float wide=.92+.2*h11(h*19.);if(q.y<1.5&&abs(q.x)<.2&&!(slot>1.5&&slot<2.5))q.z*=mix(1.,.95+.35*h11(h*23.),smoothstep(.85,1.05,q.y)*smoothstep(1.4,1.15,q.y));q.x*=mix(1.,wide,step(.9,q.y)*step(q.y,1.5));
-        float L=q.x>0.?1.:-1.,ph=uTime*iB.x*4.6+h*40.+(L>0.?0.:3.1416),sw=sin(ph),k=max(0.,cos(ph));bool arm=abs(q.x)>.168&&q.y<1.46&&(slot<.5||(slot>1.5&&slot<2.5));
-        if(arm){float carry=bg&&L>0.?.3:1.;turn(q,nn,1.13,.28+.22*max(0.,-sw),smoothstep(1.17,1.07,position.y));turn(q,nn,1.41,-sw*.42*carry,smoothstep(1.46,1.3,position.y));}
-        else if(position.y<1.&&(slot>.5&&slot<1.5||slot>3.5&&slot<4.5||slot>8.5&&position.y<.2)){turn(q,nn,.09,-.25*sw+.18*k,smoothstep(.13,.07,position.y));turn(q,nn,.49,-(.08+.95*k*k*(sw<.2?1.:.45)),smoothstep(.55,.42,position.y));turn(q,nn,.93,sw*.44-.04,smoothstep(1.,.82,position.y));}
-        else if(slot>7.5&&slot<8.5){float dn=smoothstep(.98,.58,position.y);q.z+=dn*(sw*.12*abs(position.x)*5.+.02*sin(uTime*7.+h*9.));}
-        q.y+=.022*cos(ph*2.)-.012;q.x+=.012*sin(uTime*iB.x*4.6+h*40.);q*=.92+.15*h11(h*13.);
+        vec3 q=position,nn=normal;float fem=step(h11(h*97.),.48);bool cu=h11(h*37.)<.16,lg=!cu&&h11(h*41.)<mix(.06,.72,fem),be=h11(h*59.)<.13&&!cu,cp=h11(h*53.)<.18&&!lg&&!be&&!cu,bg=h11(h*67.)<.3,ct=h11(h*73.)<.34;
+        if((slot>2.5&&slot<3.5&&(lg||cu))||(slot>4.5&&slot<5.5&&!lg)||(slot>5.5&&slot<6.5&&!cp)||(slot>6.5&&slot<7.5&&!bg)||(slot>7.5&&slot<8.5&&!ct)||(slot>11.5&&slot<12.5&&!cu)||(slot>12.5&&!be))q=vec3(0.,1.2,0.);
+        if((cp||be)&&(slot>2.5&&slot<3.5||slot>4.5&&slot<5.5)&&q.y>1.665){q.y=1.665+(q.y-1.665)*.8;q.x*=.92;q.z=-.02+(q.z+.02)*.92;}
+        float L=q.x>0.?1.:-1.,ax=abs(q.x),wF=W(4.5),wA=min(1.,W(2.5)+wF),wB=W(10.5),wS=min(1.,W(8.5)+wB),wT=min(1.,W(6.5)+wS),bulk=h11(h*19.)-.5,belly=(1.-fem)*max(0.,h11(h*23.)-.6)*2.;
+        // builds: broad or narrow, softer or sharper, before anything moves
+        float tor=(1.-wA)*(1.-wT)*smoothstep(1.5,1.42,q.y);q.x+=L*(-.02*fem+.014*bulk)*smoothstep(1.2,1.4,q.y)*smoothstep(.05,.15,ax)*(1.-W(12.));q.x*=1.+tor*(.1*bulk-.1*fem*exp(-pow((q.y-1.1)/.09,2.))+.05*fem*exp(-pow((q.y-.93)/.08,2.)));q.z+=tor*step(0.,q.z)*(fem*.026*exp(-pow((q.y-1.3)/.055,2.)-pow((ax-.07)/.05,2.))+belly*.055*exp(-pow((q.y-1.08)/.1,2.)-pow(q.x/.12,2.)));if(fem>.5&&W(12.)>.5)q=mix(vec3(0.,1.6,0.),q,vec3(.95,.97,.96));
+        if(ct&&slot<1.5&&slot>.5){float w=smoothstep(.56,.64,q.y);q.x=mix(q.x,L*.085+(q.x-L*.085)*.7,w);q.z*=1.-.3*w;}
+        float ph=uTime*iB.x*4.6+h*40.+(L>0.?0.:3.1416),sw=sin(ph),k=max(0.,cos(ph)),carry=bg&&L>0.?.35:1.;
+        if(wA>0.){float a=-L*.35*wA,c=cos(a),s=sin(a);vec2 d=q.xy-vec2(L*.188,1.415);q.xy=vec2(L*.188,1.415)+vec2(d.x*c-d.y*s,d.x*s+d.y*c);nn.xy=vec2(nn.x*c-nn.y*s,nn.x*s+nn.y*c);turn(q,nn,1.125,.3+.3*max(0.,-sw)+.12*fem,wF);turn(q,nn,1.415,-sw*.44*carry,wA);}
+        if(wT>0.){turn(q,nn,.065,-.3*sw+.2*k,wB);turn(q,nn,.485,-(.06+1.*k*k*(sw<.2?1.:.45)),wS);turn(q,nn,.915,sw*.44-.04,wT);}
+        else if(slot>7.5&&slot<8.5){float dn=smoothstep(.96,.6,position.y),sg=sin(uTime*iB.x*4.6+h*40.)*clamp(position.x*9.,-1.,1.);turn(q,nn,.915,sg*.36,dn);q.z+=dn*.012*sin(uTime*7.+h*9.);}
+        { float tw=sin(uTime*iB.x*4.6+h*40.)*.09*(smoothstep(1.,1.4,position.y)-.55*smoothstep(1.46,1.54,position.y)),c=cos(tw),s=sin(tw);q.xz=vec2(q.x*c+q.z*s,q.z*c-q.x*s); }   // shoulders swing against the hips
+        vB=position;vT=vec4(h,fem,bone.w,slot);
+        q.y+=.022*cos(ph*2.)-.012;q.x+=.012*sin(uTime*iB.x*4.6+h*40.);q*=(.95+.11*h11(h*13.))*mix(1.,.935,fem);
         vec2 f=av?vec2(0.,dir):vec2(dir,0.);vP=vec3(p.x+f.y*q.x+f.x*q.z,max(q.y,0.)+.004,p.y-f.x*q.x+f.y*q.z);vN=vec3(f.y*nn.x+f.x*nn.z,nn.y,-f.x*nn.x+f.y*nn.z);
         float t=h11(h*31.),v=h11(h*57.),w=h11(h*83.);vec3 top=t<.14?vec3(.16,.045,.035):t<.28?vec3(.04,.075,.085):t<.42?vec3(.32,.3,.26):t<.56?vec3(.03,.034,.045):t<.7?vec3(.12,.12,.125):t<.8?vec3(.07,.1,.17):t<.9?vec3(.2,.14,.08):vec3(.09,.12,.07);if(ct)top=t<.4?vec3(.035,.036,.042):t<.7?vec3(.22,.16,.1):vec3(.09,.1,.11);
         vec3 hair=w<.4?vec3(.018,.014,.012):w<.65?vec3(.06,.032,.018):w<.82?vec3(.16,.09,.04):w<.92?vec3(.3,.29,.28):vec3(.2,.06,.025),skin=mix(vec3(.5,.3,.2),vec3(.09,.045,.028),v*v);
-        vC=slot<.5?top:slot<1.5?(w<.45?vec3(.035,.05,.09):w<.75?vec3(.035,.035,.04):vec3(.17,.14,.1)):slot<2.5?skin:slot<3.5?hair:slot<4.5?(t<.5?vec3(.02):v<.5?vec3(.42,.41,.39):vec3(.09,.045,.025)):slot<5.5?hair:slot<6.5?(v<.5?vec3(.03,.05,.1):vec3(.14,.03,.025)):slot<7.5?(t<.5?vec3(.05,.055,.06):vec3(.16,.1,.045)):slot<8.5?top:slot<9.5?vec3(.014):slot<10.5?skin*vec3(.8,.45,.42):top*1.5+.03;
+        vHr=hair;vC=slot<.5?top:slot<1.5?(w<.45?vec3(.035,.05,.09):w<.75?vec3(.035,.035,.04):vec3(.17,.14,.1)):slot<2.5?skin:slot<3.5?hair:slot<4.5?(t<.5?vec3(.02):v<.5?vec3(.42,.41,.39):vec3(.09,.045,.025)):slot<5.5?hair:slot<6.5?(v<.5?vec3(.03,.05,.1):vec3(.14,.03,.025)):slot<7.5?(t<.5?vec3(.05,.055,.06):vec3(.16,.1,.045)):slot<8.5?top:slot<9.5?(v<.5?vec3(.4,.39,.36):vec3(.02)):slot<11.5?(ct?top:top*1.35+.015):slot<12.5?hair:(t<.4?vec3(.17,.05,.03):t<.7?vec3(.05,.07,.09):vec3(.2,.19,.16));
         vG=slot>1.5&&slot<2.5?1.:slot<1.5||slot>7.5?0.:.5;if((id1!=1.&&id1!=3.))vP.y-=1e4;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`, `
-      varying vec3 vN,vP,vC;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition);if(!gl_FrontFacing)n=-n;float cl=vG<.25?1.:0.;float fold=vn(vec2(vP.x+vP.z,vP.y)*vec2(17.,7.));n=normalize(n+cl*vec3(fold-.5,0.,.5-fold)*.35);float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(vC*(1.-.3*cl*fold),n,vP,sh,.95);
-        float rim=pow(1.-clamp(dot(n,-V),0.,1.),3.);col+=(vG>.75?vC*vec3(1.2,.5,.35)*.35:vC*.3+.01)*rim*(uAmb+uSunCol*.2*sh);col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide })); this.walkers.userData = { full, lite };
+      ${PAINT}varying vec3 vN,vP,vC,vB,vHr;varying vec4 vT;varying float vG;void main(){vec3 n=normalize(vN),V=normalize(vP-cameraPosition),v=-V;if(!gl_FrontFacing)n=-n;int k=int(vT.w+.5);bool hr=k==3||k==5||k==12,sk=k==2;vec3 a=vC;float gl=.12,d=distance(vP,cameraPosition);
+        if(sk&&vB.y>1.44&&d<30.)a=face(vB,a,vHr,vT.x*7.,vT.y,n,gl);else if(sk)gl=.3;else if(hr)a=locks(vB,a,v,n,k==12?1.:0.);else if(k==4||k==9)gl=.4;else if(d<34.)a=weave(vB,a,k==1?620.:k>5?300.:430.,n);
+        a*=mix(vec3(.42,.37,.35),vec3(1.),smoothstep(.1,.85,vT.z));float sh=sunLit(vP,vec3(0.,1.,0.));vec3 col=shadeO(a,n,vP,sh,mix(.3,.98,vT.z));
+        if(sk){float w=dot(n,uSun);col+=a*vec3(.6,.2,.13)*uSunCol*sh*.1*smoothstep(-.35,.1,w)*smoothstep(.5,.05,w);}vec3 hv=normalize(v+uSun);col+=gl*(hr?a*1.6+.02:vec3(.16))*pow(max(dot(n,hv),0.),sk?28.:hr?18.:60.)*uSunCol*sh;col+=a*pow(1.-clamp(dot(n,v),0.,1.),3.)*.35*(uAmb+uSunCol*.2*sh);col=fogged(col,vP);float alpha=1.;${END}}`, { side: THREE.DoubleSide })); this.walkers.userData = { full, lite };
     this.walkers.frustumCulled = false; this.group.add(this.walkers);
-    { const line = (c, per, k, n) => { c = Math.floor(c / per + .5); return k + n * Math.floor((c - k) / n + .5); }; this.#lod(this.walkers, fill, crowdFar, (o, p) => { const av = o[0] < .5, per = av ? 180 : 90, cx = av ? p.x : p.z, cy = av ? p.z : p.x, Q = av ? 90 : 180, a = line(cy - Q / 2, Q, o[5] % (av ? 4 : 2), av ? 4 : 2) * Q; return 25 + Math.max(Math.abs(line(cx, per, o[1], av ? 3 : 5) * per + o[2] - cx), a - cy, cy - a - Q); }); }
+    { const line = (c, per, k, n) => { c = Math.floor(c / per + .5); return k + n * Math.floor((c - k) / n + .5); }; this.#lod(this.walkers, fill, crowdFar, (o, p, t) => { const av = o[0] < .5, per = av ? 180 : 90, cx = av ? p.x : p.z, cy = av ? p.z : p.x, Q = av ? 90 : 180, a = line(cy - Q / 2, Q, o[5] % (av ? 4 : 2), av ? 4 : 2) * Q; const id = line(cx, per, o[1], av ? 3 : 5), fr = x => x - Math.floor(x), h = fr(o[3] * 7.17 + id * .618 + a / Q * .382), len = av ? 62 : 140, u = fr(h + o[4] * t / (2 * len)) * 2 * len, y = a + (Q - len) / 2 + (u < len ? u : 2 * len - u); return Math.hypot(id * per + o[2] - cx, y - cy); }, this.#inst(sculpt('near'), 5, i => fill[i])); this.walkers.userData.lod.always = true; }
     // shopkeepers: the few nearest rooms only
-    this.keepM = litMaterial([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dcb8, 0x14100e, 0x8a4c40]); this.keepM.uniforms.uIn.value = 1;
-    this.keep = new THREE.InstancedMesh(this.person, this.keepM, 24); this.keep.frustumCulled = false; this.group.add(this.keep); this.keepT = 0;
+this.keepM = figureMat([0x2f6b5e, 0x2b2f3a, 0xa8714e, 0x2a1c14, 0x1c1a19, 0xe9dcb8], { seed: .62 }); this.keepM.uniforms.uIn.value = 1;
+    this.keep = new THREE.InstancedMesh(figure({}, 'mid'), this.keepM, 24); this.keep.frustumCulled = false; this.keep1 = new THREE.InstancedMesh(figure(), this.keepM, 2); this.keep1.frustumCulled = false; this.group.add(this.keep, this.keep1); this.keepT = 0;
   }
 
   #dress(q) {
@@ -225,9 +235,9 @@ export class CityView {
     const next = this.want?.find(q => !this.rooms.has(q)); if (next) this.#dress(next);
     if ((this.keepT -= dt) < 0) {
       this.keepT = .7; const a = []; for (const q of this.city.people) { const d = (q[0] - p.x) ** 2 + (q[2] - p.z) ** 2; if (d < 19000) a.push([d, q]); }
-      a.sort((x, y) => x[0] - y[0]); this.keep.count = Math.min(24, a.length); const m = new THREE.Matrix4();
-      for (let i = 0; i < this.keep.count; i++) { const q = a[i][1]; m.makeRotationY(q[3]); m.setPosition(q[0], q[1] + .06, q[2]); this.keep.setMatrixAt(i, m); }
-      this.keep.instanceMatrix.needsUpdate = true;
+      a.sort((x, y) => x[0] - y[0]); const N = Math.min(24, a.length), near = Math.min(2, a.filter(q => q[0] < 200).length); this.keep.count = N - near; this.keep1.count = near; const m = new THREE.Matrix4();
+      for (let i = 0; i < N; i++) { const q = a[i][1]; m.makeRotationY(q[3]); m.setPosition(q[0], q[1] + .06, q[2]); i < near ? this.keep1.setMatrixAt(i, m) : this.keep.setMatrixAt(i - near, m); }
+      this.keep.instanceMatrix.needsUpdate = this.keep1.instanceMatrix.needsUpdate = true;
     }
   }
 }

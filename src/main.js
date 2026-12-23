@@ -15,7 +15,7 @@ import { Web, Threads } from './web.js';
 import { roofs } from './street.js';
 import { Phone } from './phone.js';
 import { Squall } from './social.js';
-import { figure } from './people.js';
+import { figure, figureMat } from './people.js';
 import { Props, LOOSE, crateMat } from './props.js';
 import { galv } from './fittings.js';
 import { buildHome } from './home.js';
@@ -47,7 +47,7 @@ class Game {
 
   // ---- world dressing that belongs to play: ropes, beacons, rings, harbour lights, the shop sign, Teo
   #props() {
-    const S = this.scene; this.rope = Array.from({ length: 19 }, () => new Web(S)); this.cord = [new Cord(), new Cord()]; this.bits = new Threads(S); this.miss = [null, null]; this.cut = Array.from({ length: 4 }, () => ({ d: new Drape(24), t: 9 }));   // 0-1 hands, 2 tow, 3-14 tied, 15-18 let go
+    const S = this.scene; this.rope = Array.from({ length: 21 }, () => new Web(S)); this.tails = [0, 1].map(() => ({ d: new Drape(18), len: 0 })); this.cord = [new Cord(), new Cord()]; this.bits = new Threads(S); this.miss = [null, null]; this.cut = Array.from({ length: 4 }, () => ({ d: new Drape(24), t: 9 }));   // 0-1 hands, 2 tow, 3-14 tied, 15-18 let go, 19-20 hanging below your fist
     this.looseM = {}; for (const [k, [g, p]] of Object.entries(LOOSE)) { const m = new THREE.InstancedMesh(g(), k === 'crate' ? crateMat(p) : k === 'bin' ? galv(litMaterial(p)) : litMaterial(p), 48); m.count = 0; m.frustumCulled = false; S.add(m); this.looseM[k] = m; }
     this.shot = null;
     const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: U.uTime }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;void main(){float a=pow(1.-u.y,1.7)*(.42+.12*sin(u.y*60.-t*5.));gl_FragColor=vec4(1.,.66,.2,1.)*a;}' });
@@ -73,10 +73,10 @@ class Game {
       const bar = []; for (const s of [-1, 1]) bar.push({ g: new THREE.CylinderGeometry(.0115, .0115, .062, 12), m: M(0, 0, s * .063, Math.PI / 2), s: 2 }, { g: new THREE.CapsuleGeometry(.0125, .125, 6, 14), m: M(-.066, 0, s * .088, 0, 0, Math.PI / 2), s: 2 }, { g: new THREE.SphereGeometry(.0125, 12, 8), m: M(0, 0, s * .088), s: 2 }); D.lev = new THREE.Mesh(merge(bar), m); D.lev.position.set(w - .09, .98, 0); o.add(D.lev); }
     this.props = new Props(S, this.city.furniture); this.homes = buildHome(S, NEXT); this.net = new Net(this);
     this.soft = new SoftMask(S, this.hero.maskMat); this.maskM = this.soft.mesh; this.hero.own = true;
-    const folk = (c, o, x, y, z, a, sx, sy, inside = 1) => { const m = litMaterial(c); m.uniforms.uIn.value = inside; const f = new THREE.Mesh(figure(o), m); f.position.set(x, y, z); f.scale.set(sx, sy, sx); f.rotation.y = a; S.add(f); (this.folk ||= []).push(f); return f; };
-    folk([0x243b5a, 0x22252b, 0xb07a52, 0x4a2418, 0x1c1a19, 0x7b3650, 0x14100e, 0x9a5348], { long: true }, 2413.9, .05, -138.45, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
-    folk([0xb5552a, 0x3f4434, 0x5d3a26, 0x15110f, 0xb9b3a2, 0x2b3134, 0x0e0b0a, 0x7a4436], { bag: true, cap: true }, 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike
-    this.teo = folk([0x2f4a5c, 0x3b352c, 0xb07a56, 0xb9b6ac, 0x2a211a, 0x1d2a38, 0x14100e, 0x9a5b4c], { cap: true, coat: true }, 2009, .06, LOFT.z0 + 15.6, .5, 1.12, .98);
+    const folk = (c, o, x, y, z, a, sx, sy, inside = 1) => { const m = figureMat(c, o); m.uniforms.uIn.value = inside; const f = new THREE.Mesh(figure(o), m); f.position.set(x, y, z); f.scale.set(sx, sy, sx); f.rotation.y = a; S.add(f); (this.folk ||= []).push(f); return f; };
+    folk([0x243b5a, 0x22252b, 0xb07a52, 0x4a2418, 0x1c1a19, 0x7b3650, 0x14100e, 0x9a5348], { long: true, fem: 1, seed: .21 }, 2413.9, .05, -138.45, .5, 1, .96);                 // Dalia at the counter, ferry jacket and dark red hair
+    folk([0xb5552a, 0x3f4434, 0x5d3a26, 0x15110f, 0xb9b3a2, 0x2b3134, 0x0e0b0a, 0x7a4436], { bag: true, cap: true, seed: .83 }, 2404.9, .03, -118.4, 1.4, 1.1, 1.05, 0);        // Bash with his cargo bike
+    this.teo = folk([0x2f4a5c, 0x3b352c, 0xb07a56, 0xb9b6ac, 0x2a211a, 0x1d2a38, 0x14100e, 0x9a5b4c], { cap: true, coat: true, seed: .47 }, 2009, .06, LOFT.z0 + 15.6, .5, 1.12, .98);
   }
   // things a mission puts in the world and takes away again
   dress(k, at) { if (this.set3) { this.scene.remove(this.set3); this.set3.geometry.dispose(); this.set3 = null; } if (!k) return; const cy = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), p = []; for (const [i, x] of [-2.1, 0, 2.1].entries()) p.push({ g: cy(.72, .72, 1.7), m: M(x, .95, 0, Math.PI / 2), s: 0 }, { g: cy(.8, .8, .14), m: M(x, .95, .82, Math.PI / 2), s: 1 }, { g: cy(.8, .8, .14), m: M(x, .95, -.82, Math.PI / 2), s: 1 }, { g: cy(.2, .2, 2.3, 14), m: M(x, .95, 0, Math.PI / 2), s: 3 }, { g: new THREE.BoxGeometry(1.5, .16, 2), m: M(x, .08, 0), s: 1 }, { g: new THREE.BoxGeometry(.5, .34, .5), m: M(x, 1.76, i % 2 * .2), s: 2 }, { g: new THREE.BoxGeometry(1.46, .22, .5), m: M(x, .95, 0, 0, 0, 0, 1.01), s: 2 }); this.set3 = new THREE.Mesh(merge(p), litMaterial([0x2f6b5e, 0x23292c, 0xe0a22c, 0x9aa3a3])); this.set3.position.set(at[0], at[1], at[2]); this.scene.add(this.set3); }
@@ -247,17 +247,23 @@ class Game {
   // nothing there to hit: it still goes, as far as it will reach, then drops
   dud(i, dir) { const a = this.#muzzle(i), d = V(dir.x, dir.y, dir.z).normalize(), l = { x: a.x + d.x * 45, y: a.y + d.y * 45, z: a.z + d.z * 45, miss: true }; this.#shot(i, l); this.miss[i] = { d, t: 0 }; this.cord[i].start(d.x, d.y, d.z, .5); }
   #fall(pts, vel, n, ev = null) { const c = this.cut.reduce((a, b) => b.t > a.t ? b : a); c.d.from(pts, vel, 1 / 72); c.len = 0; pts.forEach((q, k) => { if (k) c.len += Math.hypot(q.x - pts[k - 1].x, q.y - pts[k - 1].y, q.z - pts[k - 1].z); }); c.len *= .985; c.end = V().copy(pts[pts.length - 1]); c.ev = ev; c.n = n; c.t = 0; }
+  // the end you have already climbed past: it hangs from under the lower fist, swings behind you and piles up on the ground
+  #tail(i, l, hand, dt) {
+    const T = this.tails[i], R = this.rope[19 + i], want = l.on && !l.body && l.tail > .06 ? l.tail + .3 : 0; if (!want) { if (T.len > .3) this.#fall([...T.d.p].reverse().map(q => ({ x: q.x, y: q.y, z: q.z })), this.player.vel, null, V(0, -1, 0)); T.len = 0; T.d.live = false; R.visible = false; return; }
+    const f = hand?.fist, e = f ? V().copy(f.c).addScaledVector(f.ax, (f.ax.y > 0 ? -1 : 1) * .05) : hand?.gl ? hand.gl.localToWorld(V(0, -.03, -.03)) : null; if (!e) { R.visible = false; return; } T.len += (want - T.len) * Math.min(1, dt * 9); const P = T.d.step(null, e, Math.max(.1, T.len), dt, this.view.q > 0 ? this.city : null), y = this.player.grounded ? this.player.pos.y + .02 : .04; for (const q of P) if (q.y < y && e.y > y) { q.y = y; q.ox += (q.x - q.ox) * .5; q.oz += (q.z - q.oz) * .5; }
+    this.#web(R, [...P].reverse(), 1, { loose: .32 });
+  }
   #ropes(dt) {
     this.bits.update(dt);
     const p = this.player, A = V(), hand = i => { if (this.vr.on) { const h = this.vr.hands.find(h => h.side === i); if (h) return h.muzzle ? A.copy(h.muzzle) : h.gl.localToWorld(A.set(0, .0315, .073)); } return this.hero.hand(i, A); };
     for (let i = 0; i < 2; i++) {
-      const l = p.lines[i], C = this.cord[i], R = this.rope[i];
+      const l = p.lines[i], C = this.cord[i], R = this.rope[i]; this.#tail(i, l, this.vr.on && this.vr.hands.find(h => h.side === i), dt);
       if (!l.on) {
         if (l.age > .03 && l.last) { const go = (l.age || 0) < (l.fly || 0); this.#fall(l.last, p.vel, l.wasBody || go ? null : l.n, go ? V(l.x, l.y, l.z).sub(l.last[0]).setLength(40) : null); } l.last = null; l.age = 0; const m = this.miss[i]; R.visible = false;
         if (m) { m.t += dt; const a = hand(i).clone(), D = Math.min(45, m.t * 230), z = a.clone().addScaledVector(m.d, D), q = this.cord[i].step(a, z, { dt, len: D, soft: true, vel: p.vel }).map(q => ({ ...q })); this.#web(R, q, 1, { loose: .7, spray: .5 + .5 * D / 45 }); if (m.t > .2) { this.miss[i] = null; R.visible = false; this.#fall(q, p.vel, null, m.d.clone().multiplyScalar(26).add(p.vel)); } }
         continue; }
       // a fist round the line: it comes up from the hand that cast it, runs through the fist whichever way that is turned, and on to the wall
-      const V0 = this.vr.on && this.vr.hands, G = V0 && (l.by != null ? V0.find(h => h.side === l.by) : V0.find(h => h.side === i && h.own)), foot = [], a = hand(i).clone(); if (G?.fist) this.#fist(l, G.fist, l.by != null ? a.clone() : null, a, foot, dt); else l.mo = null;
+      const V0 = this.vr.on && this.vr.hands, G = V0 && (l.by != null ? V0.find(h => h.side === l.by) : V0.find(h => h.side === i && h.own)), foot = [], a = hand(i).clone(); if (G?.fist) this.#fist(l, G.fist, l.by != null ? a.clone() : null, a, foot, dt); else l.mo = null; if (l.tail > .06 && l.by == null && foot.length > 2) foot.splice(0, foot.length - 2);
       const P = l.pts || [], e = P.length ? P[P.length - 1] : l, far = Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z); if (!l.age) C.start(l.x - a.x, l.y - a.y, l.z - a.z, Math.min(.8, .16 + far * .013)); l.age = (l.age || 0) + dt; l.wasBody = !!l.body;
       // out it goes: quick at first, slowing as it lands
       const fly = l.fly || .1, k = Math.min(1, l.age / fly), end = V(e.x, e.y, e.z).lerp(a, 1 - k), full = end.distanceTo(a) || .01, still = l.loose || p.grounded && !p.sl && !l.body, len = k < 1 ? full : still ? l.max ? Math.max(full, Math.min(l.max, full * 1.35 + .3)) : full * 1.02 + .1 : !l.vr && l.age > .35 ? full : Math.max(full, Math.min(l.len, full * 1.5)), h = this.vr.on && this.inp.hands?.[i];
