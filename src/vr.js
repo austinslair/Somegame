@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { gloveGeometry, thumbOver } from './shapes.js';
 import { Panel } from './ui.js';
+import { holdPhone } from './phone.js';
 import { gripAt, seat, conform, fingerPoint } from './grip.js';
 const V = () => new THREE.Vector3(), a = V(), b = V(), d = V(), q = new THREE.Quaternion();
 const THUMB = .45, FIST = V(); { const t = V(); let n = 0; for (const f of [1, 2]) for (const s of [1, -1]) for (let u = 0; u <= 1.001; u += .1) { fingerPoint(f, u, .97, s, t); FIST.y += t.y; FIST.z += t.z; n++; } FIST.multiplyScalar(1 / n); FIST.x = 0; }
@@ -91,8 +92,8 @@ export class VR {
   }
   #reach(h) { const p = this.g.player.pos, o = h.off; return gripAt(this.g.city, this.g.bodies.cables, V().set(p.x + o.x, p.y + o.y, p.z + o.z), this.g.camera.getWorldPosition(b), .3); }
   #touching(h) { return !!this.#reach(h); }
-  // how the glove is turned on the controller: thumb up and palm in, or palm up under the phone
-  #turn(h, out) { const s = h.side ? 1 : -1; h.c.getWorldQuaternion(out); return out.multiply(new THREE.Quaternion().setFromEuler(h.phone ? new THREE.Euler((this.g.set.vrHand + 24) * Math.PI / 180, s * .12, -s * Math.PI * .97, 'XYZ') : new THREE.Euler(this.g.set.vrHand * Math.PI / 180, 0, -s * Math.PI / 2, 'XYZ'))); }
+  // how the glove is turned on the controller: thumb up and palm in
+  #turn(h, out) { const s = h.side ? 1 : -1; h.c.getWorldQuaternion(out); return out.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.g.set.vrHand * Math.PI / 180, 0, -s * Math.PI / 2, 'XYZ'))); }
   update(dt, inp) {
     const g = this.g, p = g.player, cam = g.camera; let mx = 0, my = 0; const haul = [0, 0], yank = [0, 0], hs = [null, null], fwd = cam.getWorldDirection(V()); inp.useHeld = false; let climb = null; const swap = g.set.vrCast === 1;
     for (const h of this.hands) {
@@ -152,7 +153,7 @@ export class VR {
     if (fresh) { a.copy(c.position).applyQuaternion(this.q).add(this.rig.position); this.slide.copy(this.eye).sub(a); if (this.slide.length() > 4) this.slide.set(0, 0, 0); } this.slide.multiplyScalar(Math.exp(-dt * 7)); this.rig.position.add(this.slide); this.rig.updateMatrixWorld(true); g.yaw = Math.atan2(c.getWorldDirection(a).x, a.z);
     for (const h of this.hands) if (h.src) this.#pose(h, dt);
     this.#scale();
-    this.#phone();
+    this.#phone(dt);
     // your own body
     const H = g.hero, show = g.set.vrBody; H.root.visible = show; if (show) { H.root.position.copy(this.rig.position); H.root.position.y += p.step; H.root.position.add(a.set(c.position.x, 0, c.position.z).applyQuaternion(this.q)); const W = this.hands.reduce((o, h) => { if (h.src) o[h.side] = { p: h.gl.localToWorld(V().set(0, .001, .062)), q: h.gl.quaternion }; return o; }, [null, null]); this.wrists = W; H.first(p, c.getWorldPosition(V()), c.getWorldQuaternion(new THREE.Quaternion()), this.wallQ, W, dt, this.spin.length()); H.legs(p, g.city, dt); }
     this.#cuffs(show);
@@ -197,17 +198,26 @@ export class VR {
   }
   // The phone lives in your hip pocket. Grip there to draw it; let go and it is back in the pocket, never lost.
   #pocket(h, grip, pressed) {
-    const g = this.g, f = g.phone, p = g.player; if (h.phone && !grip) { h.phone = false; f.hand = null; f.mesh.visible = false; f.point(null); h.pfit = null; g.sound.play('grab'); this.haptic(h.side, .4, 40); return; }
+    const g = this.g, f = g.phone, p = g.player; if (h.phone && !grip) { h.phone = false; f.hand = null; f.mesh.visible = false; f.point(null); h.pin2 = null; g.sound.play('grab'); this.haptic(h.side, .4, 40); return; }
     if (!pressed || f.hand || h.grab || p.lines[h.side].on || p.stick || (!p.grounded && this.hands.some(o => o.climb)) || h.off && g.win.some(w => w.sash?.near(p.pos.x + h.off.x, p.pos.y + h.off.y, p.pos.z + h.off.z))) return; const c = g.camera; a.copy(h.c.position).sub(c.position); q.copy(c.quaternion); const y = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); a.applyAxisAngle(b.set(0, 1, 0), -y);
     const k = c.position.y / 1.65; if (Math.abs(a.x) > .02 && Math.abs(a.x) < .4 && a.y < -.46 * k && a.y > -1.08 * k && Math.abs(a.z) < .3) { h.phone = h.grab = true; f.hand = h; f.open(f.app); this.haptic(h.side, .8, 60); g.sound.play('grab'); }
   }
-  // It rests on the fingers of an upturned hand and leans towards your eyes. Touch it with the other fingertip, or point and pull the trigger.
-  #phone() {
-    const g = this.g, f = g.phone, h = f.hand; if (!h) return; const s = h.side ? 1 : -1, m = f.mesh, gl = h.gl, eye = g.camera.getWorldPosition(V()); m.visible = true; m.quaternion.copy(gl.quaternion).multiply(q.setFromRotationMatrix((this.pm ||= new THREE.Matrix4()).makeBasis(a.set(-1, 0, 0), b.set(0, 0, -1), d.set(0, -1, 0)))); m.position.copy(gl.localToWorld(a.set(s * .013, -.031, -.05)));
-    const N = V().set(0, 0, 1).applyQuaternion(m.quaternion), E = eye.sub(m.position).normalize(), w = N.angleTo(E); if (w < 1.3) m.quaternion.premultiply(q.identity().slerp(new THREE.Quaternion().setFromUnitVectors(N, E), Math.min(.45, .22 / Math.max(.01, w)))); m.position.addScaledVector(N.set(0, 0, 1).applyQuaternion(m.quaternion), .004); m.updateMatrixWorld(true);
-    const u = g.hero.gloveM[h.side].uniforms.uCurl.value; h.pf = (h.pf ?? 9) - 1; if (!h.pfit || h.pf < 0) { h.pf = 6; const t = V(); h.pfit = conform(gl, s, w => { m.worldToLocal(t.copy(w)); return Math.abs(t.x) < f.half[0] + .004 && Math.abs(t.y) < f.half[1] + .004 && Math.abs(t.z) < .0065; }, [.05, .05, .05, .05, .1], .95); } for (let k = 0; k < 5; k++) { h.pc ||= [.2, .2, .2, .2, .2]; const w = k === 4 ? Math.min(.55, h.pfit[4]) : h.pfit[k] > .85 ? .22 : h.pfit[k]; h.pc[k] += (w - h.pc[k]) * .2; u[k] = h.pc[k]; }
-    const o = this.hands.find(k => k !== h && k.src); if (!o) return; const S = o.side ? 1 : -1, v = g.hero.gloveM[o.side].uniforms.uCurl.value, tip = V().set(-.034 * S, .002, -.133), t = m.worldToLocal(o.gl.localToWorld(tip.clone())), inX = Math.abs(t.x) < f.half[0] + .012, inY = Math.abs(t.y) < f.half[1] + .012, near = Math.abs(t.x) < .11 && Math.abs(t.y) < .15 && t.z > -.06 && t.z < .16; let hx = null, fire = false, held = false;
-    if (near) { v[0] = .02; v[1] = v[2] = v[3] = .9; v[4] = .55; const D = .009; if (inX && inY) { hx = [t.x, t.y]; if (t.z < D && !this.touching) { this.touching = true; fire = true; } if (t.z > D + .012) this.touching = false; held = this.touching; if (t.z < .0062) { o.gl.position.addScaledVector(N, Math.min(.05, .0062 - t.z)); o.gl.updateMatrixWorld(true); } } else this.touching = false; }
+  // One hand round the case, fingers on the far edge and thumb on the near one. The phone turns with your wrist and leans the last bit to your eyes,
+  // and the glove goes wherever the phone needs it, so the two never come apart. Touch it with the other fingertip, or point and pull the trigger.
+  #phone(dt) {
+    const g = this.g, f = g.phone, h = f.hand; if (!h) return; const s = h.side ? 1 : -1, m = f.mesh, gl = h.gl, eye = g.camera.getWorldPosition(V()), K = (this.grips ||= {})[s] ||= holdPhone(s), C = h.c.getWorldQuaternion(new THREE.Quaternion()), O = h.c.getWorldPosition(V()); m.visible = true;
+    // upright when the controller points ahead of you
+    const Q = C.clone().multiply(this.pq ||= new THREE.Quaternion().setFromEuler(new THREE.Euler(-.2, 0, 0))).multiply(new THREE.Quaternion().setFromAxisAngle(V().set(0, 1, 0), -s * .1)), N = V().set(0, 0, 1).applyQuaternion(Q), at = V(), big = f.big || 0, palm = V().copy(K.p); palm.x -= s * .0079 * big;
+    O.addScaledVector(V().set(0, 0, -1).applyQuaternion(C), -.025); at.copy(palm).negate().applyQuaternion(Q).add(O); const E = eye.sub(at).normalize(), w = N.angleTo(E); if (w < 1.5) { Q.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(N, E), Math.min(.7, .55 / Math.max(.01, w)))); at.copy(palm).negate().applyQuaternion(Q).add(O); }
+    // steadier than your hand, never behind it: only the difference is smoothed
+    const rel = C.clone().invert().multiply(Q); if (!h.pin2) h.pin2 = { q: rel.clone(), t: 0 }; h.pin2.q.slerp(rel, 1 - Math.exp(-dt * 14)); Q.copy(C).multiply(h.pin2.q); at.copy(palm).negate().applyQuaternion(Q).add(O);
+    // out of the pocket and up into place
+    h.pin2.t = Math.min(1, h.pin2.t + dt * 4.5); const t0 = 1 - (1 - h.pin2.t) ** 3; if (t0 < 1) { const P = f.spare.getWorldPosition(V()); at.lerpVectors(P, at, .35 + .65 * t0); Q.slerp(f.spare.getWorldQuaternion(q), (1 - t0) * .8); }
+    m.quaternion.copy(Q); m.position.copy(at); m.updateMatrixWorld(true); N.set(0, 0, 1).applyQuaternion(Q);
+    gl.quaternion.copy(Q).multiply(K.q); gl.position.copy(palm).applyQuaternion(Q).add(at); gl.updateMatrixWorld(true);
+    const U = g.hero.gloveM[h.side].uniforms, u = U.uCurl.value; for (let k = 0; k < 5; k++) u[k] = K.curl[k] * (k === 4 ? 1 - .45 * big : 1) * (.55 + .45 * t0); thumbOver(U, 0); if (big < .98) { const M4 = new THREE.Matrix4(), T = new THREE.Quaternion().setFromRotationMatrix(M4.setFromMatrix3(U.fM.value[4])); U.fM.value[4].setFromMatrix4(M4.makeRotationFromQuaternion(T.slerp(K.thumb, (1 - big) * t0))); }
+    const o = this.hands.find(k => k !== h && k.src); if (!o) return; const S = o.side ? 1 : -1, v = g.hero.gloveM[o.side].uniforms.uCurl.value, tip = fingerPoint(0, .98, .06, S, V()), t = m.worldToLocal(o.gl.localToWorld(tip.clone())), inX = Math.abs(t.x) < f.half[0] + .012, inY = Math.abs(t.y) < f.half[1] + .012, near = Math.abs(t.x) < .11 && Math.abs(t.y) < .15 && t.z > -.06 && t.z < .16; let hx = null, fire = false, held = false;
+    if (near) { v[0] = .06; v[1] = .82; v[2] = .9; v[3] = .94; v[4] = .5; const D = .009; if (inX && inY) { hx = [t.x, t.y]; if (t.z < D && !this.touching) { this.touching = true; fire = true; } if (t.z > D + .012) this.touching = false; held = this.touching; if (t.z < .0062) { o.gl.position.addScaledVector(N, Math.min(.05, .0062 - t.z)); o.gl.updateMatrixWorld(true); } } else this.touching = false; }
     else { this.touching = false; o.c.getWorldPosition(a); o.c.getWorldQuaternion(q); d.set(0, 0, -1).applyQuaternion(q); const den = d.dot(N); if (den < -.1) { const k = b.copy(m.position).sub(a).dot(N) / den; if (k > 0 && k < 1.5) { const c = m.worldToLocal(a.addScaledVector(d, k)); if (Math.abs(c.x) < f.half[0] && Math.abs(c.y) < f.half[1]) { hx = [c.x, c.y]; const T = (o.src.gamepad?.buttons[0]?.value || 0) > .6; if (T && !this.pt) fire = true; this.pt = held = T; } } } }
     f.point(hx && hx[0] / f.half[0] * .5 + .5, hx && .5 - hx[1] / f.half[1] * .5, Math.max(0, Math.min(1, 1 - t.z / .08)));
     const X = hx && hx[0] / f.half[0] * .5 + .5, Y = hx && .5 - hx[1] / f.half[1] * .5; if (fire) { if (f.down(X, Y)) { this.haptic(o.side, f.kb ? .55 : .9, f.kb ? 16 : 28); this.haptic(h.side, .35, 20); } } else if (held && hx) f.drag(X, Y); else if (f.f && f.up()) this.haptic(o.side, .7, 24);
