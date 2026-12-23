@@ -2,6 +2,7 @@
 // headset (Monado), which is how it is tested.
 #include "game.h"
 #include "files.h"
+#include <unistd.h>
 #include <chrono>
 #include <cstdlib>
 #include <sys/stat.h>
