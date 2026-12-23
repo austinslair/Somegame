@@ -1,41 +1,55 @@
-// The look of a line: a glossy core with two finer strands wound round it, and a spray of filaments gripping the wall at the far end.
-// The shape along the line comes from Cord (bodies.js) as a short list of points; everything finer is done on the graphics chip.
+// The look of a line: three spun strands laid round a soft core like cord, beads and stray fibres on it up close, and a little web of spokes
+// and rings gripping the wall at the far end. The shape along the line comes from Cord (bodies.js) as a short list of points; everything finer
+// is done on the graphics chip, with most of the detail near your hands.
 import * as THREE from 'three';
 import { mat, END } from './shading.js';
-export const MAXP = 32;
-const SPRAY = 9;
+export const MAXP = 48;
+const SPOKES = 11, RINGS = 3, HAIRS = 70;
 let shared = null;
 function geometry() {
-  if (shared) return shared; const v = [], ix = [], tube = (id, rows, sides, bias) => { const o = v.length / 3; for (let i = 0; i <= rows; i++) for (let k = 0; k <= sides; k++) v.push((i / rows) ** bias, k / sides * Math.PI * 2, id); for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) { const a = o + i * (sides + 1) + k, b = a + sides + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } };
-  tube(0, 120, 6, 1.5); tube(1, 200, 4, 1.7); tube(2, 200, 4, 1.7); for (let i = 0; i < SPRAY; i++) tube(3 + i, 9, 4, 1);
+  if (shared) return shared; const v = [], ix = [], tube = (id, rows, sides) => { const o = v.length / 3; for (let i = 0; i <= rows; i++) for (let k = 0; k <= sides; k++) v.push(i / rows, k / sides * Math.PI * 2, id); for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) { const a = o + i * (sides + 1) + k, b = a + sides + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } };
+  tube(0, 90, 5); for (let s = 1; s < 4; s++) tube(s, 260, 5); for (let i = 0; i < SPOKES; i++) tube(10 + i, 9, 4); for (let i = 0; i < RINGS; i++) tube(30 + i, SPOKES * 4, 3);
+  for (let i = 0; i < HAIRS; i++) { const o = v.length / 3; for (let c = 0; c < 4; c++) v.push((i + .5) / HAIRS, c, 40 + i); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   shared = new THREE.BufferGeometry(); shared.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); shared.setIndex(ix); return shared;
 }
 const VS = /* glsl */`
-uniform vec4 uP[${MAXP}];uniform float uN,uW,uLoose,uSpray;uniform vec3 uRef,uA,uNrm,uDir;varying vec3 vN,vQ;varying vec3 vT;
-void main(){float t=position.x,an=position.y,k=position.z;vec3 p,T;float L,r;
-  if(k<2.5){
-    float f=min(t*(uN-1.),uN-1.001);int i=int(f);float u=f-float(i);vec4 a=uP[i],b=uP[i+1],o=uP[max(i-1,0)],e=uP[min(i+2,int(uN)-1)];
-    p=mix(a.xyz,b.xyz,u);L=mix(a.w,b.w,u);T=b.xyz-a.xyz;vec3 q=u<.5?a.xyz-o.xyz:e.xyz-b.xyz;if(dot(q,q)>1e-8&&dot(q,T)>0.)T=mix(normalize(T),normalize(q),abs(u-.5));T=normalize(T+1e-7);
-  }else{
-    float id=k-3.,h=h11(id*7.3+uA.x+uA.z),g=(id+h*.7)*6.2832/${SPRAY}.;vec3 x=normalize(abs(uNrm.y)>.8?vec3(1,0,0)-uNrm*uNrm.x:cross(vec3(0,1,0),uNrm)),y=cross(uNrm,x);
-    vec3 s=uA+(x*cos(g)+y*sin(g))*uSpray*(.45+.75*h11(id+uA.y))+uNrm*.012,ap=uA+uDir*uSpray*(1.1+.5*h),m=mix(ap,uA+uNrm*uSpray*.16,.72);
-    p=mix(mix(ap,m,t),mix(m,s,t),t);T=normalize(mix(m-ap,s-m,t)+1e-6);L=t*uSpray*2.;
-  }
-  float d=distance(p,cameraPosition),w=uW*(1.+min(d,140.)*.045);
+uniform vec4 uP[${MAXP}];uniform float uN,uW,uLoose,uSpray;uniform vec3 uRef,uA,uNrm,uDir;varying vec3 vN,vQ,vW;varying vec3 vT;varying float vO;
+const float A0=.45;
+// a point L metres along the line, and which way the line runs there
+vec3 along(float L,out vec3 T){int n=int(uN),i=0;for(int j=1;j<${MAXP - 1};j++){if(j>=n-1||uP[j].w>L)break;i=j;}vec4 a=uP[i],b=uP[i+1],o=uP[max(i-1,0)],e=uP[min(i+2,n-1)];float s=max(b.w-a.w,1e-5),u=clamp((L-a.w)/s,0.,1.);
+  T=b.xyz-a.xyz;vec3 q=u<.5?a.xyz-o.xyz:e.xyz-b.xyz;if(dot(q,q)>1e-10&&dot(q,T)>0.)T=mix(normalize(T),normalize(q),abs(u-.5));T=normalize(T+1e-7);return mix(a.xyz,b.xyz,u);}
+// spoke number id of the web on the wall, from where it leaves the line (0) to its foot (1)
+vec3 spoke(float id,float t){float h=h11(id*7.3+floor(uA.x*3.)+floor(uA.z*3.)),g=(id+h*.45)*6.2832/${SPOKES}.;vec3 x=normalize(abs(uNrm.y)>.8?vec3(1,0,0)-uNrm*uNrm.x:cross(vec3(0,1,0),uNrm)),y=cross(uNrm,x);
+  vec3 s=uA+(x*cos(g)+y*sin(g))*uSpray*(.75+.5*h11(id+floor(uA.y*3.)))+uNrm*.008,ap=uA+uDir*uSpray*.75,m=mix(ap,uA+uNrm*uSpray*.16,.72);return mix(mix(ap,m,t),mix(m,s,t),t);}
+void main(){float t=position.x,an=position.y,k=position.z;vec3 p,T,ct=vec3(0.);float L=0.,r=0.,tot=uP[int(uN)-1].w,hair=0.;
+  if(k<9.){L=A0*(pow(1.+tot/A0,t)-1.);p=along(L,T);}
+  else if(k<29.){float id=k-10.;p=spoke(id,t);T=normalize(spoke(id,t+.02)-spoke(id,t-.02)+1e-6);L=t*uSpray*2.;}
+  else if(k<39.){float f=.52+.19*(k-30.),q=t*${SPOKES}.,i=floor(min(q,${SPOKES}.-.001)),u=q-i;vec3 a=spoke(i,f),b=spoke(mod(i+1.,${SPOKES}.),f),c=spoke(i,f-.1);p=mix(a,b,u)+(uA-mix(a,b,u))*.1*4.*u*(1.-u)*step(.001,uSpray);T=normalize(b-a+1e-6);L=t*uSpray*4.;}
+  else {float id=k-40.;L=A0*(pow(1.+min(tot,9.)/A0,fract(t+h11(id)*.02))-1.);p=along(L,T);hair=1.;}
+  float d=distance(p,cameraPosition),w=uW*(1.+min(d,140.)*.04);
   vec3 S=normalize(cross(T,uRef)+1e-6),B=cross(S,T);
-  if(k<.5)r=w*.62;
-  else if(k<2.5){float ph=5.5*log(1.+L*1.7)+k*3.1416+uTime*uLoose*.4,near=smoothstep(0.,.3,L);p+=(S*cos(ph)+B*sin(ph))*w*(.72+uLoose*(1.1+.9*sin(ph*.31+k*2.)))*near;r=w*.36;}
-  else r=uSpray>.001?w*mix(.5,.26,t):0.;
-  vec3 n=S*cos(an)+B*sin(an);p+=n*r;vN=n;vQ=p;vT=vec3(L,an,k);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);}`;
+  if(k<.5)r=w*.5;
+  else if(k<9.){float ph=48.*log(1.+L/A0)+k*2.0944,slow=5.*log(1.+L*1.7)+k*2.0944+uTime*uLoose*.4,lo=clamp(uLoose*1.6,0.,1.),near=smoothstep(0.,.05,L)*smoothstep(0.,.05,tot-L+.02);ct=S*cos(ph)+B*sin(ph);vec3 tight=ct*w*.5,wide=(S*cos(slow)+B*sin(slow))*w*(.6+uLoose*(1.4+1.2*sin(slow*.31+k*2.)));
+    p+=mix(tight,wide,lo)*near;T=normalize(T+mix((B*cos(ph)-S*sin(ph))*48./(A0+L)*w*.5,vec3(0.),lo));S=normalize(cross(T,uRef)+1e-6);B=cross(S,T);r=w*(k>2.5?.46:.52);
+    if(k>2.5){float c=fract(L*38.+h11(floor(L*38.))*.5);r*=1.+.55*smoothstep(.34,.0,abs(c-.5))*smoothstep(3.5,1.,d);}}
+  else if(k<29.)r=uSpray>.001?w*mix(.62,.34,t):0.;else if(k<39.)r=uSpray>.001?w*.24:0.;
+  vec3 n=S*cos(an)+B*sin(an);
+  if(hair>.5){float id=k-40.,g=h11(id*3.1)*6.2832,l=uW*(1.2+2.6*h11(id*5.7))*(1.+uLoose),tip=step(1.5,an),sd=mod(an,2.)-.5;vec3 o=S*cos(g)+B*sin(g);n=o;float on=step(d,3.2)*step(.03,L);p+=(o*(uW*.75+l*tip*.8)+T*(l*tip*(h11(id)-.3)*1.6+sd*uW*.1*(1.-tip*.7))+vec3(0.,-l*.25*tip,0.))*on;if(on<.5)p=uP[0].xyz;}
+  else p+=n*r;
+  vO=k>.5&&k<9.?mix(dot(n,ct)*.5+.5,1.,clamp(uLoose*1.6,0.,1.)):k<.5?.0:1.;vN=n;vQ=p;vW=T;vT=vec3(L,an,k);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);}`;
 const FS = /* glsl */`
-varying vec3 vN,vQ;varying vec3 vT;
-void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vQ);
-  float ph=vT.y*3.+vT.x*260.,f=1.-smoothstep(.8,2.2,fwidth(vT.x*260.)),tw=sin(ph)*f;           // spun fibres, seen only up close
-  vec3 a=vec3(.80,.82,.80)*(1.-.16*(.5-.5*tw));a=mix(a,vec3(.93,.86,.68),vT.z<.5?.35:.08);
-  float sh=sunLit(vQ,vec3(0.,1.,0.));vec3 col=shadeO(a,normalize(n+vec3(0.,tw*.25,0.)),vQ,sh,.95);
-  float back=pow(max(dot(-v,uSun),0.),6.);col+=uSunCol*sh*back*.35;                                 // light shining through
-  col+=uSunCol*sh*pow(max(dot(reflect(-v,n),uSun),0.),40.)*.7;col+=skyBase(reflect(-v,n))*pow(1.-max(dot(n,v),0.),3.)*.35;
-  col+=a*(.03+.09*uNight);col=fogged(col,vQ);float alpha=1.;${END}}`;
+varying vec3 vN,vQ,vW;varying vec3 vT;varying float vO;
+void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vQ),T=normalize(vW);if(vT.z>39.&&dot(n,v)<0.)n=-n;
+  // fibres running round each strand, only as fine as the eye can hold
+  float x=vT.x*900.+vT.y*4.,f=1.-smoothstep(.7,2.4,fwidth(x)),tw=sin(x)*f,x2=vT.x*330.-vT.y*3.,f2=1.-smoothstep(.7,2.4,fwidth(x2)),t2=sin(x2)*f2,mott=vn(vec2(vT.x*26.,vT.y*.6+vT.z*7.));
+  vec3 a=vec3(.7,.715,.71)*(1.-.13*(.5-.5*tw)-.1*(.5-.5*t2)-.1*mott);a=mix(a,vec3(.93,.87,.72),vT.z<.5?.4:.07);a*=mix(.3,1.,smoothstep(.12,.72,vO));
+  n=normalize(n+T*(tw*.22+t2*.16));float sh=sunLit(vQ,vec3(0.,1.,0.));vec3 col=shadeO(a,n,vQ,sh,mix(.45,1.,vO));
+  // silk shines along its length, and lets light through its edges
+  vec3 h=normalize(uSun+v);float s1=pow(sqrt(max(0.,1.-pow(dot(T,h),2.))),90.),rim=1.-abs(dot(n,v));col+=uSunCol*sh*s1*(.35+.4*max(0.,tw))*.6;col+=uSunCol*sh*pow(max(dot(-v,uSun),0.),5.)*.45*(.35+rim);
+  col+=skyBase(reflect(-v,n))*pow(clamp(rim,0.,1.),2.5)*.4;
+  // tiny beads of glue on one strand
+  if(vT.z>2.5&&vT.z<3.5){float c=fract(vT.x*38.+h11(floor(vT.x*38.))*.5),b=smoothstep(.2,.06,abs(c-.5))*(1.-smoothstep(.15,.6,fwidth(vT.x*38.)));col+=(uSunCol*sh*pow(max(dot(reflect(-v,n),uSun),0.),60.)*3.+skyBase(reflect(-v,n))*.28)*b;}
+  col+=a*(.03+.1*uNight);col=fogged(col,vQ);float alpha=1.;${END}}`;
 export class Web {
   constructor(scene) {
     this.u = { uP: { value: Array.from({ length: MAXP }, () => new THREE.Vector4()) }, uN: { value: 2 }, uW: { value: .006 }, uLoose: { value: 0 }, uSpray: { value: 0 }, uRef: { value: new THREE.Vector3(1, 0, 0) }, uA: { value: new THREE.Vector3() }, uNrm: { value: new THREE.Vector3(0, 0, 1) }, uDir: { value: new THREE.Vector3(0, 0, 1) } };

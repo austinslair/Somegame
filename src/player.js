@@ -13,7 +13,7 @@ export class Player {
   get speed() { return len3(this.vel.x, this.vel.y, this.vel.z); }
   get swinging() { return this.lines.some(l => l.on && !l.body); }
   place(x, y, z) { Object.assign(this.pos, { x, y, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); Object.assign(this.safe, { x, y, z }); this.drop(); this.zip = this.cling = this.stick = this.keepN = null; }
-  drop() { for (const l of this.lines) l.on = l.vr = false; }
+  drop() { for (const l of this.lines) { l.on = l.vr = false; l.by = null; } }
   // ---- the shape that touches things. Upright it is a box; leaning, flipped or lying down it is a row of spheres from boots to helmet.
   // `pos` is always the lowest point of the body, below its middle. `reachOf` is how far the body sticks out from its middle along an axis.
   reachOf(c, L = this.body.L) { return Math.abs(c) * (L / 2 - BR) + BR; }
@@ -83,12 +83,18 @@ export class Player {
   attach(i, h) {
     if (this.stick) this.leave(this.stick.x * 5, 5, this.stick.z * 5);
     const p = this.pos, l = this.lines[i], d = len3(h.x - p.x, h.y - p.y - 1.4, h.z - p.z);
-    Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, len: d, min: Math.max(6, d * .86), t: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
+    Object.assign(l, { on: true, pts: [], body: null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, len: d, min: Math.max(6, d * .86), t: 0, by: null, low: 0 }); this.cling = null; this.zip = null; this.emit('line', i);
     l.loose = this.grounded;   // cast from the ground: the line hangs slack until you jump or run
   }
   liftOff() { this.vel.y = Math.max(this.vel.y, 8.5); this.grounded = false; this.pos.y += .05; }
   // stretched back between two lines, then let fly
   sling(dir, c) { const y = Math.max(.38, dir.y), h = Math.hypot(dir.x, dir.z) || 1e-3, k = Math.sqrt(1 - Math.min(.96, y) ** 2) / h, s = 13 + 34 * c, v = this.vel; y > 0 && (v.y = Math.min(.96, y) * s); v.x = dir.x * k * s; v.z = dir.z * k * s; this.drop(); this.grounded = false; this.pos.y += .06; this.air = 0; this.sl = null; this.emit('sling', c); }
+  // One fist takes a line from the other hand. `t` is how much of it is left hanging between the two.
+  grasp(q, by, t) { const l = this.lines[q]; l.by = by; l.low = t; if (!l.body) { l.len = Math.max(1, l.len - t); l.min = Math.min(l.min ?? 6, l.len); } }
+  // it opens again and the first hand has the weight; what you climbed you keep
+  ungrasp(q, h) { const l = this.lines[q]; if (!l.on || l.by == null) return; l.by = null; if (!l.body && h) l.len = Math.max(1.5, Math.min(l.len + (l.low || 0), len3(l.ax - this.pos.x - h.x, l.ay - this.pos.y - h.y, l.az - this.pos.z - h.z))); l.low = 0; }
+  // the first hand lets go and the fist keeps the line
+  pass(q) { const o = 1 - q; [this.lines[0], this.lines[1]] = [this.lines[1], this.lines[0]]; const l = this.lines[o]; l.by = null; l.low = 0; }
   release(i, boost = true) {
     const l = this.lines[i]; if (!l.on) return; l.on = false;
     if (boost && !this.swinging) { if (this.vel.y > -3) this.vel.y += 4.2; const s = Math.hypot(this.vel.x, this.vel.z); if (s > 2) { const k = Math.min(1.09, 64 / s); this.vel.x *= k; this.vel.z *= k; } this.emit('release', i); }
@@ -116,7 +122,7 @@ export class Player {
     if (i.climb) { const q = i.climb, e = q.x * n.x + q.y * n.y + q.z * n.z; w.x = q.x - n.x * e; w.y = q.y - n.y * e; w.z = q.z - n.z * e; }   // hand over hand along the wall
     if (i.jump) { i.jump = false; this.emit('jump'); return this.leave(n.x * 6.5 + L.x * 6 + w.x * .9, n.y * 6.5 + Math.max(2, L.y * 6 + 4) + w.y * .9, n.z * 6.5 + L.z * 6 + w.z * .9); }
     if (i.dive || this.dodge > .28) return this.leave(n.x * 3 + w.x, w.y, n.z * 3 + w.z);
-    if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[q]; if (!l.on || !h || l.body) continue; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = D; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
+    if (i.hands) for (let q = 0; q < 2; q++) { const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h || l.body) continue; l.t += dt; this.#bend(l, p.x + h.x, p.y + h.y, p.z + h.z); const x = l.ax - p.x - h.x, y = l.ay - p.y - h.y, z = l.az - p.z - h.z, D = len3(x, y, z) || 1, pull = -(h.vx * x + h.vy * y + h.vz * z) / D; l.len = D; if (pull < .6 && l.t > .2) l.armed = true; if (l.armed && pull > 1.6) { const s = Math.min(38, pull * i.arm); return this.leave(x / D * s + n.x * 2 + w.x, y / D * s + 1, z / D * s + n.z * 2 + w.z); } }
     let left = len3(w.x, w.y, w.z) * dt; const steps = Math.max(1, Math.ceil(left / .14)); left /= steps;
     for (let q = 0; q < steps; q++) {
       n = this.stick; const s = len3(w.x, w.y, w.z); if (s > .02) {
@@ -195,10 +201,10 @@ export class Player {
   }
   cast(i, h, hand) {
     const p = this.pos, d = len3(p.x + hand.x - h.x, p.y + hand.y - h.y, p.z + hand.z - h.z);
-    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0 }); this.emit('line', i);
+    Object.assign(this.lines[i], { on: true, vr: true, loose: false, armed: false, pts: [], body: h.body || null, ax: h.x, ay: h.y, az: h.z, x: h.x, y: h.y, z: h.z, top: h.top, n: { x: h.nx || 0, y: h.ny || 0, z: h.nz || 0 }, wall: h.ny === 0 && !h.drone, drone: !!h.drone, len: d, t: 0, tension: 0, pull: 0, by: null, low: 0 }); this.emit('line', i);
   }
   letGo(i) {   // you keep exactly the speed you had
-    const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; this.emit('release', i);
+    const l = this.lines[i]; if (!l.on) return; l.on = l.vr = false; l.by = null; this.emit('release', i);
     if (this.sl) { if (this.swinging) { this.sl.wait = .3; return; } const q = this.sl; this.sl = null; if (this.grounded && q.c > .12) return this.sling(q.d, q.c); }
   }
   #vr(dt, i, W) {
@@ -222,9 +228,10 @@ export class Player {
     }
     if (i.press) for (const q of i.press) this.#press(dt, q);
     this.#draw(dt, i);
+    // whichever fist is nearest the wall carries the weight
     for (let q = 0; q < 2; q++) {
-      const l = this.lines[q], h = i.hands[q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
-      if (i.haul?.[q]) { l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7; v.y += dy / d * i.haul[q] * 9; v.z += dz / d * i.haul[q] * 7; }
+      const l = this.lines[q], h = i.hands[l.by ?? q]; if (!l.on || !h) continue; l.t += dt; if (l.body) continue; this.#bend(l, this.pos.x + h.x, this.pos.y + h.y, this.pos.z + h.z); const dx = l.ax - this.pos.x - h.x, dy = l.ay - this.pos.y - h.y, dz = l.az - this.pos.z - h.z, d = len3(dx, dy, dz) || 1;
+      if (i.haul?.[q]) { const k = this.grounded ? 1 : .35; l.len = Math.max(1.5, Math.min(l.len, d) - i.haul[q] * 1.5 * k); if (this.grounded && dy > 1.5 && i.haul[q] > .01) { this.grounded = false; this.onG = false; this.pos.y += .02; } v.x += dx / d * i.haul[q] * 7 * k; v.y += dy / d * i.haul[q] * 9 * k; v.z += dz / d * i.haul[q] * 7 * k; }
       // a hard pull near the top of a wall carries you over the edge
       if (l.wall && !l.pts.length && d < 4.5 && (l.pull || 0) > 1.5 && l.top - l.y < 5 && l.top > this.pos.y) { v.y = Math.max(v.y, Math.sqrt(27 * (l.top - this.pos.y + .9))); this.letGo(q, 0); this.emit('mantle', q); continue; }
     }
@@ -239,7 +246,7 @@ export class Player {
   }
   // A springy line. It stretches as it takes your weight instead of stopping you dead, and turns your fall into forward speed.
   #spring(l, q, h) {
-    const f = this.hands[q], p = this.pos, v = this.vel; if (!f) return; const dx = p.x + f.x - l.ax, dy = p.y + f.y - l.ay, dz = p.z + f.z - l.az, d = len3(dx, dy, dz) || 1, nx = dx / d, ny = dy / d, nz = dz / d, ho = f.vx * nx + f.vy * ny + f.vz * nz; l.pull = ho;
+    const f = this.hands[l.by ?? q], p = this.pos, v = this.vel; if (!f) return; const dx = p.x + f.x - l.ax, dy = p.y + f.y - l.ay, dz = p.z + f.z - l.az, d = len3(dx, dy, dz) || 1, nx = dx / d, ny = dy / d, nz = dz / d, ho = f.vx * nx + f.vy * ny + f.vz * nz; l.pull = ho;
     let r = v.x * nx + v.y * ny + v.z * nz; const add = a => { v.x += nx * a; v.y += ny * a; v.z += nz * a; r += a; };
     if (ho < .7 && l.t > .2) l.armed = true; l.hauled = Math.max(0, (l.hauled || 0) - h);   // the flick of the cast is not a pull
     if (!this.sl && (this.onG ? l.armed && ho > 1.7 : l.armed && ho > 1.9)) {
@@ -300,7 +307,7 @@ export class Player {
       }
       fall = Math.min(fall, v.y); this.#collide(was); this.#whole(c0, at);
     }
-    if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const y = p.y; p.y -= .06; this.#collide(was); if (!this.grounded) p.y = y; }   // still lying on it?
+    if (was && !this.grounded && this.tilted && v.y <= .1 && !this.swinging) { const c = this.#mid(), at = { x: p.x, y: p.y, z: p.z }; p.y -= .06; this.#collide(was); this.#whole(c, at); if (!this.grounded) p.y = at.y; }   // still lying on it?
     if (was && !this.grounded && !this.tilted && v.y <= .1 && (!this.swinging || this.onG)) { const g = this.city.ray(p.x, p.y + .5, p.z, 0, -1, 0, 1.1); if (g) { const d = p.y - g.y; if (d > .02) this.step = Math.max(-.3, (this.step || 0) - d); p.y = g.y; this.grounded = true; v.y = 0; } }
     if (this.grounded) { if (!was) { this.fell = -fall; this.emit('land', -fall); this.air = 0; } if (p.y > -1) { this.safeT = (this.safeT || 0) + dt; if (this.safeT > 1) { this.safeT = 0; Object.assign(this.safe, p); } } }
     if (p.y < this.sea - .6) { this.emit('splash'); const s = this.safe; this.place(s.x, s.y + .1, s.z); }

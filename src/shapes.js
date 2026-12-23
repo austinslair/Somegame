@@ -33,6 +33,9 @@ export const faceMaterial = () => litMaterial([0xa87150, 0xd9d4cb, 0x2a1b12, 0x1
 // ---- gloves. Palm, five jointed fingers and a cuff in one mesh. Fingers point along -z, palm faces down, `s` is +1 for a right hand.
 export const FING = [ // base x,y,z, yaw, roll, lengths, thickness
   [[-.0315, .001, -.043], .07, 0, [.043, .026, .021], .0108], [[-.0105, .004, -.047], .015, 0, [.047, .03, .022], .0112], [[.0105, .002, -.045], -.04, 0, [.044, .028, .021], .0107], [[.0305, -.002, -.039], -.12, 0, [.035, .021, .019], .0095], [[-.0335, -.0105, .012], .6, .85, [.029, .025, .019], .0116]];
+// Folding the thumb over the front of a closed fist. w goes from 0, at rest, to 1.
+const tq = [new THREE.Quaternion(), new THREE.Quaternion()], tm = new THREE.Matrix4(), te = new THREE.Euler();
+export function thumbOver(m, w) { const s = m.fB.value[0].x < 0 ? 1 : -1, f = FING[4]; tq[0].setFromEuler(te.set(0, f[1] * s, -f[2] * s, 'YXZ')); tq[1].setFromEuler(te.set(-1.24, -.98 * s, -2.11 * s, 'YXZ')); m.fM.value[4].setFromMatrix4(tm.makeRotationFromQuaternion(tq[0].slerp(tq[1], w))); }
 export function gloveGeometry(s = 1) {
   const P = [], N = [], K = [], F = [], push = (g, slot, f = -1, m) => { let q = g.index ? g.toNonIndexed() : g.clone(); if (m) q.applyMatrix4(m); const a = q.attributes.position, n = q.attributes.normal, flip = s < 0; for (let i = 0; i < a.count; i += 3) for (const j of flip ? [0, 2, 1] : [0, 1, 2]) { const k = i + j; P.push(a.getX(k) * (flip ? -1 : 1), a.getY(k), a.getZ(k)); N.push(n.getX(k) * (flip ? -1 : 1), n.getY(k), n.getZ(k)); K.push(typeof slot === 'function' ? slot(a.getX(i) + a.getX(i + 1) + a.getX(i + 2), a.getY(i) + a.getY(i + 1) + a.getY(i + 2), n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) : slot); F.push(f); } };
   const skin = (x, y, ny) => ny < -2.35 ? 2 : 0;   // palm side is a darker grip cloth

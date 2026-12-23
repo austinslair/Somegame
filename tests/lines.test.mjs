@@ -20,3 +20,11 @@ test('a cast line uncoils, pulls straight, and stays calm however fast you trave
   let last, m = 0; for (let t = 0; t < 3; t += DT) { a.z -= 30 * DT; const P = c.step(a, b, { dt: DT, load: t > .5 ? .6 : 0, vel: { x: 0, y: 0, z: -30 }, hand: { x: 0, y: Math.sin(t * 9) * 2, z: 0 } }); assert.ok(P.every(q => Number.isFinite(q.x + q.y + q.z))); if (t > 1) m = Math.max(m, off(P)); last = P; } assert.ok(m < 1.6, `${m}`); assert.ok(Math.hypot(last[0].x - a.x, last[0].z - a.z) < 1e-6);
 });
 test('a line let go hangs from its far end', () => { const d = new Drape(24), pts = [{ x: 180, y: 20, z: 1460 }, { x: 180, y: 50, z: 1430 }]; d.from(pts, { x: 0, y: 0, z: -10 }); let P; for (let k = 0; k < 130; k++) P = d.step(null, pts[1], 42, DT, null); assert.ok(P[0].y < 20 && Math.hypot(P[23].x - 180, P[23].y - 50) < 1e-6); });
+
+test('a second fist on a line takes the weight, climbs it, and keeps it when the first hand lets go', () => {
+  const b = city.buildings.find(b => b.h > 60 && b.w > 15 && Math.abs(b.x) < 900 && !b.open), p = new Player(city), x = b.x + b.w / 2; p.pos.x = x + 3; p.pos.y = 30; p.pos.z = b.z; p.grounded = false; p.vel.x = p.vel.y = p.vel.z = 0;
+  p.cast(0, { x: x + .05, y: 52, z: b.z, ny: 0, nx: 1, top: b.h }, H(-.25)); const l = p.lines[0], I = (a, c, haul) => ({ ...inp(), hands: [a, c], haul }); for (let t = 0; t < 3; t += DT) p.update(DT, I(H(-.2, 1.3), H(.2, 1.3)));
+  const L = l.len, y0 = p.pos.y; p.grasp(0, 1, .5); assert.equal(l.by, 1); assert.ok(Math.abs(l.len - (L - .5)) < .02); let y = 1.8; for (let t = 0; t < 2; t += DT) { y = Math.max(1.2, y - DT * .4); p.update(DT, I(H(-.2, 1.3), H(-.1, y), [y > 1.2 ? DT * .4 : 0, 0])); }
+  assert.ok(p.pos.y > y0 + .3, `pulled up ${p.pos.y - y0}`); assert.ok(p.speed < 6, 'no jerk ' + p.speed); p.pass(0); assert.ok(!p.lines[0].on && p.lines[1].on && p.lines[1].by == null, 'the line changed hands'); const y1 = p.pos.y; for (let t = 0; t < 1; t += DT) p.update(DT, I(H(-.2, .8), H(-.1, 1.2))); assert.ok(Math.abs(p.pos.y - y1) < .8, 'still hanging ' + (p.pos.y - y1));
+  p.grasp(1, 0, .4); p.ungrasp(1, H(-.1, 1.2)); assert.equal(p.lines[1].by, null); assert.ok(Number.isFinite(p.lines[1].len)); p.letGo(1); assert.ok(!p.lines[1].on);
+});
