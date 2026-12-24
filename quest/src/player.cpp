@@ -63,7 +63,7 @@ Hit Player::wallNear(In& i, float reach) { if (city.ray(pos + V3{0, 1, 0}, {0, 1
 void Player::stickTo(const Hit& h, bool lk) { if (lk) for (auto& l : lines) l.kept = l.on; else drop(); wr.on = webbed.on = keep = sl.on = false; stuck = true; stick = h.n; pos = h.p; wv = (vel - h.n * dot(vel, h.n)) * .5f; wf = h.n.y ? V3{0, 0, 1} : V3{0, 1, 0}; grounded = false; turnN++; emit("stick"); }
 bool Player::runOn(In& i, float dt, bool au) {
   bool sw = swinging(); float s = speed(); if (webbed.on) { webbed.t += dt; if (!sw || grounded) webbed.on = false; else if (webbed.t < .5f) return false; } if (wrT > 0 || wrOff || grounded || i.climbing || i.flip || (!sw && (s < 3 || air < .2f))) return false;
-  Hit h = wallNear(i, au ? .95f : 1.35f); if (!h) return false; float in = vel.x * h.n.x + vel.z * h.n.z; if ((au && in > -1) || (webbed.on && in > -2)) return false; V3 L = i.look3; if (!sw && !i.jump && in > -.5f && L.x * h.n.x + L.z * h.n.z > -.3f) return false;
+  Hit h = wallNear(i, au ? .95f : 1.35f); if (!h) return false; float in = vel.x * h.n.x + vel.z * h.n.z; if ((au && in > -1) || (webbed.on && in > -2)) return false; V3 L = i.look3; if (!sw && !i.jump && wish <= 0 && in > -.5f && L.x * h.n.x + L.z * h.n.z > -.3f) return false;
   float tx = -h.n.z, tz = h.n.x, t = vel.x * tx + vel.z * tz; stickTo(h, true); wr = {true, 0, std::max(11.f, std::min(70.f, s)), std::fabs(t) > 3 ? sgn(t) : 0, au}; float q = std::hypot(t, vel.y); wv = {tx * t, vel.y, tz * t}; if (q < wr.s * .5f) wv.y = wr.s * .6f; if (float m = len(wv); m > 3 && s > m) wv *= s / m; return true;     // what went into the wall goes along it
 }
 void Player::steer(float dt, In& i, V3 n) {
@@ -138,7 +138,7 @@ void Player::update(float dt, In& i) {
   hop = i.glide || i.jump; for (int q = 0; q < 2; q++) { Line& l = lines[q]; if (l.on && l.by < 0 && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) emit("bond", 0, q); } }
   if (zip.on && zipping(dt, i)) return;
   if (pend.on) { Pend q = pend; pend = {}; launch(*q.c, q.l, q.u, q.o, q.k, i); } if (draw.on || i.back > .4f) { if (!holds[0].on && !holds[1].on && drawBack(dt, i)) return; }
-  slidT -= dt; sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
+  slidT -= dt; sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); wish = i.jump ? .45f : i.glide && !stuck ? wish - dt : 0; if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
   if ((i.glide || swung) && !stuck && !fl.on && runOn(i, dt, swung)) { i.jump = false; return; } if (i.jump && !stuck && !fl.on && !(wrT > 0 && speed() > 6)) if (Hit h = wallNear(i, 1.35f)) { i.jump = false; stickTo(h, true); return; }
   if (fl.on) return fling(dt); if (keep && grounded) upright(); if (stuck) return onWall(dt, i); vr(dt, i, std::hypot(i.mx, i.mz) > .1f);
 }

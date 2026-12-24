@@ -9,6 +9,7 @@
 | Reel in or out | right stick up or down, with a web out |
 | Zip to a ledge, a roof edge or a strung web | point your free hand at it until the orange ring shows, then press B (right hand) or Y (left hand): the web sticks there. Pull it towards you to go, harder to go faster. Press the button again to let go instead. Tap A as you arrive to launch on, shoot a web with the other hand to swing off |
 | Climb, grab ledges, grab your web, crates | grip |
+| Take out your phone | it sticks out of a pocket on your right thigh: put a hand on it and hold grip. Your other hand can take it over; let go and it slips back into the pocket. It does nothing yet |
 | Hit and push things | your hands, open or as a fist |
 | Slide along a wall | in the air, lay a hand on it; it only slides, nothing holds you there and you keep all your speed. Squeeze grip while your hand is on the wall to brake and hold on. Shove to push off |
 | Slide on the floor | run, then crouch and put a hand on the ground; you keep your speed until you lift it |

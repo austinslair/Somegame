@@ -13,7 +13,7 @@ inline uint16_t toHalf(float f) { if (std::fabs(f) < 6.2e-5f) return 0; uint32_t
 inline float fromHalf(uint16_t h) { if (!(h & 0x7c00)) return 0; uint32_t b = (h & 0x8000u) << 16 | (((h >> 10) & 31) + 112) << 23 | (h & 1023u) << 13; float f; memcpy(&f, &b, 4); return f; }
 
 struct Kit {
-  enum { RED = 3, GUN, STEEL, RUBBER, GLASS, BRASS };
+  enum { CLOTH = 0, HEM = 2, RED = 3, GUN, STEEL, RUBBER, GLASS, BRASS, SCREEN, DARK };
   using Loop = std::vector<V3>;
   struct Step { float in, h; };                                       // a prism's outline drawn in by so much at this height
   struct Frame { V3 o, X, Y, Z; V3 at(V3 q) const { return o + X * q.x + Y * q.y + Z * q.z; } };
