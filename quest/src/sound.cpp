@@ -10,5 +10,6 @@ void Sound::mix(float* out, int n, int sr) {
   voices.erase(std::remove_if(voices.begin(), voices.end(), [](auto& v) { return v.at >= v.n - 1; }), voices.end());
   for (int i = 0; i < n; i++) { float d = (out[i * 2] + out[i * 2 + 1]) * .5f - dry[i], a = echo[(ei + 48000 - 5900) % 48000] * .16f, b = echo[(ei + 48000 - 9100) % 48000] * .13f; echo[ei] = d + (a + b) * 1.1f; ei = (ei + 1) % 48000; out[i * 2] += a; out[i * 2 + 1] += b; }
   for (auto& [k, l] : loops) if (l.t.n) { float c = 1 - std::exp(-2 * PI * std::min(l.low, sr * .45f) / sr); for (int i = 0; i < n; i++) { l.vol += (l.want - l.vol) * 6.f / sr; if (l.at >= l.t.n - 1) l.at -= l.t.n - 1; int a = (int)l.at; float f = (float)(l.at - a), x = (l.t.d[a] * (1 - f) + l.t.d[a + 1] * f) / 32768.f; l.z += (x - l.z) * c; l.at += l.rate * step; out[i * 2] += l.z * l.vol; out[i * 2 + 1] += l.z * l.vol; } }
+  { float d = duck, c = 1 - std::exp(-5.f / sr); for (int i = 0; i < n; i++) { quiet += (d - quiet) * c; out[i * 2] *= quiet; out[i * 2 + 1] *= quiet; } }
   for (int i = 0; i < n * 2; i++) { float a = std::fabs(out[i]); lim += ((a > .8f ? .8f / a : 1) - lim) * (a * lim > .8f ? .02f : .0001f); out[i] = std::tanh(out[i] * lim * 1.1f); }
 }

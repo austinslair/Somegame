@@ -45,7 +45,7 @@ struct App {
     if (on && !pgOpen) { pgOpen = 1; jclass C = env->GetObjectClass(A); jOpen = env->GetMethodID(C, "pageOpen", "(III)V"); jFrame = env->GetMethodID(C, "pageFrame", "([F)I"); jTouch = env->GetMethodID(C, "pageTouch", "(IFF)V"); jShow = env->GetMethodID(C, "pageShow", "(Z)V"); jTurn = env->GetMethodID(C, "pageTurn", "(I)V"); if (bad() || !pg.make()) { pgOpen = -1; LOG("no page"); return; } jM = (jfloatArray)env->NewGlobalRef(env->NewFloatArray(16)); g.w.named["uPage"] = pg.to; g.w.forget(); env->CallVoidMethod(A, jOpen, (jint)pg.from, (jint)Page::W, (jint)Page::H); pgOn = true; if (bad()) pgOpen = -1; }
     if (pgOpen < 1) { g.taps.clear(); return; } if (on != pgOn) { pgOn = on; env->CallVoidMethod(A, jShow, (jboolean)on); } if (g.lie != pgLie) { pgLie = g.lie; env->CallVoidMethod(A, jTurn, (jint)pgLie); }
     for (auto& t : g.taps) env->CallVoidMethod(A, jTouch, (jint)t.kind, (jfloat)(t.x * Page::W), (jfloat)(t.y * Page::H)); g.taps.clear();
-    if (on) { int s = env->CallIntMethod(A, jFrame, jM); if (!env->ExceptionCheck()) { g.page = s & 15; if (s & 16) { float m[16]; env->GetFloatArrayRegion(jM, 0, 16, m); pg.draw(m); g.w.forget(); } } } bad(); }
+    if (on) { int s = env->CallIntMethod(A, jFrame, jM); if (!env->ExceptionCheck()) { g.page = s & 15; g.keys = s & 32; g.playing = s & 64; if (s & 16) { float m[16]; env->GetFloatArrayRegion(jM, 0, 16, m); pg.draw(m); g.w.forget(); } } } else g.keys = g.playing = false; bad(); }
   android_app* app = nullptr; bool resumed = false; AAudioStream* au = nullptr;
 #else
   void page() { g.taps.clear(); }

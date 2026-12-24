@@ -1,7 +1,7 @@
 // The phone, and the pocket for it on the outside of your right thigh. Built once when the game starts, out of the same parts as the web shooters. Only the thing itself so far: it does nothing yet.
 #pragma once
 #include "shooter.h"
-struct Phone { static constexpr float W = .0355f, L = .0730f, T = .0040f, SW = .0326f, SL = .0701f, TOP = .055f, BAR = .042f; };      // half as wide, half as long, half as thick; half the glass that shows a picture; what the phone keeps for itself at the top and the bottom of it
+struct Phone { static constexpr float W = .0355f, L = .0730f, T = .0040f, SW = .0326f, SL = .0701f, TOP = .055f, BAR = .042f, KEYS = .37f, STRIP = .045f; };      // half as wide, half as long, half as thick; half the glass that shows a picture; what the phone keeps for itself at the top and the bottom of it; how much of the screen the keyboard takes, and of that the line with what you have typed (java/Web.java knows these two too)
 // Lying flat: the screen looks up (+y), its top is at -z
 inline void phone(Kit& K) {
   using F = Kit::Frame; const V3 X{1, 0, 0}, Y{0, 1, 0}, Z{0, 0, 1}, O; const float W = Phone::W, L = Phone::L, T = Phone::T; F up{O, X, Z, Y}, dn{O, X, Z, Y * -1.f}; auto at = [](F f, V3 o) { f.o = o; return f; };
