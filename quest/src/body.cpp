@@ -59,11 +59,15 @@ void Figure::bones(World& w, Obj& o) {
   Mat& m = w.mats[o.mat]; Uni* B = m.get("uB"); if (!B || B->n < 17) return; static const int ORDER[17] = {HIPS, CHEST, ARM0, ARM1, FORE0, FORE1, LEG0, LEG1, SHIN0, SHIN1, FOOT0, FOOT1, HEAD, FORE0, FORE1, FORE0, FORE1};
   for (int i = 0; i < 17; i++) { Joint& a = j[ORDER[i]]; Q4 q = a.wq; if (i > 12) q = q * Q4::axis(Y1, ik[(i - 13) & 1].t * (i < 15 ? -.9f : -.45f)); M4 U; memcpy(U.m, unbind + i * 16, 64); M4 r = M4::trs(a.wp, q, {1, a.k, 1}) * U; memcpy(&B->v[i * 16], r.m, 64); } m.dirty = true;
 }
-// The figure in the yard: the same hero, mask and all, standing with their fists closed, so that you can walk round and look
+// The figure in the yard: the same hero, mask and all, leaping off the block with one fist up, so that you can walk round and look
 void Figure::doll(World& w, V3 at0, float turn) {
-  start(w); auto o = w.tagged("doll"); if (o.size() < 4 || !unbind) return; j[ROOT].p = at0; j[ROOT].q = Q4::axis(Y1, turn); j[BODY].p.y = .952f; j[HEAD].q = Q4::axis(Y1, .16f) * Q4::axis(X1, .07f); for (int i = 0; i < 2; i++) { float s = i ? 1 : -1; j[ARM0 + i].q = Q4::axis(Z1, s * .44f) * Q4::axis(X1, .06f); j[FORE0 + i].q = Q4::axis(Z1, -s * .22f) * Q4::axis(X1, -.38f) * Q4::axis(Y1, s * .1f); j[LEG0 + i].q = Q4::axis(Y1, s * .3f) * Q4::axis(Z1, s * .13f); j[FOOT0 + i].q = Q4::axis(Z1, -s * .1f); }
+  start(w); auto o = w.tagged("doll"); if (o.size() < 4 || !unbind) return; auto X = [](float a) { return Q4::axis(X1, a); }; auto Y = [](float a) { return Q4::axis(Y1, a); }; auto Z = [](float a) { return Q4::axis(Z1, a); };
+  j[ROOT].p = at0; j[ROOT].q = Y(turn) * Z(-.42f) * X(.10f); j[BODY].p.y = .952f; j[CHEST].q = X(.06f) * Z(.10f) * Y(.10f); j[HEAD].q = Z(.24f) * X(.16f) * Y(-.10f);
+  j[ARM0].q = Z(-.70f) * Y(-.7f) * X(-.1f); j[FORE0].q = X(-.42f); j[ARM1].p += {.012f, .030f, -.020f}; j[ARM1].q = Z(2.72f) * Y(1.35f); j[FORE1].q = X(-.95f);
+  j[LEG0].q = Y(-.45f) * X(-1.20f); j[SHIN0].q = X(1.75f); j[FOOT0].q = X(.55f); j[LEG1].q = Z(.03f) * X(.10f); j[SHIN1].q = X(.28f); j[FOOT1].q = X(.75f);
+  solve(); j[ROOT].p += at0 + V3{0, .055f, 0} - (j[FOOT1].wp + j[FOOT1].wq * V3{0, -.06f, .17f});                                                // its toes on the block
   solve(); bones(w, *o[0]); for (int i = 0; i < 2; i++) { float s = i ? 1 : -1; Joint& f = j[FORE0 + i]; Obj& g = *o[3 - i]; Q4 r = f.wq * Q4::axis(X1, -PI / 2) * Q4::axis(Z1, -s * 1.35f); g.model = M4::trs(f.wp - f.wq * V3{0, L2, 0} - r * V3{0, .001f, .062f}, r); }
-  for (auto* x : o) { x->on = true; x->whole = false; x->c = at0 + V3{0, .9f, 0}; x->r = 1.2f; }
+  for (auto* x : o) { x->on = true; x->whole = false; x->c = at0 + V3{0, 1.1f, 0}; x->r = 1.7f; }
 }
 void Figure::update(World& w, float dt, Player& p, City& c, V3 at0, V3 head, Q4 headQ, Q4 rig, float spin, float turn, const HandAt* h, float time, bool inside) {
   if (!skin || !unbind || dt <= 0) return; pose(dt, p, time); j[ROOT].p = at0; first(dt, p, head, headQ, rig, spin, turn, h); legs(dt, p, c); wings(w, dt, p); Mat& m = w.mats[skin->mat]; bones(w, *skin);
