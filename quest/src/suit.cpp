@@ -8,12 +8,13 @@ void done(vec3 p,vec3 n){vP=p;vN=n;vU=vec4(uv,paint);vec2 q=p.xz+uSun.xz*.4;vS=s
 static const char* BODYV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2 paint;in float slot;in vec4 i4;in vec4 w4;uniform mat4 uB[23];uniform vec3 uSun;
 #OUT
 void main(){ivec4 i=ivec4(i4+.5);mat4 Q=uB[i.x]*w4.x+uB[i.y]*w4.y+uB[i.z]*w4.z+uB[i.w]*w4.w;done((Q*vec4(position,1.)).xyz/dot(w4,vec4(1.)),mat3(Q)*normal);vK=slot;})";
-// fingers bend at three joints; the root of each one is soft skin that goes half way with it
-static const char* HANDV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2 paint;in vec4 slot;in vec3 fpos;in vec3 fnor;in vec2 fing;uniform mat4 modelMatrix;uniform vec3 uSun;uniform vec4 uWrist;uniform float uCurl[5];uniform vec3 fB[5];uniform vec3 fL[5];uniform mat3 fM[5];
+// fingers bend at three joints; the root of each one is soft skin that goes half way with it, and the skin between two fingers goes with both
+static const char* HANDV = R"(in vec3 position;in vec4 normal;in vec2 uv;in vec2 paint;in vec4 slot;in vec3 fpos;in vec3 fnor;in vec2 fing;uniform mat4 modelMatrix;uniform vec3 uSun;uniform vec4 uWrist;uniform float uCurl[5];uniform vec3 fB[5];uniform vec3 fL[5];uniform mat3 fM[5];
 #OUT
-void bend(inout vec3 p,inout vec3 n,float at,float z,float a){a*=smoothstep(at-.0065,at+.0065,-z);float c=cos(a),s=sin(a);p.z+=at;p.yz=vec2(c*p.y+s*p.z,-s*p.y+c*p.z);p.z-=at;n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z);}
-void main(){vec3 q=position,n=slot.x>.5?fpos:normal;if(slot.w>.5){float a=(1.-smoothstep(.28,.72,max(uCurl[1],uCurl[2])))*.125,c=cos(a),s=sin(a);q-=vec3(0.,-.0222,.0595);q.yz=vec2(c*q.y+s*q.z,c*q.z-s*q.y);q+=vec3(0.,-.0222,.0595);n.yz=vec2(c*n.y+s*n.z,c*n.z-s*n.y);}{float w=smoothstep(.026,.09,q.z);vec4 r=normalize(mix(vec4(0.,0.,0.,1.),uWrist,w));vec3 c=vec3(0.,.001,.062);q-=c;q+=2.*cross(r.xyz,cross(r.xyz,q)+r.w*q);q+=c;n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);}
-if(fing.y>.004){int f=int(fing.x+.5);bool th=f==4;float k=uCurl[f],z=fpos.z;vec3 L=fL[f],p=fpos,m=fnor;bend(p,m,L.x+L.y,z,k*(th?.34:1.10));bend(p,m,L.x,z,k*(th?.75:1.65));bend(p,m,0.,z,k*(th?.45:1.58));q=mix(q,fM[f]*p+fB[f],fing.y);n=mix(n,fM[f]*m,fing.y);}
+void bend(inout vec3 p,inout vec3 n,float at,float z,float a){float e=at>0.?.0065:.011;a*=smoothstep(at-e,at+e,-z);float c=cos(a),s=sin(a);p.z+=at;p.yz=vec2(c*p.y+s*p.z,-s*p.y+c*p.z);p.z-=at;n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z);}
+void finger(inout vec3 p,inout vec3 n,int f){bool th=f==4;float k=uCurl[f],z=p.z;vec3 L=fL[f];bend(p,n,L.x+L.y,z,k*(th?.34:1.10));bend(p,n,L.x,z,k*(th?.75:1.65));bend(p,n,0.,z,k*(th?.45:1.58));p=fM[f]*p+fB[f];n=fM[f]*n;}
+void main(){vec3 q=position,n=slot.x>.5?fpos:normal.xyz;if(slot.w>.5){float a=(1.-smoothstep(.28,.72,max(uCurl[1],uCurl[2])))*.125,c=cos(a),s=sin(a);q-=vec3(0.,-.0222,.0595);q.yz=vec2(c*q.y+s*q.z,c*q.z-s*q.y);q+=vec3(0.,-.0222,.0595);n.yz=vec2(c*n.y+s*n.z,c*n.z-s*n.y);}{float w=smoothstep(.026,.09,q.z);vec4 r=normalize(mix(vec4(0.,0.,0.,1.),uWrist,w));vec3 c=vec3(0.,.001,.062);q-=c;q+=2.*cross(r.xyz,cross(r.xyz,q)+r.w*q);q+=c;n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);}
+float w1=fing.y,w2=normal.w;if(w1+w2>.004){int i=int(fing.x+.5),f=i/8,g=i-f*8;vec3 p=fpos,m=fnor;finger(p,m,f);q=q*(1.-w1-w2)+p*w1;n=n*(1.-w1-w2)+m*w1;if(w2>.004){p=(position-fB[g])*fM[g];m=normal.xyz*fM[g];finger(p,m,g);q+=p*w2;n+=m*w2;}}
 done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);vK=slot.x;vU.xy+=slot.yz*(smoothstep(.3,1.4,uCurl[4])/60.);})";
 // red with thin black web lines, dark satin blue without. vU: which line you are between (round, along), how far inside the red, how open to the sky
 static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;
