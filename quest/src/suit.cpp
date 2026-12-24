@@ -12,7 +12,7 @@ static const char* HANDV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2
 #OUT
 void bend(inout vec3 p,inout vec3 n,float at,float z,float a){a*=smoothstep(at-.0065,at+.0065,-z);float c=cos(a),s=sin(a);p.z+=at;p.yz=vec2(c*p.y+s*p.z,-s*p.y+c*p.z);p.z-=at;n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z);}
 void main(){vec3 q=position,n=normal;{float w=smoothstep(.026,.09,q.z);vec4 r=normalize(mix(vec4(0.,0.,0.,1.),uWrist,w));vec3 c=vec3(0.,.001,.062);q-=c;q+=2.*cross(r.xyz,cross(r.xyz,q)+r.w*q);q+=c;n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);}
-if(fing.y>.004){int f=int(fing.x+.5);bool th=f==4;float k=uCurl[f],z=fpos.z;vec3 L=fL[f],p=fpos,m=fnor;bend(p,m,L.x+L.y,z,k*(th?.9:1.15));bend(p,m,L.x,z,k*(th?.75:1.65));bend(p,m,0.,z,k*(th?.45:1.4));q=mix(q,fM[f]*p+fB[f],fing.y);n=mix(n,fM[f]*m,fing.y);}
+if(fing.y>.004){int f=int(fing.x+.5);bool th=f==4;float k=uCurl[f],z=fpos.z;vec3 L=fL[f],p=fpos,m=fnor;bend(p,m,L.x+L.y,z,k*(th?.34:1.15));bend(p,m,L.x,z,k*(th?.75:1.65));bend(p,m,0.,z,k*(th?.45:1.4));q=mix(q,fM[f]*p+fB[f],fing.y);n=mix(n,fM[f]*m,fing.y);}
 done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);})";
 // red with thin black web lines, dark satin blue without. vU: which line you are between (round, along), how far inside the red, how open to the sky
 static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;
