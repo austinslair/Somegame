@@ -29,7 +29,7 @@ def stack(k, *s):
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 # ---------------------------------------------------------------- the skeleton as body.cpp has it, arms swung out
 L1, L2, LA, LB = .29, .255, .43, .42; SHO, HIP = V(.188, 1.415, -.012), V(.09, .915, 0); TH = np.radians(48)
-FL = np.array([[.044, .027, .022], [.048, .031, .023], [.045, .029, .022], [.036, .022, .020], [.037, .032, .025]]); FB = np.array([[-.0312, -.0048, -.043], [-.0110, -.0032, -.047], [.0110, -.0040, -.045], [.0318, -.0062, -.038], [-.0290, -.0152, .016]])
+FL = np.array([[.044, .027, .022], [.048, .031, .023], [.045, .029, .022], [.036, .022, .020], [.037, .032, .025]]); FB = np.array([[-.0306, -.0054, -.038], [-.0108, -.0038, -.042], [.0108, -.0045, -.040], [.0310, -.0066, -.033], [-.0290, -.0152, .016]])
 FR = np.array([[.0100, .0091, .0082, .0070], [.0102, .0093, .0084, .0072], [.0099, .0090, .0081, .0069], [.0088, .0080, .0072, .0062], [.0132, .0113, .0106, .0084]]); FAN = [.085, .02, -.045, -.13, .52]; ROLL = -.85
 Marm = frame(rot('z', TH), SHO); Mfore = Marm @ frame(np.eye(3), (0, -L1, 0)); Mcuff = Mfore @ frame(rot('x', -np.pi / 2) @ rot('z', -1.35), (0, -L2, 0)); Mhand = Mcuff @ frame(np.eye(3), (0, -.001, -.062))   # left arm of the model, x > 0. The hand: fingers along -z, palm down -y
 Mleg = frame(np.eye(3), HIP); Mshin = Mleg @ frame(np.eye(3), (0, -LA, 0)); Mfoot = Mshin @ frame(np.eye(3), (0, -LB, 0))
@@ -109,11 +109,11 @@ def finger(p, f):
     for k in (1, 2): d = carve(d, cone(q, (-.012, -r[k] * 1.24, z[k]), (.012, -r[k] * 1.24, z[k]), .0022, .0022), .003)                        # the creases underneath
     return d
 def palm(p):                                                                        # a thick palm: a smooth back with four knuckles, the big muscle of the thumb, the heel under the little finger, a hollow between
-    d = stack(.016, blob(p, (.001, -.002, -.006), (.0355, .0112, .044)), blob(p, (.000, -.001, .026), (.0250, .0116, .034)), cone(p, (.0235, -.0035, -.020), (.0145, -.0050, .040), .0098, .0105))
+    d = stack(.016, blob(p, (.001, -.002, -.004), (.0355, .0112, .042)), blob(p, (.000, -.001, .026), (.0250, .0116, .034)), cone(p, (.0235, -.0035, -.020), (.0145, -.0050, .040), .0098, .0105))
     for f in range(4): b = FB[f]; r = FR[f][0]; d = melt(d, cone(p, (b[0] * (.93 if f == 0 else .62), -.0022 if f == 0 else -.0010, .010), (b[0] * (1.0 if f == 0 else .97), b[1] - .0002, b[2] + .010), .0108 if f == 0 else .0098, r * (.95 if f == 0 else .86)), .007)      # each finger runs on into the palm as thick as it is: no neck behind it and no ball at its root
     for f in range(4): b = FB[f]; d = melt(d, cone(p, (b[0] * .95, b[1] + .0076, b[2] + .018), (b[0] + np.sin(FAN[f]) * -.016, b[1] + .0042, b[2] - .016), .0060, .0052), .003); d = melt(d, cone(p, (b[0] * .62, .0100, .014), (b[0] * .95, b[1] + .0086, b[2] + .014), .0010, .0012), .012)      # long knuckles, so the back of the hand slopes down into the finger in one line, and a hint of the tendons behind them
     for f in range(3): b, c = FB[f], FB[f + 1]; m = (b + c) / 2; d = melt(d, cone(p, (m[0] * .92, .0012, .004), (m[0], m[1] + .0042, m[2] + .0085), .0092, .0068), .010)      # the skin between the knuckles, filled up to where the fingers part: a deep groove there cuts the fingers loose from the hand
-    d = melt(d, blob(p, (0, -.0056, -.030), (.0300, .0058, .0140)), .010)                                                                       # the pads under the fingers
+    d = melt(d, blob(p, (0, -.0060, -.026), (.0300, .0058, .0140)), .010)                                                                       # the pads under the fingers
     d = melt(d, cone(p, (-.009, -.005, .042), (-.0280, -.0125, .017), .0102, .0112), .012); d = melt(d, blob(p, (-.0215, -.0115, .020), (.0140, .0102, .026), rot('y', .45)), .012)      # the ball of the thumb
     d = melt(d, cone(p, (-.0312, -.0049, -.022), (-.034, -.0090, .000), .0066, .0076), .018); d = carve(d, blob(p, (.003, -.0262, .000), (.016, .0115, .028)), .012)                         # skin between thumb and finger; the hollow
     w = melt(cone(p, (0, .001, .034), (0, .001, .068), .0202, .0205, (1.20, .86, 1)), cone(p, (0, .001, .066), (0, .001, .135), .0205, .0232, (1.17, .90, 1)), .006); w = melt(w, blob(p, (.0190, .0078, .074), (.0075, .0075, .010)), .010); return melt(d, w, .016)
