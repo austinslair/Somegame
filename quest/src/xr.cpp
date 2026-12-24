@@ -1,6 +1,7 @@
 // Talking to the headset: OpenXR for the picture, the controllers and the buzz, AAudio for the sound. Also runs on a computer against a pretend
 // headset (Monado), which is how it is tested.
 #include "game.h"
+#include "page.h"
 #include "files.h"
 #include <unistd.h>
 #include <chrono>
@@ -37,7 +38,17 @@ struct App {
   Game g; EGLDisplay dpy; EGLContext ctx; EGLConfig cfg; XrSystemId sys = 0; XrSession ses = XR_NULL_HANDLE; XrSpace space, viewSpace, aim[2]; XrSessionState st = XR_SESSION_STATE_UNKNOWN; bool running = false, quit = false, ready = false; std::vector<const char*> on; bool has(const char* e) { for (auto x : on) if (!strcmp(x, e)) return true; return false; }
   XrSwapchain sc[2]; int nsc = 1, W = 0, H = 0; std::vector<XrSwapchainImageOpenGLESKHR> img[2]; std::vector<GLuint> fbo[2]; GLuint depth[2] = {}; bool mv = false; XrActionSet set; XrAction aPose, aTrig, aGrip, aStick, aA, aB, aClick, aTouch, aBuzz; XrPath hand[2]; XrTime lastT = 0; double fps = 72, spare = 0; float period = 1 / 72.f; int frames = 0, maxFrames = -1; std::string shot;
 #ifdef __ANDROID__
+  // the phone's page lives in Java (java/Web.java): it is opened the first time you tap YouTube, and only asked for its picture while it is on the screen
+  JNIEnv* env = nullptr; Page pg; int pgOpen = 0, pgLie = 0; bool pgOn = false; jmethodID jOpen, jFrame, jTouch, jShow, jTurn; jfloatArray jM = nullptr;
+  void page() {
+    jobject A = app->activity->clazz; bool on = g.app == 1 && g.phoneBy >= 0; auto bad = [&] { if (!env->ExceptionCheck()) return false; env->ExceptionDescribe(); env->ExceptionClear(); return true; };
+    if (on && !pgOpen) { pgOpen = 1; jclass C = env->GetObjectClass(A); jOpen = env->GetMethodID(C, "pageOpen", "(III)V"); jFrame = env->GetMethodID(C, "pageFrame", "([F)I"); jTouch = env->GetMethodID(C, "pageTouch", "(IFF)V"); jShow = env->GetMethodID(C, "pageShow", "(Z)V"); jTurn = env->GetMethodID(C, "pageTurn", "(I)V"); if (bad() || !pg.make()) { pgOpen = -1; LOG("no page"); return; } jM = (jfloatArray)env->NewGlobalRef(env->NewFloatArray(16)); g.w.named["uPage"] = pg.to; g.w.forget(); env->CallVoidMethod(A, jOpen, (jint)pg.from, (jint)Page::W, (jint)Page::H); pgOn = true; if (bad()) pgOpen = -1; }
+    if (pgOpen < 1) { g.taps.clear(); return; } if (on != pgOn) { pgOn = on; env->CallVoidMethod(A, jShow, (jboolean)on); } if (g.lie != pgLie) { pgLie = g.lie; env->CallVoidMethod(A, jTurn, (jint)pgLie); }
+    for (auto& t : g.taps) env->CallVoidMethod(A, jTouch, (jint)t.kind, (jfloat)(t.x * Page::W), (jfloat)(t.y * Page::H)); g.taps.clear();
+    if (on) { int s = env->CallIntMethod(A, jFrame, jM); if (!env->ExceptionCheck()) { g.page = s & 15; if (s & 16) { float m[16]; env->GetFloatArrayRegion(jM, 0, 16, m); pg.draw(m); g.w.forget(); } } } bad(); }
   android_app* app = nullptr; bool resumed = false; AAudioStream* au = nullptr;
+#else
+  void page() { g.taps.clear(); }
 #endif
   bool gl() {
     dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -98,7 +109,7 @@ struct App {
     XrFrameState fs{XR_TYPE_FRAME_STATE}; if (!ok(xrWaitFrame(ses, nullptr, &fs), "wait")) { quit = true; return; } xrBeginFrame(ses, nullptr); if (fs.predictedDisplayPeriod > 0) period = fs.predictedDisplayPeriod * 1e-9f; float dt = lastT ? (fs.predictedDisplayTime - lastT) * 1e-9f : period; lastT = fs.predictedDisplayTime; dt = clamp(dt, .001f, .1f); fps += (1 / dt - fps) * .04; XrCompositionLayerProjection L{XR_TYPE_COMPOSITION_LAYER_PROJECTION}; XrCompositionLayerProjectionView pv[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}, {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}}; const XrCompositionLayerBaseHeader* ls[1] = {(XrCompositionLayerBaseHeader*)&L}; int nl = 0;
     XrView vw[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}}; XrViewState vs{XR_TYPE_VIEW_STATE}; XrViewLocateInfo li{XR_TYPE_VIEW_LOCATE_INFO}; li.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO; li.displayTime = fs.predictedDisplayTime; li.space = space; uint32_t nv = 0; bool seen = XR_SUCCEEDED(xrLocateViews(ses, &li, &vs, 2, &nv, vw)) && nv == 2 && (vs.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT);
     if (seen) { bool was = ready; if (!ready) { auto t0 = std::chrono::steady_clock::now(); while (!(ready = g.warm()) && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(9)) {} char m[40]; snprintf(m, 40, "Getting ready  %d%%", (int)(100.f * g.w.compiled / g.w.progs.size())); g.msg = ready ? "" : m; if (ready) g.calibrate(); }
-      g.in.p = (v3(vw[0].pose.position) + v3(vw[1].pose.position)) * .5f; g.in.q = q4(vw[0].pose.orientation).unit(); g.in.fps = (float)fps; if (ask && gpuPath && frames % 12 == 0) { MCount c{(XrStructureType)1000232002, nullptr, 0, 0, 0, 0}; if (XR_SUCCEEDED(ask(ses, gpuPath, &c)) && (c.flags & 4)) g.in.gpu = c.f; } if (was) { input(fs.predictedDisplayTime); g.step(dt); buzz(); } else { g.rigP = {}; g.q = {}; } }
+      g.in.p = (v3(vw[0].pose.position) + v3(vw[1].pose.position)) * .5f; g.in.q = q4(vw[0].pose.orientation).unit(); g.in.fps = (float)fps; if (ask && gpuPath && frames % 12 == 0) { MCount c{(XrStructureType)1000232002, nullptr, 0, 0, 0, 0}; if (XR_SUCCEEDED(ask(ses, gpuPath, &c)) && (c.flags & 4)) g.in.gpu = c.f; } if (was) { input(fs.predictedDisplayTime); g.step(dt); buzz(); page(); } else { g.rigP = {}; g.q = {}; } }
     if (seen && fs.shouldRender) {
       int w = W, h = H; Eyes E; for (int e = 0; e < 2; e++) { auto& f = vw[e].fov; V3 p = v3(vw[e].pose.position); Q4 q = q4(vw[e].pose.orientation).unit(); E.proj[e] = M4::proj(std::tan(f.angleLeft), std::tan(f.angleRight), std::tan(f.angleDown), std::tan(f.angleUp), .06f, 9000); E.view[e] = g.eyeView(p, q); V3 a = g.eyeAt(p); E.cam[e][0] = a.x; E.cam[e][1] = a.y; E.cam[e][2] = a.z; E.cam[e][3] = 1; pv[e].pose = vw[e].pose; pv[e].fov = vw[e].fov; pv[e].subImage.swapchain = sc[mv ? 0 : e]; pv[e].subImage.imageRect = {{0, 0}, {w, h}}; pv[e].subImage.imageArrayIndex = mv ? e : 0; }
       g.w.frame(E); for (int i = 0; i < nsc; i++) { uint32_t k = 0; xrAcquireSwapchainImage(sc[i], nullptr, &k); XrSwapchainImageWaitInfo wi{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO}; wi.timeout = XR_INFINITE_DURATION; xrWaitSwapchainImage(sc[i], &wi); glBindFramebuffer(GL_FRAMEBUFFER, fbo[i][k]); glViewport(0, 0, w, h); glDisable(GL_SCISSOR_TEST); g.w.forget(); glDepthMask(GL_TRUE); V3 c = mix(g.w.g.uHor, V3{.02f, .05f, .06f}, ready ? 0 : 1); glClearColor(c.x, c.y, c.z, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); if (ready) g.w.draw(mv ? -1 : i, g.head()); g.drawText(mv ? -1 : i);
@@ -112,7 +123,7 @@ struct App {
 };
 #ifdef __ANDROID__
 extern "C" __attribute__((visibility("default"))) void android_main(android_app* a) {
-  JNIEnv* env; a->activity->vm->AttachCurrentThread(&env, nullptr); static App A; A.app = a; a->userData = &A; gAssets = a->activity->assetManager; if (a->activity->internalDataPath) { gCache = a->activity->internalDataPath; mkdir(gCache.c_str(), 0700); }
+  JNIEnv* env; a->activity->vm->AttachCurrentThread(&env, nullptr); static App A; A.app = a; A.env = env; a->userData = &A; gAssets = a->activity->assetManager; if (a->activity->internalDataPath) { gCache = a->activity->internalDataPath; mkdir(gCache.c_str(), 0700); }
   a->onAppCmd = [](android_app* q, int32_t c) { App* A = (App*)q->userData; if (c == APP_CMD_RESUME) { A->resumed = true; if (A->au) AAudioStream_requestStart(A->au); } if (c == APP_CMD_PAUSE) { A->resumed = false; if (A->au) AAudioStream_requestPause(A->au); } };
   bool up = false, dead = false; while (!a->destroyRequested) { int ev; android_poll_source* s; while (ALooper_pollOnce(A.running || (!up && !dead && A.resumed) ? 0 : 100, nullptr, &ev, (void**)&s) >= 0) { if (s) s->process(a, s); if (a->destroyRequested) break; } if (dead || a->destroyRequested) continue; if (!up) { if (!A.resumed) continue; up = A.start() && A.g.load(); if (!up) { LOG("could not start"); dead = true; ANativeActivity_finish(a->activity); continue; } A.audio(); } A.events(); if (A.quit) { ANativeActivity_finish(a->activity); A.quit = false; dead = true; continue; } if (A.running) A.frame(); }
   if (A.au) AAudioStream_close(A.au); if (A.ses) xrDestroySession(A.ses); if (inst) xrDestroyInstance(inst); a->activity->vm->DetachCurrentThread(); _exit(0);

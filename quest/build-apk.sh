@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds longline.apk with nothing but the Android SDK and NDK: no Gradle, no Java code. Runs on GitHub; see .github/workflows/quest.yml
+# Builds longline.apk with nothing but the Android SDK and NDK: no Gradle. The game is C++; the little Java in java/ runs the phone's web page. Runs on GitHub; see .github/workflows/quest.yml
 set -euo pipefail
 cd "$(dirname "$0")"; O=build; rm -rf $O; mkdir -p $O/apk/lib/arm64-v8a $O/res/drawable
 SDK=${ANDROID_HOME:?}; NDK=${ANDROID_NDK_LATEST_HOME:-$(ls -d "$SDK"/ndk/* | sort -V | tail -1)}; BT=$(ls -d "$SDK"/build-tools/3[3-6]* | sort -V | tail -1); PLAT=$(ls -d "$SDK"/platforms/android-3[2-6] | sort -V | tail -1)/android.jar
@@ -13,7 +13,8 @@ CXX=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android2
 cp "$LIB" $O/apk/lib/arm64-v8a/; cp icon.png $O/res/drawable/icon.png; mkdir -p $O/apk/assets; [ -d data ] && cp -r data/. $O/apk/assets/; cp model/gannet.bin $O/apk/assets/
 "$BT/aapt2" compile --dir $O/res -o $O/res.zip
 "$BT/aapt2" link -o $O/base.apk -I "$PLAT" --manifest AndroidManifest.xml --version-code "${BUILD_NUMBER:-1}" --version-name "0.${BUILD_NUMBER:-1}" $O/res.zip
-(cd $O/apk && zip -q -r ../base.apk lib assets)
+mkdir -p $O/classes; javac --release 11 -cp "$PLAT" -d $O/classes java/*.java; "$BT/d8" --release --min-api 29 --lib "$PLAT" --output $O/apk $(find $O/classes -name '*.class')
+(cd $O/apk && zip -q -r ../base.apk classes.dex lib assets)
 "$BT/zipalign" -f 4 $O/base.apk $O/aligned.apk
 "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out $O/longline.apk $O/aligned.apk
 "$BT/apksigner" verify --print-certs $O/longline.apk | head -2; ls -la $O/longline.apk

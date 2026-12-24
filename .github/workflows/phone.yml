@@ -3,7 +3,7 @@ name: Phone test
 on:
   push:
     branches: [main]
-    paths: ['test/phone/**', '.github/workflows/phone.yml']
+    paths: ['test/phone/**', 'quest/java/**', '.github/workflows/phone.yml']
   workflow_dispatch:
 permissions:
   contents: read

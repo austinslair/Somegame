@@ -27,11 +27,19 @@ vec3 around(vec3 r,float ro){float h=r.y;vec3 e=mix(uBounce*1.25,sky(r),smoothst
 // the phone's screen, in millimetres from its middle: dusk over roofs, and the time
 float ringy(vec2 p,vec2 b){vec2 q=abs(p)-b+b.x;return abs(length(max(q,0.))+min(max(q.x,q.y),0.)-b.x);}
 float bar(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
+uniform vec4 uApp;uniform sampler2D uPage;
+float boxy(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+// a colour as a screen shows it, so that it comes out the same after the picture's own curve
+vec3 shown(vec3 c){vec3 y=pow(c,vec3(2.2))*.94,a=2.51-2.43*y,b=.03-.59*y;return(-b+sqrt(b*b+.56*y*a))/(2.*a);}
+// YouTube's sign: a red plate with a white triangle, s times 11 mm wide
+vec4 plate(vec2 p,float f){float d=boxy(p,vec2(5.5,3.85),1.5),t=max(-p.x-1.35,abs(p.y)*.866+p.x*.5-1.15);return vec4(mix(vec3(1.,0.,.02),vec3(1.),smoothstep(f,-f,t)),smoothstep(f,-f,d));}
 vec3 lit(vec2 p){float f=length(fwidth(p))*.6+1e-3;vec2 q=abs(p)-vec2(32.6,70.1)+8.8;float edge=length(max(q,0.))+min(max(q.x,q.y),0.)-8.8;if(edge>f)return vec3(0.);
 float h=p.y/70.;vec3 c=mix(vec3(.62,.13,.05),vec3(.10,.035,.13),smoothstep(-.35,.25,h));c=mix(c,vec3(.006,.012,.05),smoothstep(.05,1.,h));
 for(int i=0;i<2;i++){float w=i==0?6.4:8.6,x=p.x/w+float(i)*3.37,k=floor(x),r=fract(sin(k*12.99+float(i)*7.1)*437.5),t=(i==0?-22.:-38.)+r*22.,e=smoothstep(f,-f,p.y-t);c=mix(c,i==0?vec3(.060,.022,.050):vec3(.010,.008,.020),e);}
 vec2 a=p-vec2(0.,37.);float d=min(min(min(bar(a,vec2(-19.,-7.),vec2(-19.,7.)),bar(a,vec2(-19.,7.),vec2(-21.6,4.8))),ringy(a-vec2(-10.,0.),vec2(4.4,7.))),min(ringy(a-vec2(7.6,0.),vec2(4.4,7.)),min(ringy(a-vec2(19.4,3.5),vec2(3.9,3.5)),ringy(a-vec2(19.4,-3.5),vec2(4.4,3.8)))));
-d=min(d-.85,min(length(a-vec2(-1.2,3.)),length(a-vec2(-1.2,-3.)))-1.15);c=mix(c,vec3(.92),smoothstep(f,-f,d));c=mix(c,vec3(.8),smoothstep(f,-f,bar(p,vec2(-11.,-65.5),vec2(11.,-65.5))-.6)*.9);c=mix(c,vec3(0.),smoothstep(f,-f,length(p-vec2(0.,64.6))-1.7));return c*smoothstep(f,-f,edge);}
+d=min(d-.85,min(length(a-vec2(-1.2,3.)),length(a-vec2(-1.2,-3.)))-1.15);c=mix(c,vec3(.92),smoothstep(f,-f,d));{vec2 o=vec2(0.,-26.),b=mix(vec2(9.)*(1.-.08*uApp.z),vec2(32.6,70.1),uApp.x),m=mix(o,vec2(0.),uApp.x);float r=mix(4.2,8.8,uApp.x);vec3 k=mix(shown(vec3(1.-.18*uApp.z)),shown(vec3(.06)),smoothstep(0.,.35,uApp.x));vec2 q=(p-m)/mix(1.2-.1*uApp.z,2.2,uApp.x);vec4 s=plate(q,f/mix(1.2,2.2,uApp.x));k=mix(k,shown(s.rgb),s.a);
+if(uApp.y>0.)k=mix(k,shown(texture(uPage,p/vec2(65.2,140.2)+.5).rgb),uApp.y);c=mix(c,k,smoothstep(f,-f,boxy(p-m,b,r)));}
+c=mix(c,vec3(.8),smoothstep(f,-f,min(bar(p,vec2(-11.,-67.2),vec2(11.,-67.2))-.6,min(bar(p,vec2(-22.6,-67.2),vec2(-21.,-65.6)),bar(p,vec2(-22.6,-67.2),vec2(-21.,-68.8)))-.35+9.*(1.-step(.5,uApp.x))))*.9);c=mix(c,vec3(0.),smoothstep(f,-f,length(p-vec2(0.,64.6))-1.7));return c*smoothstep(f,-f,edge);}
 vec3 made(vec3 n,vec3 v){int m=int(vK+.5);vec3 b=vec3(.56,.58,.61),dx=dFdx(n),dy=dFdy(n);float ro=.24,me=1.;if(m==3){b=vec3(.80,.012,.008);ro=.24;me=0.;}else if(m==4){b=vec3(.115,.122,.140);ro=.34;}else if(m==6){b=vec3(.014);ro=.55;me=0.;}else if(m==7){float z=(vU.y-.0898)/.0120,f=fwidth(z)+1e-4,q=abs(fract(z*5.)-.5);b=mix(vec3(.70,.72,.74),vec3(.10,.12,.14),smoothstep(-f,f,z-.80));b*=1.-.55*smoothstep(.5-.05-f*5.,.5-.05+f*2.,q)*step(z,.80);ro=.08;me=0.;}else if(m==8){b=vec3(.72,.47,.17);ro=.24;}else if(m==9){b=vec3(.006);ro=.07;me=0.;}else if(m==10){b=vec3(.016,.018,.022);ro=.10;me=0.;}
 float a=ro*ro;a=sqrt(min(1.,a*a+min(.30,.5*(dot(dx,dx)+dot(dy,dy)))));ro=sqrt(a);float nv=max(dot(n,v),.02),nl=max(dot(n,uSun),0.)*vS,ao=vU.w;vec3 h=normalize(v+uSun),r=reflect(-v,n),f0=mix(vec3(.045),b,me);float nh=max(dot(n,h),0.),d=nh*nh*(a*a-1.)+1.,fr=pow(1.-nv,5.);
 vec3 F=f0+(max(vec3(mix(.45,1.-ro,me)),f0)-f0)*fr,c=b*(1.-me)*(soft(n)*ao+uSunCol*nl);return c+around(r,ro)*F*ao*mix(1.,.75+.25*vS,me)+uSunCol*F*min(6.,a*a/(3.1416*d*d)*.25/max(nv*.6+.4*nl,.15))*nl+(m==9?lit(vec2(vU.x,-vU.y)*1000.)*clamp((vK-9.)*2.5,0.,1.):vec3(0.));}
