@@ -38,7 +38,8 @@
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
-| Hide or show the numbers | press the left stick |
+| See your speed, web shooters, the time and more | press the menu button on the left controller; press it again to shut them |
+| Hide or show the blue display in your mask | press the left stick |
 
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
 **New in this build:** the hero is a new model from head to foot: a lean, muscled body, a red and blue suit with black web lines, a mask with white eyes, and new hands. The hand that shoots makes the web-shooting sign, and the web leaves from under your wrist. A figure of the hero, mask and all, leaps off a block in the yard so you can walk round it.

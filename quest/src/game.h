@@ -6,7 +6,7 @@
 #include "things.h"
 #include "body.h"
 struct XHand { bool ok = false; V3 p; Q4 q; float trig = 0, grip = 0, x = 0, y = 0; bool a = false, b = false, click = false, thumb = false; };
-struct XIn { V3 p{0, 1.65f, 0}; Q4 q; XHand h[2]; float fps = 0, gpu = 0; };
+struct XIn { V3 p{0, 1.65f, 0}; Q4 q; XHand h[2]; float fps = 0, gpu = 0; bool menu = false; };
 struct Buzz { int side; float amp, sec; };
 struct Grip { enum K { none, flat, ledge, bar } k = none; V3 p, n, dir; float top = 0, rad = 0, side = 0; bool hang = false, over = false, set = false; };
 void duoIn(int h, bool wide, V3& at, Q4& r);   // the phone in both hands, seen from one of them
@@ -47,5 +47,6 @@ public: Things things;
 private: void events(); void webs(float dt); void hearing(float dt);
   std::vector<Obj*> glove, web, aim;
   Cord cord[2]; float lineAge[2] = {}; std::vector<V3> lastPts[2]; V3 lastN[2]; struct Cut { std::vector<V3> p, o; float t = 9, seg = 0; bool wall = true; V3 n, end, ev; }; Cut cuts[4]; int cutI = 0; Hold hold[2], strungH[12][2]; bool held[2] = {}; std::vector<V3> tailP[2], tailO[2]; float vyWas = 0, T0[2] = {}, tautT = 0, inT = 0; bool inside = false; int frame = 0; GLuint txProg = 0, txTex = 0, txVao = 0, txBuf = 0; float fpsShow = 72; float vig = 0;
-public: void drawText(int eye);
+  bool wasMenu = false, panels = false; float panelK = 0, eyeIn = 0, eyeOut = 0, best = 0, speedShow = 0; void hudStep(float dt);      // the inside of the mask (hud.cpp)
+public: void drawHud(int eye);
 };
