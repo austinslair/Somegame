@@ -11,7 +11,7 @@ struct Load { float u = 0; V3 d, v; const void* who = nullptr; };               
 struct Nock { Cable* c = nullptr; Load* l = nullptr; float t = 0, pull = 0; bool had = false, fly = false, back = false; V3 dir; int k = 0; };
 struct Body { int kind = 0, id = 0; float r = .4f, m = 20, b = .2f, mass = 20; V3 pos, vel, w; Q4 q, pq; V3 X{1, 0, 0}, Y{0, 1, 0}, Z{0, 0, 1}, I; bool hasPq = false, sleep = true, alive = true, held = false, seen = false, touch = false, towed = false, pp = false; float rest = 0, nockT = 0, sv = 0, sq = 0, cry = 0; V3 sn; Nock nock;
   V3 out(V3 v) const { return X * v.x + Y * v.y + Z * v.z; } V3 into(V3 v) const { return {dot(X, v), dot(Y, v), dot(Z, v)}; } void basis() { X = q * V3{1, 0, 0}; Y = q * V3{0, 1, 0}; Z = q * V3{0, 0, 1}; } };
-struct End { Body* b = nullptr; bool hasOn = false; V3 on, p, n; };                       // a spot on a wall, or a spot on a thing
+struct End { Body* b = nullptr; bool hasOn = false; V3 on, p, n; Cable* cab = nullptr; int cid = 0; float u = 0; Load* l = nullptr; };      // a spot on a wall, on a thing, or on another line (cab, u), which carries it
 struct Cable { bool live = false; int id = 0; End a, b; float len = 0, sag = 0, t = 0; std::list<Load> loads; bool hit = false; float hu = 0; V3 hv; bool strung() const { return !a.b && !b.b; } };
 struct Dist { float d; V3 n; };
 Dist surface(const Body& b, V3 p); float reachOf(const Body& b, V3 d); V3 spotOn(Body& b, V3 from); V3 where(const Body& b, V3 l);

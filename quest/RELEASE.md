@@ -20,6 +20,8 @@
 | Pull an object to you | web it, then right stick up |
 | Make a web ball | hands together, hold both triggers and grips, pull your hands apart |
 | String a web between two things | web both, grab both webs, bump your fists together; in mid-air too, and you stay hanging from the new line by a web in your right hand (keep grip held) |
+| Tie a thing to something | web one end, then: bump your fists with a web in each hand, or touch or grab the other end with the web hand and let go. Walls, things and strung webs all work, so you can hang a crate from a line |
+| Web shooters | on both wrists: pull the trigger and two fingers press the red lever on your palm |
 | Swing from a strung web | shoot it like a wall |
 | Tie a web to what you point at | press the left stick with a web out |
 | Walk, turn | left stick, right stick |
