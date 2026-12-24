@@ -36,6 +36,7 @@
 | Walk, turn | left stick, right stick |
 | Jump, glide (hold) | A |
 | Walk on a wall | tap A next to it, then the left stick; A again jumps off |
+| Parkour | hold A and look along a row of poles, bars, ledges or roof edges: you hop from one to the next by yourself, without the stick. Push the left stick to steer. Let go of A and you stop on the one you land on. There is a course in the yard and rows along many streets |
 | Wall hop | with a wall close behind your back, in the air or on the ground, tap A: you kick off it the way you look. Turn round and do it again on the next wall to go up an alley. Facing the wall, A walks on it as before |
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |

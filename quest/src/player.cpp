@@ -1,8 +1,9 @@
 #include "player.h"
+#include <algorithm>
 #include <functional>
 constexpr float HARDEST = 130, LEAD = 1.6f;      // a web's hardest pull (m/s2), and how far winding may run ahead of you
 constexpr float G_ = 18.5f, R0 = .4f, HT = 1.78f, STEP = .65f, BR = .17f;
-void Player::place(V3 p) { unhold(0); unhold(1); offWire(); pos = safe = p; vel = {}; drop(); stuck = keep = false; }
+void Player::place(V3 p) { pk.on = false; pk.run = 0; pk.n = 0; unhold(0); unhold(1); offWire(); pos = safe = p; vel = {}; drop(); stuck = keep = false; }
 void Player::drop() { if (draw.on || pend.on) { if (pend.l) pend.l->who = nullptr; draw = {}; pend = {}; } sl.on = fl.on = false; for (auto& l : lines) { l.on = l.kept = l.going = false; l.by = -1; } }
 void Player::tilt(V3 u, float L) {
   V3 o = bodyU, c0 = mid(); float d = (L - bodyL) / 2, y0 = reachOf(o.y); bool was = tilted(), turned = std::fabs(o.x - u.x) + std::fabs(o.y - u.y) + std::fabs(o.z - u.z) > 1e-5f; bodyL = L;
@@ -68,6 +69,33 @@ bool Player::wallHop(In& i) {
   if (!w) return false; if (Hit a = city.ray(pos + V3{0, 1.15f, 0}, f, 1.25f); a && a.t < w.t) return false;      // one in front that is nearer: that is the one you mean
   V3 n = w.n, go = norm(f * .85f + n * .55f), al{vel.x, 0, vel.z}; float in = dot(al, n); if (in < 0) al -= n * in; float had = std::max(0.f, dot(al, go)); vel = al + go * std::max(3.f, 9.5f - had * .5f); vel.y = std::max(vel.y, 0.f) * .6f + 9.5f + std::max(0.f, i.look3.y) * 3.5f;
   if (float s = std::hypot(vel.x, vel.z); s > 46) { vel.x *= 46 / s; vel.z *= 46 / s; } vel.y = std::min(vel.y, 17.f); if (grounded) pos.y += .03f; grounded = onG = sliding = false; air = 0; fell = 0; wrOff = true; wrT = .3f; webbed.on = false; keep = false; offWire(); wire = nullptr; emit("hop"); return true;
+}
+// ---- parkour: hold A and you hop by yourself from pole to bar to ledge, the way you look or push the stick
+// where the next hop goes: the nearest top ahead of you that you can reach, with room to stand and nothing in the way
+bool Player::spot(V3 from, V3 dir, float s, float reach, V3& to, bool& thin) {
+  struct C { V3 p; float c; bool thin; }; static std::vector<C> L; L.clear(); const float* cb = city.cb; float least = 1.2f + std::min(1.2f, s * .05f);
+  city.query(from.x - reach, from.y - 5, from.z - reach, from.x + reach, from.y + 3.3f, from.z + reach, [&](int o) { const float* b = cb + o; float top = b[4], dy = top - from.y; if (dy > 3.2f || dy < -5) return; if (std::fabs(dy) < .3f && from.x > b[0] - .3f && from.x < b[3] + .3f && from.z > b[2] - .3f && from.z < b[5] + .3f) return;
+    float ix = std::min(.55f, (b[3] - b[0]) / 2), iz = std::min(.55f, (b[5] - b[2]) / 2); C best{{}, 1e9f, false}; for (float t : {1.5f, 2.f, 2.6f, 3.4f, 4.4f, 6.f, 8.f, 10.f}) { V3 q{clamp(from.x + dir.x * t, b[0] + ix, b[3] - ix), top, clamp(from.z + dir.z * t, b[2] + iz, b[5] - iz)}; float x = q.x - from.x, z = q.z - from.z, d = std::hypot(x, z); if (d < least || d > reach) continue; float k = (x * dir.x + z * dir.z) / d; if (k < .82f) continue; float c = d + (1 - k) * 14 + std::fabs(dy) * .6f; if (c < best.c) best = {q, c, std::min(b[3] - b[0], b[5] - b[2]) < 1.2f}; }
+    if (best.c < 1e8f) L.push_back(best); });
+  std::sort(L.begin(), L.end(), [](const C& a, const C& b) { return a.c < b.c; }); int n = 0; for (auto& q : L) { if (++n > 8) break; V3 p = q.p; float dy = p.y - from.y, d = std::hypot(p.x - from.x, p.z - from.z); if (!city.clear(p.x - .2f, p.y + .08f, p.z - .2f, p.x + .2f, p.y + 1.6f, p.z + .2f)) continue;
+    if (std::fabs(dy) < .35f) { bool gap = false; for (float t : {.3f, .5f, .7f}) gap |= city.floorBelow(mix(from.x, p.x, t), from.y + .3f, mix(from.z, p.z, t)) < from.y - .4f; if (!gap) continue; }      // you would just walk there
+    float up = std::max(0.f, dy) + .35f + std::min(.6f, d * .07f), t1 = std::sqrt(up), t2 = std::sqrt(up - dy); bool ok = true; for (int k = 1; k < 8 && ok; k++) { float t = k / 8.f, u = t * (t1 + t2) - t1, y = from.y + up - u * u, x = mix(from.x, p.x, t), z = mix(from.z, p.z, t); ok = city.clear(x - .2f, y + .12f, z - .2f, x + .2f, y + 1.5f, z + .2f); } if (!ok) continue; to = p; thin = q.thin; return true; }
+  return false;
+}
+bool Player::parkour(float dt, In& i) {
+  if (swinging() || i.climbing || i.flip || i.palm || i.dive || stuck || fl.on || sl.on || over.on || dt <= 0) { pk.on = false; pk.run = 0; pk.n = 0; return false; }
+  bool W = std::hypot(i.mx, i.mz) > .1f; V3 d = W ? V3{i.mx, 0, i.mz} : V3{i.look3.x, 0, i.look3.z}; float m = std::hypot(d.x, d.z); d = m > .05f ? d / m : V3{}; float s = std::hypot(vel.x, vel.z);
+  if (!pk.on) {
+    if (!i.glide && !i.jump) { if (pk.run > 0 && pk.thin && grounded) vel = {};      // let go as you land: you stay on it
+      pk.run = 0; pk.n = 0; return false; } bool drift = !grounded && !i.jump; if (m <= .05f || (drift && (speed() > 10 || vel.y > 1 || !city.ray(pos + V3{0, .5f, 0}, {0, -1, 0}, 7)))) return false;      // a slow glide low over a row of poles comes down on them; a real one is left alone
+    bool chain = pk.run > 0; V3 to; bool thin = false;
+    if (!spot(pos, d, s, std::min(10.f, (chain || i.jump || drift ? 6.8f : 4.4f) + s * .32f), to, thin)) { // nothing to hop to: on a roof you run on for a moment, towards what may come
+      if (grounded && chain && !pk.thin) { pk.run -= dt; if (!W && city.floorBelow(pos.x + d.x * 1.3f, pos.y + .3f, pos.z + d.z * 1.3f) > pos.y - 1) { i.mx = d.x; i.mz = d.z; } } return false; }
+    pk.on = true; pk.a = pos; pk.b = to; pk.thin = thin; pk.t = 0; float dy = to.y - pos.y, D = std::hypot(to.x - pos.x, to.z - pos.z), up = std::max(0.f, dy) + .35f + std::min(.6f, D * .07f), g = 14, T0 = std::sqrt(2 * up / g) + std::sqrt(2 * (up - dy) / g); s = std::max(s, chain ? std::min(9.f, pk.s * 1.05f) : 5.f); pk.T = std::max(.3f, std::min(T0, D / s)); pk.g = g * (T0 / pk.T) * (T0 / pk.T); pk.vy = std::sqrt(2 * up * pk.g); if (!pk.n) emit("jump"); pk.n++; i.jump = false; }
+  // on the way: a real throw, steered so that your feet come down in the middle of it
+  climbing = sliding = false; state = "air"; air = .1f; pk.t += dt; V3 h{pk.b.x - pk.a.x, 0, pk.b.z - pk.a.z}; float D = std::max(len(h), .01f);
+  if (pk.t >= pk.T) { pk.on = false; pos = pk.b; pk.s = D / pk.T; vel = h / D * pk.s; pk.run = 1.2f; grounded = onG = true; air = 0; fell = 0; state = "run"; emit("pole", pk.s); V3 to; bool th; bool more = i.glide && m > .05f && spot(pos, d, pk.s, std::min(10.f, 6.5f + pk.s * .32f), to, th); if (!more && pk.thin) vel = {}; return true; }
+  float t = pk.t / pk.T; V3 at{mix(pk.a.x, pk.b.x, t), pk.a.y + pk.vy * pk.t - pk.g * pk.t * pk.t / 2, mix(pk.a.z, pk.b.z, t)}, v = (at - pos) / dt; if (len(v) > 60) v = norm(v) * 60; vel = v; grounded = onG = false; move(dt); grounded = onG = false; if (len(pos - at) > .7f) { pk.on = false; pk.run = 0; pk.n = 0; return true; } vel = {h.x / pk.T, pk.vy - pk.g * pk.t, h.z / pk.T}; return true;
 }
 bool Player::runOn(In& i, float dt, bool au) {
   bool sw = swinging(); float s = speed(); if (webbed.on) { webbed.t += dt; if (!sw || grounded) webbed.on = false; else if (webbed.t < .5f) return false; } if (wrT > 0 || wrOff || grounded || i.climbing || i.flip || (!sw && (s < 3 || air < .2f))) return false;
@@ -147,9 +175,10 @@ void Player::update(float dt, In& i) {
   if (zip.on && zipping(dt, i)) return;
   if (pend.on) { Pend q = pend; pend = {}; launch(*q.c, q.l, q.u, q.o, q.k, i); } if (draw.on || i.back > .4f) { if (!holds[0].on && !holds[1].on && drawBack(dt, i)) return; }
   slidT -= dt; sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); wish = i.jump ? .45f : i.glide && !stuck ? wish - dt : 0; if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
+  if (pk.on && parkour(dt, i)) return;
   if (i.jump && !stuck && !fl.on && !i.climbing && wallHop(i)) i.jump = false;
   if ((i.glide || swung) && !stuck && !fl.on && runOn(i, dt, swung)) { i.jump = false; return; } if (i.jump && !stuck && !fl.on && !(wrT > 0 && speed() > 6)) if (Hit h = wallNear(i, 1.35f)) { i.jump = false; stickTo(h, true); return; }
-  if (fl.on) return fling(dt); if (keep && grounded) upright(); if (stuck) return onWall(dt, i); vr(dt, i, std::hypot(i.mx, i.mz) > .1f);
+  if (fl.on) return fling(dt); if (keep && grounded) upright(); if (stuck) return onWall(dt, i); if (parkour(dt, i)) return; vr(dt, i, std::hypot(i.mx, i.mz) > .1f);
 }
 void Player::vr(float dt, In& i, bool W) {
   V3& v = vel; arm = i.arm; if (i.climbing) { v = mix(v, i.climb, climbing ? 1 : .3f); climbing = true; state = "climb"; grounded = false; air = 1; return move(dt); }

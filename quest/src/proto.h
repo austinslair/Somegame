@@ -9,9 +9,9 @@ struct Proto {
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
   ~Proto() { if (job.joinable()) job.join(); }
-  V3 sun; bool rays = true; int day = -1;
+  V3 gal[3]; V3 sun; bool rays = true; int day = -1;
   void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
-  void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye);
+  void row(float x, float z, float y, int n, bool big); void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye);
   static constexpr float LAND = 640, EDGE = 800, CELL = 2;   // half the island, half the shadow map (tools/bake.py knows EDGE too), and how fine the shadows are
 private:
   void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce(); void settle(World& w, bool wait); void noise(World& w);

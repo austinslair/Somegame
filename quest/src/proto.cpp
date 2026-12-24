@@ -1,4 +1,6 @@
 #include "proto.h"
+#include "files.h"
+#include <cstring>
 using std::string;
 static const V3 GREY{.15f, .16f, .175f}, PALE{.27f, .27f, .265f}, DARK{.06f, .068f, .08f}, ORANGE{.62f, .17f, .02f}, BLUE{.035f, .11f, .24f}, TEAL{.025f, .15f, .14f}, SAND{.27f, .185f, .1f};
 constexpr float AVE = 90, STR = 75, BW = 33, BD = 28.5f;   // avenues every 90 m, streets every 75; half a block, so avenues are 24 m wide and streets 18
@@ -26,6 +28,13 @@ void Proto::block(float cx, float cz, int i, int j) {
     default: { float a = H() * .6f, b = H(); V3 c = col(); house(x0, x1, z0, cz - 6, b, c); house(x0, x0 + 20, cz - 6, z1, std::max(14.f, a), c); break; }   // an L with an open court
   }
 }
+// Things to hop along, one after the other, from z towards -z: poles, bars across, poles, a beam. big: the long one in the yard, which climbs to a deck
+void Proto::row(float x, float z, float y, int n, bool big) {
+  auto pole = [&](float dx, float h) { add(x + dx - .17f, x + dx + .17f, 0, h, z - .17f, z + .17f, z - std::floor(z / 5) * 5 > 2.5f ? ORANGE : TEAL); }; auto bar = [&](float h) { for (float s : {-1.3f, 1.3f}) add(x + s - .06f, x + s + .06f, 0, h, z - .06f, z + .06f, DARK); add(x - 1.36f, x + 1.36f, h, h + .1f, z - .05f, z + .05f, ORANGE); };
+  for (int k = 0; k < n; k++) { pole(k & 1 ? .45f : -.45f, y + k * .16f); z -= 2.5f; } float h = y + n * .16f + .1f; for (int k = 0; k < (big ? 5 : 3); k++) { bar(h + k * .22f); z -= 2.6f; } h += (big ? 5 : 3) * .22f;
+  if (big) { add(x - 2, x + 2, h - .3f, h, z - 3, z, GREY); for (float a : {-1.7f, 1.7f}) for (float b : {-2.7f, -.3f}) add(x + a - .12f, x + a + .12f, 0, h - .3f, z + b - .12f, z + b + .12f, DARK); z -= 5.4f; }
+  for (int k = 0; k < n; k++) { pole(k % 3 == 1 ? .7f : k % 3 == 2 ? -.7f : 0, h + (big ? k * .3f : -k * .16f)); z -= big ? 2.9f : 2.6f; } if (big) { h += n * .3f; add(x - 3, x + 3, h - .3f, h, z - 5, z, BLUE); for (float a : {-2.7f, 2.7f}) for (float b : {-4.7f, -.3f}) add(x + a - .15f, x + a + .15f, 0, h - .3f, z + b - .15f, z + b + .15f, DARK); }
+}
 // The yard in the middle: one of each thing worth testing
 void Proto::yard() {
   auto post = [&](float x, float z, float w, float h, V3 c) { add(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, c); };
@@ -35,13 +44,14 @@ void Proto::yard() {
   add(-62, -61, 0, 14, -30, 30, SAND); add(-55, -54, 0, 14, -30, 30, SAND);                                                                               // two walls to run along, and to jump between
   for (float x : {44.f, 54.f}) for (float z : {20.f, 23.f}) add(x - .06f, x + .06f, 0, 2.5f, z - .06f, z + .06f, ORANGE); for (float z : {20.f, 23.f}) add(43.94f, 54.06f, 2.5f, 2.6f, z - .05f, z + .05f, ORANGE); for (int k = 0; k < 9; k++) { float x = 45 + k; add(x - .03f, x + .03f, 2.52f, 2.58f, 20.05f, 22.95f, PALE); }   // bars to hang from
   add(60, 78, 5.6f, 6, 16, 34, GREY); for (float x : {60.f, 77.f}) for (float z : {16.f, 33.f}) add(x, x + 1, 0, 5.6f, z, z + 1, GREY);                              // a deck: tie webs under it, throw things on it
+  row(-14, 14, .6f, 7, true);      // a course to hop along, right ahead of where you stand
   add(1.55f, 2.45f, 0, .3f, 20.05f, 20.95f, DARK);   // what the figure in the yard stands on
   auto thing = [&](int k, float x, float z, float y = 0) { for (float v : {(float)k, x, z, y, rnd() * .6f}) loose.push_back(v); };
   for (int k = 0; k < 4; k++) thing(0, 10 + k * 1.6f, 6); thing(0, 11, 8.4f); thing(0, 13.5f, 8.4f); for (int k = 0; k < 3; k++) { thing(1, 18 + k * 1.4f, 6); thing(2, 18 + k * 1.4f, 9); thing(3, 10 + k * 1.2f, 11); thing(4, 14 + k * .8f, 11); thing(5, 18 + k * 1.2f, 12); }
 }
 void Proto::layout() {
   all.push_back({{0, -3, 0}, {LAND * 2, 6, LAND * 2}, {.12f, .125f, .135f}, 1, 0}); all.push_back({{0, -5, 0}, {12000, 2, 12000}, {.05f, .13f, .17f}, 2, 0});   // the ground and the sea
-  yard(); for (int j = -7; j < 7; j++) for (int i = -6; i < 6; i++) { if ((i == 0 || i == -1) && (j == 0 || j == -1)) continue; seed = 7 + (i + 9) * 7919 + (j + 9) * 104729; for (int k = 0; k < 4; k++) rnd(); block((i + .5f) * AVE, (j + .5f) * STR, i, j); }
+  yard(); for (int j = -7; j < 7; j++) for (int i = -6; i < 6; i++) { if ((i == 0 || i == -1) && (j == 0 || j == -1)) continue; seed = 7 + (i + 9) * 7919 + (j + 9) * 104729; for (int k = 0; k < 4; k++) rnd(); block((i + .5f) * AVE, (j + .5f) * STR, i, j); if ((i == 0 && j == 2) || ((i * 7 + j * 3) & 3) == 0) row((i + .5f) * AVE + BW + 2, (j + .5f) * STR + 26, .7f, 7, false); }
 }
 
 // ------------------------------------------------------------------ how it looks
@@ -51,11 +61,12 @@ out vec3 vS;out vec3 vP;out vec3 vL;out vec3 vA;out vec3 vG;flat out vec3 vN;fla
 void main(){vP=iPos+position*iSize;vL=position*iSize;vN=normal;vC=iCol;vZ=iSize*.5;vK=iSty.x;vS=(uLight*vec4(vP+normal*.35,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);
 vec3 g=vP+normal*5.;vG=vec3(g.x/1280.+.5,g.z/1280.+.5,(g.y-1.5)/16.);vW=abs(normal.y)>.5?4.:normal.x>.5?0.:normal.x<-.5?1.:normal.z>.5?2.:3.;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 // the colours that come out are the ones the hands and webs use too: same light, same tone, same shadow map
-const char* const LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce;uniform float uTime;out vec4 frag;
+const char* const LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uGlow;uniform float uTime;out vec4 frag;
 vec4 sRGBTransferOETF(vec4 v){return vec4(mix(pow(v.rgb,vec3(.41666))*1.055-.055,v.rgb*12.92,vec3(lessThanEqual(v.rgb,vec3(.0031308)))),v.a);}
 vec4 outc(vec4 v){return sRGBTransferOETF(v);}
 vec3 tone(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
-vec3 sky(vec3 d){float y=max(d.y,0.),s=max(dot(d,uSun),0.),k=1.-y;s*=s;s*=s;return mix(uTop,uHor,k*k*sqrt(k))+uSunCol*.08*s;}
+// thin air above, thick air along the horizon; uGlow is the horizon with the sun behind you
+vec3 sky(vec3 d){float y=max(d.y,0.),s=max(dot(d,uSun),0.),k=1.-y,w=clamp(dot(d.xz,uSun.xz)/max(length(uSun.xz),.01)*.5+.5,0.,1.);k*=k;k*=k;s*=s;s*=s;return mix(uTop,mix(uGlow,uHor,w*w*(3.-2.*w)),k)+uSunCol*.07*s;}
 )";
 // Sunlight in the air. uRays holds what the sun lights between you and each of 24 depths (squared, out to 600 m), six across and four down; d: the way you look, a: the spot in front of your head, in tangents
 static const char* RAYS = R"(uniform highp sampler2D uRays;uniform vec4 uRT;
@@ -81,15 +92,37 @@ float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;vec3 gl=mix(uBounce*.8,sky(vec3(r.x,
 c=c*(s*(.26+1.25*o)*low+uSunCol*vec3(1.,.93,.84)*(b*.85*low)+uSunCol*(nl*sh))+gl+uSunCol*(sp*sh*(.10+.9*fr));}
 c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,exp(-D*D*2.2e-7-D*.00012))+shafts(v,vA);frag=outc(vec4(fine(tone(c)),1.));})";
 static const char* SKYV = "in vec3 position;uniform mat3 uRV;out vec3 vD;out vec3 vA;void main(){vD=position;vA=uRV*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}";
-static const char* SKYF = R"(uniform sampler2D uNz;uniform float uNightly;in vec3 vD;in vec3 vA;void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);vec3 c=sky(d);
-if(uNightly>.5&&d.y>0.){vec3 a=abs(d);vec2 q=(a.y>max(a.x,a.z)?d.xz/a.y:a.x>a.z?d.zy/a.x+7.:d.xy/a.z+13.)*70.,i=floor(q),w=fract(q)-.5;float h=fract(sin(dot(i,vec2(12.99,78.23)))*4375.5),e=length(fwidth(q));c+=vec3(.75,.85,1.)*smoothstep(.10+e,.0,length(w-(vec2(h,fract(h*57.))-.5)*.6))*step(.945,h)*(h-.93)*14.*smoothstep(0.,.25,d.y);}
-if(d.y>.015){vec2 p=d.xz/(d.y+.12)*.16+uTime*.0009;float n=texture(uNz,p).r*.65+texture(uNz,p*2.7+.3).r*.35,m=texture(uNz,p+uSun.xz*.022).r,a=smoothstep(.50,.72,n)*smoothstep(.015,.22,d.y);c=mix(c,uAmb*.85+uHor*.35+uSunCol*(.24+.55*clamp((n-m)*2.+.35,0.,1.)+.40*pow(s,12.)),a*.88);s*=1.-a*.02;}
-c+=uSunCol*(5.*smoothstep(.99972,.99986,s)+.55*pow(s,900.)+.10*pow(s,60.));c+=shafts(d,vA/max(-vA.z,.001)*600.);frag=outc(vec4(fine(tone(c)),1.));})";
+// uSkyT: r lumps of cloud, g their crumbly edges, b high thin wisps, a soft blotches (the Milky Way, the seas of the moon)
+static const char* const NIGHT = "uniform vec4 uSkyK;uniform mat3 uGal;uniform sampler2D uSkyT;\nvec2 over(vec3 d){return d.xz/(d.y+.10)*.115+uTime*vec2(.00055,.0002);}\nfloat puff(vec2 p){vec4 a=texture(uSkyT,p);return clamp((a.r-(1.-texture(uSkyT,p*4.3+.37).g)*.17-uSkyK.y)*5.5,0.,1.);}\n";
+static const char* SKYF = R"(in vec3 vD;in vec3 vA;void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.),low=smoothstep(.0,.16,d.y);vec3 c=sky(d);bool night=uSkyK.x>1.5;
+c+=uHor*uSunCol*(uSkyK.z*exp(-max(d.y,0.)*9.)*pow(s,5.));
+if(night){if(d.y>0.){vec3 g=uGal*d;vec2 m=vec2(atan(g.y,g.x)*.4775,g.z*1.1);float w=.5+.5*g.x,a=texture(uSkyT,m).a,b=texture(uSkyT,m*vec2(3.,2.6)+.2).a,t=.11+.10*w,x=g.z+(a-.5)*.10,h=exp(-x*x/(t*t)),e=x-.012,l=smoothstep(.40,.72,b*.5+a*.5+.12*w)*exp(-e*e/.0050);
+c+=mix(vec3(.55,.68,1.),vec3(.95,.92,.90),w*w)*h*(.022+.060*w*w)*(.62+.75*b)*(1.-.70*l)*low;}
+vec3 q=d-uSun*dot(d,uSun);float r=length(q)/.0125;if(r<1.15&&dot(d,uSun)>0.){vec3 X=normalize(cross(vec3(0.,1.,0.),uSun)),Y=cross(uSun,X);vec2 u=vec2(dot(q,X),dot(q,Y))/.0125;float z=sqrt(max(0.,1.-dot(u,u))),f=max(fwidth(r),.001),m=texture(uSkyT,u*.17+.31).a,k=texture(uSkyT,u*.6+.1).a,lit=smoothstep(-.12,.30,dot(vec3(u,z),normalize(vec3(-.75,.25,.75))));
+c=mix(c,vec3(1.,.96,.88)*(.02+1.55*lit*mix(.40,1.,smoothstep(.40,.56,m))*(.78+.44*k)),smoothstep(1.+f,1.-f,r));}
+c+=uSunCol*(.35*pow(s,1400.)+.12*pow(s,130.));}
+else c+=uSunCol*(9.*smoothstep(.99985,.99991,s)+.8*pow(s,2600.)+.24*pow(s,240.)+.035*pow(s,28.));
+if(d.y>.01){vec2 p=over(d),l=normalize(uSun.xz)*(.012+.014*(1.-uSun.y));float th=texture(uSkyT,p*vec2(.42,.42)+.1).b*smoothstep(.02,.35,d.y),a=puff(p);
+float fw=s*s;fw*=fw;fw*=fw;vec3 hi=uSunCol*(.17+.35*fw)+uAmb*.45;c=mix(c,hi,th*uSkyK.w);
+if(a>.003){float n=texture(uSkyT,p+l).r,n2=texture(uSkyT,p+l*2.6).r,o=max(n-uSkyK.y,0.)*3.2+max(n2-uSkyK.y,0.)*2.2,li=exp(-o*2.4),ed=1.-a;
+vec3 k=uSunCol*(li*(.23+.12*ed)+fw*ed*.8*li+.02)+mix(uAmb,uTop+uHor*.5,.45)*(.42+.42*ed);c=mix(c,mix(sky(d),k,smoothstep(.0,.26,d.y)*.75+.25),a*smoothstep(.01,.12,d.y)*.96);}}
+c+=shafts(d,vA/max(-vA.z,.001)*600.);frag=outc(vec4(fine(tone(c)),1.));})";
+// every star you can see from the ground, where it really is, as bright and as blue or red as it really is. Low down they are dimmer and they flicker; clouds and the glow round the moon hide them
+static const char* STARV = R"(in vec3 position;in vec3 normal;uniform vec3 uSun;uniform float uTime;out vec3 vC;
+void main(){vec3 d=position;float h=clamp(d.y,0.,1.),b=normal.x*(1.-exp(-h*7.))*(1.-textureLod(uSkyT,over(d)*.42+.1,0.).b*.4),z=normal.z*40.;vec2 p=over(d);float a=clamp((textureLod(uSkyT,p,0.).r-(1.-textureLod(uSkyT,p*4.3+.37,0.).g)*.17-uSkyK.y)*5.5,0.,1.);
+b*=(1.-a)*(1.-.55*smoothstep(.80,1.,dot(d,uSun)))*(uSkyK.x>1.5?1.:.14*smoothstep(.35,-.6,dot(d,uSun)))*(1.+(.10+.34*(1.-h))*sin(uTime*(5.+z*.17)+z)*sin(uTime*(3.1+z*.09)+z*2.));
+float t=normal.y;vec3 c=t<.3?mix(vec3(.62,.75,1.),vec3(.95,.97,1.),clamp((t+.3)/.6,0.,1.)):mix(vec3(.95,.97,1.),vec3(1.,.70,.42),clamp((t-.3)/1.3,0.,1.));vC=c*min(b,1.6);float s=2.6+2.6*sqrt(clamp(b-.25,0.,1.3));gl_PointSize=b<.012?0.:s;vec4 q=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);gl_Position=b<.012?vec4(2.,2.,2.,1.):q.xyww;})";
+static const char* STARF = "in vec3 vC;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p),a=exp(-r*3.2)-.04;if(a<=0.)discard;frag=outc(vec4(tone(vC*a*1.5),1.));}";
 void Proto::put(World& w, std::vector<uint8_t>& geo) {
   struct V { float p[3], n[3]; }; V v[24]; uint16_t ix[36]; for (int f = 0; f < 6; f++) { int a = f / 2, b = (a + 1) % 3, c = (a + 2) % 3; float s = f & 1 ? -.5f : .5f; for (int k = 0; k < 4; k++) { V& q = v[f * 4 + k]; q = {}; q.p[a] = s; q.p[b] = (k == 1 || k == 2 ? .5f : -.5f) * (s > 0 ? 1 : -1); q.p[c] = k > 1 ? .5f : -.5f; q.n[a] = s * 2; } const int o[6] = {0, 1, 2, 0, 2, 3}; for (int k = 0; k < 6; k++) ix[f * 6 + k] = f * 4 + o[k]; }
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; }; int vo = keep(geo, v, sizeof v), io = keep(geo, ix, sizeof ix); Geo G{'H', io, 36, 24}; G.a = {{0, 3, 'f', 24, vo, sizeof v, 0}, {1, 3, 'f', 24, vo + 12, sizeof v, 0}}; w.geos.push_back(G);
-  auto thing = [&](const char* tag, string vs, string fs, int side, int order, int inst) { Prog p{}; vs = HEAD + vs; fs = string(HEAD) + LOOK + RAYS + fs; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); Mat m{(int)w.progs.size() - 1, side, 0, order ? 0 : 1, 1, 0}; w.mats.push_back(m); Obj o{}; o.tag = tag; o.mat = w.mats.size() - 1; o.geo = w.geos.size() - 1; o.order = order; o.inst = inst; o.n = inst ? all.size() : 1; o.ic = -1; o.whole = o.on = true; o.lay = 1; w.objs.push_back(o); };
+  auto thing = [&](const char* tag, string vs, string fs, int side, int order, int inst) { Prog p{}; if (order == 6) vs = string("uniform float uTime;\n") + NIGHT + vs; vs = HEAD + vs; fs = string(HEAD) + LOOK + RAYS + (order ? NIGHT : "") + fs; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); Mat m{(int)w.progs.size() - 1, side, 0, order ? 0 : 1, 1, 0}; w.mats.push_back(m); Obj o{}; o.tag = tag; o.mat = w.mats.size() - 1; o.geo = w.geos.size() - 1; o.order = order; o.inst = inst; o.n = inst ? all.size() : 1; o.ic = -1; o.whole = o.on = true; o.lay = 1; w.objs.push_back(o); };
   thing("box", BOXV, BOXF, 0, 0, 1); thing("sky", SKYV, SKYF, 2, 5, 0);
+  { // the stars over New York on a summer night, the Milky Way right across
+    auto b = readFile("stars.bin"); std::vector<V> st; const float lat = 40.7f * PI / 180, lst = 20.3f * PI / 12, cl = std::cos(lat), sl = std::sin(lat), ct = std::cos(lst), sn = std::sin(lst); auto here = [&](V3 e) { float x = e.x * ct + e.y * sn, y = -e.x * sn + e.y * ct; return V3{y, x * cl + e.z * sl, -(e.z * cl - x * sl)}; };      // east is +x, north is -z
+    for (size_t i = 0; i + 10 <= b.size(); i += 10) { int16_t q[5]; memcpy(q, &b[i], 10); V3 d = norm(here(V3{(float)q[0], (float)q[1], (float)q[2]} / 32767.f)); if (d.y < .01f) continue; float m = q[3] / 100.f; V a{}; a.p[0] = d.x; a.p[1] = d.y; a.p[2] = d.z; a.n[0] = std::pow(10.f, -.235f * (m - .8f)); a.n[1] = q[4] / 100.f; a.n[2] = std::fmod(i * .0618034f, 1.f); st.push_back(a); }
+    auto dir = [](float ra, float dc) { ra *= PI / 180; dc *= PI / 180; return V3{std::cos(dc) * std::cos(ra), std::cos(dc) * std::sin(ra), std::sin(dc)}; }; V3 gz = here(dir(192.86f, 27.13f)), gx = here(dir(266.40f, -28.94f)), gy = cross(gz, gx); gal[0] = gx; gal[1] = gy; gal[2] = gz;
+    if (!st.empty()) { int so = keep(geo, st.data(), st.size() * sizeof(V)); Geo Q{'-', 0, 0, (int)st.size()}; Q.a = {{0, 3, 'f', 24, so, (int)(st.size() * sizeof(V)), 0}, {1, 3, 'f', 24, so + 12, (int)(st.size() * sizeof(V)), 0}}; w.geos.push_back(Q); thing("stars", STARV, STARF, 2, 6, 0); Obj& o = w.objs.back(); o.points = true; Mat& m = w.mats[o.mat]; m.transp = 1; m.blend = 1; m.depthW = 0; } }
 }
 
 // ------------------------------------------------------------------ light
@@ -125,8 +158,8 @@ void Proto::update(World& w, V3 eye) {
 // ------------------------------------------------------------------ time of day, and light that has been somewhere before it reaches you
 // day, sunset or night: where the sun or moon stands, its colour and the sky's. The shadows are drawn again and the light let round the houses again
 void Proto::light(World& w, int d) {
-  if (d == day) return; day = d; struct T { float up; V3 sun, top, hor, amb, bounce; }; static const T L[3] = {{.60f, {3.9f, 2.95f, 1.95f}, {.05f, .19f, .56f}, {.46f, .62f, .78f}, {.27f, .40f, .62f}, {.22f, .21f, .19f}}, {.235f, {4.6f, 1.95f, .62f}, {.075f, .12f, .36f}, {.98f, .42f, .19f}, {.34f, .29f, .46f}, {.24f, .15f, .12f}}, {.62f, {.34f, .47f, .78f}, {.004f, .008f, .028f}, {.022f, .04f, .095f}, {.13f, .19f, .34f}, {.08f, .09f, .13f}}}; const T& l = L[d < 0 || d > 2 ? 0 : d];
-  float k = std::sqrt((1 - l.up * l.up) / 5); Globals& g = w.g; g.uSun = sun = {2 * k, l.up, k}; g.uSunCol = l.sun; g.uTop = l.top; g.uHor = l.hor; g.uAmb = l.amb; g.uBounce = l.bounce; w.mats[dome->mat].set("uNightly", {d == 2 ? 1.f : 0.f}); settle(w, true); shadows(w); cast(w); busy = true; ready = false; job = std::thread([this] { bounce(); ready = true; }); if (seen.empty()) settle(w, true);
+  if (d == day) return; day = d; struct T { float up; V3 sun, top, hor, away, amb, bounce; float cover, fire, wisp; }; static const T L[3] = {{.60f, {3.9f, 2.95f, 1.95f}, {.040f, .150f, .47f}, {.42f, .57f, .74f}, {.31f, .49f, .73f}, {.27f, .40f, .62f}, {.22f, .21f, .19f}, .555f, 0, .45f}, {.235f, {4.6f, 1.95f, .62f}, {.045f, .085f, .30f}, {1.02f, .40f, .14f}, {.33f, .19f, .33f}, {.34f, .29f, .46f}, {.24f, .15f, .12f}, .55f, .50f, .50f}, {.62f, {.34f, .47f, .78f}, {.0035f, .007f, .021f}, {.022f, .036f, .078f}, {.018f, .030f, .066f}, {.13f, .19f, .34f}, {.08f, .09f, .13f}, .635f, 0, .06f}}; const T& l = L[d < 0 || d > 2 ? 0 : d];
+  float k = std::sqrt((1 - l.up * l.up) / 5); Globals& g = w.g; g.uSun = sun = {2 * k, l.up, k}; g.uSunCol = l.sun; g.uTop = l.top; g.uHor = l.hor; g.uAmb = l.amb; g.uBounce = l.bounce; g.uGlow = l.away; for (const char* t : {"sky", "stars"}) for (Obj* o : w.tagged(t)) { Mat& m = w.mats[o->mat]; m.set("uSkyK", {(float)d, l.cover, l.fire, l.wisp}); m.set("uGal", {gal[0].x, gal[1].x, gal[2].x, gal[0].y, gal[1].y, gal[2].y, gal[0].z, gal[1].z, gal[2].z}); if (t[1] == 't') o->on = d > 0; } settle(w, true); shadows(w); cast(w); busy = true; ready = false; job = std::thread([this] { bounce(); ready = true; }); if (seen.empty()) settle(w, true);
 }
 // For spots 8 m apart, up to 130 m high: how much sky there is towards each of the four sides, and how much sunlight comes back from the street and the walls there
 void Proto::bounce() {
@@ -146,12 +179,18 @@ void Proto::settle(World& w, bool wait) {
 float Proto::open(V3 p) const { if (seen.empty()) return 1; auto c = [](float v) { return (int)clamp((v + LAND) / (LAND * 2) * GN, 0, GN - 1); }; int k = (int)clamp(std::round((p.y - 1.5f) / 16), 0, GY - 1), o = ((k * GN + c(p.z)) * GN + c(p.x)) * 4; return .45f + .65f * (seen[o] + seen[o + 1] + seen[o + 2] + seen[o + 3]) / 1020.f; }
 void Proto::noise(World& w) { // clouds: soft lumps of every size, and the edges meet
   const int N = 256; std::vector<uint8_t> d(N * N); auto h = [](int x, int y, int s) { uint32_t n = x * 374761393u + y * 668265263u + s * 2147483647u; n = (n ^ (n >> 13)) * 1274126177u; return ((n ^ (n >> 16)) & 65535) / 65535.f; }; for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { float v = 0, a = .5f, all = 0; for (int o = 0, f = 4; o < 5; o++, f *= 2, a *= .55f) { float X = x * f / (float)N, Y = y * f / (float)N; int i = (int)X, j = (int)Y; float u = X - i, t = Y - j; u = u * u * (3 - 2 * u); t = t * t * (3 - 2 * t); auto g = [&](int p, int q) { return h(p % f, q % f, o); }; v += a * ((g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - t) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * t); all += a; } d[y * N + x] = (uint8_t)(clamp(v / all, 0, 1) * 255); }
+  { const int M = 512; std::vector<uint8_t> e(M * M * 4); auto val = [&](float X, float Y, int f, int o) { int i = (int)std::floor(X), j = (int)std::floor(Y); float u = X - i, t = Y - j; u = u * u * u * (u * (u * 6 - 15) + 10); t = t * t * t * (t * (t * 6 - 15) + 10); auto g = [&](int p, int q) { return h(((p % f) + f) % f, ((q % f) + f) % f, o); }; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - t) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * t; };
+    auto cells = [&](float X, float Y, int f, int o) { int i = (int)std::floor(X), j = (int)std::floor(Y); float m = 9; for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { int p = (((i + a) % f) + f) % f, q = (((j + b) % f) + f) % f; float x = i + a + h(p, q, o) - X, y = j + b + h(p, q, o + 50) - Y; m = std::min(m, x * x + y * y); } return 1 - std::min(1.f, std::sqrt(m)); };
+    auto fill = [&](int from, int to) { for (int y = from; y < to; y++) for (int x = 0; x < M; x++) { float X = x / (float)M, Y = y / (float)M; auto fbm = [&](float a, float b, int f, int n, int o) { float v = 0, k = .5f, all = 0; for (int q = 0; q < n; q++, f *= 2, k *= .5f) { v += k * val(a * f, b * f, f, o + q); all += k; } return v / all; };
+      float base = fbm(X, Y, 3, 5, 11), lump = cells(X * 9, Y * 9, 9, 21) * .6f + cells(X * 19, Y * 19, 19, 22) * .4f, crumb = cells(X * 11, Y * 11, 11, 31) * .55f + cells(X * 23, Y * 23, 23, 32) * .3f + cells(X * 47, Y * 47, 47, 33) * .15f, wx = fbm(X, Y, 4, 3, 41), wy = fbm(X, Y, 4, 3, 45), a = X + (wx - .5f) * .35f, b = Y + (wy - .5f) * .22f, st = 0, k = .5f; for (int q = 0, f = 4; q < 4; q++, f *= 2, k *= .55f) { float n = val(a * f, b * f * 4, f * 4, 51 + q); st += k * (1 - std::fabs(n * 2 - 1)); } float patch = clamp((fbm(X, Y, 3, 3, 61) - .42f) * 4, 0, 1);
+      uint8_t* p = &e[(y * M + x) * 4]; auto put = [](float v) { return (uint8_t)(clamp(v, 0, 1) * 255); }; p[0] = put(.5f + (base - .5f) * 1.25f + (lump - .5f) * .34f); p[1] = put(crumb); p[2] = put((st - .52f) * 1.7f * patch); p[3] = put(.5f + (fbm(X, Y, 4, 5, 71) - .5f) * 1.7f); } };
+    { std::vector<std::thread> T; for (int k = 0; k < 4; k++) T.emplace_back(fill, k * M / 4, (k + 1) * M / 4); for (auto& q : T) q.join(); } GLuint t; glActiveTexture(GL_TEXTURE0); glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexStorage2D(GL_TEXTURE_2D, 10, GL_RGBA8, M, M); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, M, M, GL_RGBA, GL_UNSIGNED_BYTE, e.data()); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, p, GL_REPEAT); w.named["uSkyT"] = t; }
   GLuint t; glActiveTexture(GL_TEXTURE0); glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glTexStorage2D(GL_TEXTURE_2D, 9, GL_R8, N, N); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, N, N, GL_RED, GL_UNSIGNED_BYTE, d.data()); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, p, GL_REPEAT); w.named["uNz"] = t; w.forget();
 }
 // Shafts of light, once a frame for both eyes: a small picture with 24 depths side by side, each saying how much sunlit air there is between you and it. The full picture only looks it up, so it stays sharp and costs little
 void Proto::air(World& w, const Eyes& e) {
   settle(w, false);  float tx = .2f, ty = .2f; const M4 &V = e.view[0]; for (int k = 0; k < 2; k++) { const M4& P = e.proj[k]; if (!P.m[0]) continue; tx = std::max(tx, (1 + std::fabs(P.m[8])) / std::fabs(P.m[0])); ty = std::max(ty, (1 + std::fabs(P.m[9])) / std::fabs(P.m[5])); } tx *= 1.03f; ty *= 1.03f; V3 C{e.cam[0][0], e.cam[0][1], e.cam[0][2]}; if (e.proj[1].m[0]) C = (C + V3{e.cam[1][0], e.cam[1][1], e.cam[1][2]}) * .5f;
-  float R[9] = {V.m[0], V.m[1], V.m[2], V.m[4], V.m[5], V.m[6], V.m[8], V.m[9], V.m[10]}; for (Obj* o : {boxes, dome}) { Mat& m = w.mats[o->mat]; m.set("uRV", {R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]}); m.set("uRC", {C.x, C.y, C.z}); m.set("uRT", {tx, ty, day == 1 ? 1.f : day == 2 ? 1.35f : .68f, rays ? 1.f : 0.f}); }
+  float R[9] = {V.m[0], V.m[1], V.m[2], V.m[4], V.m[5], V.m[6], V.m[8], V.m[9], V.m[10]}; for (Obj* o : {boxes, dome}) { Mat& m = w.mats[o->mat]; m.set("uRV", {R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]}); m.set("uRC", {C.x, C.y, C.z}); m.set("uRT", {tx, ty, day == 1 ? .72f : day == 2 ? .6f : .42f, rays ? 1.f : 0.f}); }
   if (!rays) { if (!rayT) return; return; } GLint was, vp[4]; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &was); glGetIntegerv(GL_VIEWPORT, vp);
   if (!rayP) { auto sh = [](GLenum t, const char* s) { GLuint o = glCreateShader(t); glShaderSource(o, 1, &s, nullptr); glCompileShader(o); GLint ok; glGetShaderiv(o, GL_COMPILE_STATUS, &ok); if (!ok) { char b[600]; glGetShaderInfoLog(o, 600, nullptr, b); LOG("rays: %s", b); } return o; }; rayP = glCreateProgram(); glAttachShader(rayP, sh(GL_VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}"));
     glAttachShader(rayP, sh(GL_FRAGMENT_SHADER, R"(#version 300 es

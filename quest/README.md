@@ -11,3 +11,5 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 - `test/picture.cpp` draws it on an ordinary computer; `xr.cpp` also builds there against Monado
 
 GitHub builds the APK on every push (`.github/workflows/quest.yml`) and puts it in Releases. It is signed with `debug.keystore`, a test key that is public on purpose, so that a new build installs over the last one. Use a private key before giving it to a store.
+
+The stars are real: `tools/stars.py` makes `model/stars.bin` from the star list in [d3-celestial](https://github.com/ofrohn/d3-celestial) (Copyright (c) 2015, Olaf Frohn, BSD 3-Clause licence), which comes from the XHIP catalogue.

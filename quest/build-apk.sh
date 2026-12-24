@@ -10,7 +10,7 @@ CXX=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android2
 "${CXX%++}" -O2 -c "$GLUE/android_native_app_glue.c" -o $O/glue.o
 "$CXX" -DBUILD="${BUILD_NUMBER:-1}" -std=c++20 -O3 -ffast-math -fno-exceptions -fno-rtti -fvisibility=hidden -Wall -Wno-unused-function -march=armv8.2-a+fp16 -shared -static-libstdc++ -I"$GLUE" -I"$INC" src/*.cpp $O/glue.o "$LIB" -u ANativeActivity_onCreate -Wl,--no-undefined -landroid -llog -lEGL -lGLESv3 -laaudio -o $O/apk/lib/arm64-v8a/liblongline.so
 "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip $O/apk/lib/arm64-v8a/liblongline.so
-cp "$LIB" $O/apk/lib/arm64-v8a/; cp icon.png $O/res/drawable/icon.png; mkdir -p $O/apk/assets; [ -d data ] && cp -r data/. $O/apk/assets/; cp model/gannet.bin $O/apk/assets/
+cp "$LIB" $O/apk/lib/arm64-v8a/; cp icon.png $O/res/drawable/icon.png; mkdir -p $O/apk/assets; [ -d data ] && cp -r data/. $O/apk/assets/; cp model/gannet.bin model/stars.bin $O/apk/assets/
 "$BT/aapt2" compile --dir $O/res -o $O/res.zip
 "$BT/aapt2" link -o $O/base.apk -I "$PLAT" --manifest AndroidManifest.xml --version-code "${BUILD_NUMBER:-1}" --version-name "0.${BUILD_NUMBER:-1}" $O/res.zip
 mkdir -p $O/classes; javac --release 11 -cp "$PLAT" -d $O/classes java/*.java; "$BT/d8" --release --min-api 29 --lib "$PLAT" --output $O/apk $(find $O/classes -name '*.class')
