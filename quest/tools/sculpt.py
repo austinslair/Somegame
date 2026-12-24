@@ -37,7 +37,7 @@ fingers = [frame(rot('y', FAN[f]) @ rot('z', -ROLL if f == 4 else 0), FB[f]) for
 # ---------------------------------------------------------------- the body
 def arm(p):
     q = into(Marm, p) / V(1.08, 1, 1.09); d = stack(.035, cone(q, (0, -.01, 0), (0, -.27, 0), .040, .034), blob(q, (-.003, -.165, .021), (.035, .078, .035)), blob(q, (.010, -.135, -.022), (.031, .090, .031)), blob(q, (-.014, -.150, -.020), (.028, .092, .029)))
-    delt = stack(.022, blob(q, (.016, -.046, .002), (.050, .086, .048)), blob(q, (.004, -.048, .030), (.036, .070, .030)), blob(q, (.004, -.050, -.030), (.036, .070, .030))); return melt(d, delt, .014)
+    delt = stack(.022, blob(q, (.018, -.040, .002), (.052, .072, .050)), blob(q, (.022, -.085, .002), (.034, .072, .030)), blob(q, (.004, -.040, .032), (.038, .064, .032)), blob(q, (.004, -.042, -.032), (.038, .064, .032))); return melt(d, delt, .012)
 def fore(p):
     q = into(Mfore, p); k = sm(-L2 + .090, -L2 + .060, q[..., 1]); d = forearm(q); return d * (1 - k) + (cone(into(Mhand, p), (0, .001, .066), (0, .001, .166), .0205, .0244, (1.17, .90, 1)) + .0013) * k      # under the glove the arm has the glove's own shape, a millimetre in: no lip where it ends
 def forearm(q):
@@ -172,7 +172,7 @@ def suit(p, n):
     c = np.where((y > np.where(z < -.02, 1.602, 1.532)) | ((z > .032) & (y > 1.514)), 3, np.where(y < .5, 2, np.where((inarm > .5), 1, 0))); return U, W, N, c, red
 CAP = .40                                                                           # how much of the bend of the shoulder its cap takes
 def bones(p, t):                                                                    # 0 hips 1 chest 2,3 arms 4,5 forearms (wrist end) 6,7 thighs 8,9 shins 10,11 feet 12 head 13,14 elbow end 15,16 middle of the forearm
-    B = np.zeros((len(p), 23)); y, z = p[:, 1], p[:, 2]; q, a, rr = armchart(p); R = p[:, 0] > 0; arm_ = np.where((a > .14) & (rr < .11), 1, np.clip((a + .105) / .205, 0, 1) * sm(.190, .070, rr)) * (y > .8); fo = sm(L1 - .035, L1 + .035, a); f = np.clip((a - L1) / L2, 0, 1); mid = np.clip(1 - np.where(f > .5, (f - .5) / .25, (.5 - f) / .42), 0, 1); end = np.clip((f - .5) / .25, 0, 1); el = np.clip(1 - mid - end, 0, 1)
+    B = np.zeros((len(p), 23)); y, z = p[:, 1], p[:, 2]; q, a, rr = armchart(p); R = p[:, 0] > 0; under = sm(.015, -.045, q[:, 0]); arm_ = np.where((a > .14) & (rr < .11), 1, np.clip((a + .105 - .060 * under) / (.205 - .040 * under), 0, 1) * sm(.190 - .042 * under, .070 - .010 * under, rr)) * (y > .8); fo = sm(L1 - .035, L1 + .035, a); f = np.clip((a - L1) / L2, 0, 1); mid = np.clip(1 - np.where(f > .5, (f - .5) / .25, (.5 - f) / .42), 0, 1); end = np.clip((f - .5) / .25, 0, 1); el = np.clip(1 - mid - end, 0, 1)
     g = np.clip((a - .05) / (L1 - .07), 0, 1); half = np.clip(1 - np.abs(g - .5) / .5, 0, 1); tip = np.clip((g - .5) / .5, 0, 1); root = 1 - half - tip                    # the upper arm: 2,3 its shoulder end, 17,18 the middle, 19,20 the elbow end, 21,22 the shoulder cap
     hd = np.maximum(sm(1.478, 1.575, y), sm(.015, .04, z) * sm(1.51, 1.535, y)); ch = sm(1.0, 1.17, y); lg = sm(.975, .835, y + .25 * np.maximum(-z - .03, 0)); kn = sm(.485 + .05, .485 - .05, y); an = np.maximum(sm(.115, .055, y), sm(.045, .07, z) * (y < .12)); r = sm(-.022, .022, p[:, 0])
     core = CAP * np.maximum(1 - 2 * arm_, 0) + (1 - CAP) * (1 - arm_); B[:, 12] = core * hd; B[:, 1] = core * (1 - hd) * ch; low = core * (1 - hd) * (1 - ch); B[:, 0] = low * (1 - lg)

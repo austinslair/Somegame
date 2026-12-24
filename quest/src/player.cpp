@@ -9,17 +9,21 @@ void Player::tilt(V3 u, float L) {
   bodyU = u; if (!stuck && turned && (was || tilted())) { bool g = grounded; limbs(); whole(c0, nullptr); grounded = grounded || g; }
 }
 void Player::slide(float dt, In& i, bool W) {
-  float s = std::hypot(vel.x, vel.z); if (!sliding) { sliding = true; float add = std::min(9.f, std::max(0.f, fell) * .4f) + (s > 2 && s < 9 ? 3 : 0); if (s > .8f) { float k = (s + add) / s; vel.x *= k; vel.z *= k; s += add; } }
+  if (sliding) slidT = .6f;
+  float s = std::hypot(vel.x, vel.z); if (!sliding) { sliding = true; float add = std::min(9.f, std::max(0.f, fell) * .4f) + (s > 2 && s < 9 && slidT <= 0 ? i.palm ? 1.5f : 3.f : 0.f); if (s > .8f) { float k = (s + add) / s; vel.x *= k; vel.z *= k; s += add; } }
   if (W && s > 1) { float d = wrap(std::atan2(i.mx, i.mz) - std::atan2(vel.x, vel.z)); if (std::fabs(d) < 2.2f) { float t = sgn(d) * std::min(std::fabs(d), 1.3f * dt), c = std::cos(t), n = std::sin(t), x = vel.x; vel.x = x * c + vel.z * n; vel.z = vel.z * c - x * n; } }
   float k = i.palm ? 1 : std::exp(-dt * (s > 4 ? .28f : 1.1f)); vel.x *= k; vel.z *= k; state = "slide";
 }
 void Player::press(float dt, const Press& q) {
-  V3 n = q.n; float out = -dot(q.v, n), r = dot(vel, n), want = std::max(-.2f, std::min(13.f, out * 1.35f)); if (r < want) vel += n * (want - r);
-  if (q.rub) { // upright, your hand slides: nothing slows you down. Speed that went into the wall is turned along it, a push only ever adds, and your weight rests on the hand a little
-    bool wall = std::fabs(n.y) < .7f; V3 c = vel - n * dot(vel, n), T = (q.v - n * dot(q.v, n)) * -1.2f; if (r < -.5f) { float a = len(c); if (a > 1) { float k = std::min(2.5f, std::sqrt(a * a + r * r) / a) - 1; vel += c * k; c = c * (1 + k); } }
-    float g = std::min(1.f, dt * 14) * clamp((len(T) - 1.1f) / 1.5f, 0, 1); V3 f{T.x, 0, T.z}; float F = len(f); if (F > .3f) { f = f / F; float along = dot(c, f), all = std::hypot(c.x, c.z); if (along < F && (along > 0 || all < 2)) vel += f * ((F - along) * g); } if (wall && T.y > .3f && vel.y < T.y) vel.y += (T.y - vel.y) * g; else if (wall && vel.y < 0) vel.y += 3.5f * dt; }
+  if (q.rub && std::fabs(q.n.y) < .7f) { // Upright, your palm on a wall: it holds you to the wall and carries you along it. Speed is kept: what went into the wall is turned along it, and you never fall faster than you came
+    V3 n = q.n; bool first = rubT <= 0 || vel.y < rubY - 4; rubT = .4f; float out = -dot(q.v, n), r = dot(vel, n); if (first) rubY = vel.y; V3 c = vel - n * dot(vel, n), T = (q.v - n * dot(q.v, n)) * -1.2f; if (r < -.5f) { float a = len(c); if (a > 1) c = c * std::min(2.5f, std::sqrt(a * a + r * r) / a); }
+    if (q.age > .2f && out > 1.5f) { r = std::max(r, std::min(13.f, out * 1.35f)); rubT = 0; } else r = clamp((q.deep - .09f) * 7, -1.4f, 1.6f);     // a real shove, once the hand is there, throws you off. Reaching for the wall does not
+    if (q.age > .2f) { float g = std::min(1.f, dt * 14) * clamp((len(T) - 1.3f) / 1.5f, 0, 1); V3 f{T.x, 0, T.z}; float F = len(f); if (F > .3f) { f = f / F; float al = dot(c, f), all = std::hypot(c.x, c.z); if (al < F && (al > 0 || all < 2)) c += f * ((F - al) * g); } if (T.y > .3f && c.y < T.y) { c.y += (T.y - c.y) * g; rubY = std::max(rubY, c.y); } }
+    rubY = std::min(rubY, -4.5f); c.y = std::max(c.y, rubY); vel = c + n * r; pos += n * (std::min(.2f, std::max(0.f, q.deep - .26f)) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f); return; }
+  V3 n = q.n; float out = q.rub && q.age < .15f ? 0 : -dot(q.v, n), r = dot(vel, n), want = std::max(-.2f, std::min(13.f, out * 1.35f)); if (r < want) vel += n * (want - r);
+  if (q.rub) {}
   else { float g = std::min(1.f, dt * 14); for (int k = 0; k < 3; k++) { float t = -q.v[k] * 1.2f + n[k] * out * 1.2f, c = vel[k] - n[k] * dot(vel, n); vel[k] += (t - c) * g * (std::fabs(n[k]) > .9f ? 0 : 1); } }
-  pos += n * (std::min(.2f, std::max(0.f, q.deep - (q.rub && std::fabs(n.y) < .7f ? .26f : .01f))) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f);
+  pos += n * (std::min(.2f, std::max(0.f, q.deep - .01f)) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f);
 }
 void Player::vault(V3 n, float top) { over = {true, n, top, 1.1f}; float h = std::max(.1f, top + .3f - pos.y); vel.y = std::max(vel.y, std::sqrt(2 * 12.5f * h)); vel.x = -n.x * 1.5f; vel.z = -n.z * 1.5f; grounded = climbing = false; emit("mantle"); }
 void Player::limbs() {
@@ -94,7 +98,7 @@ Hit Player::nearMiss(V3 o, V3 d, float assist, float max) {
 void Player::update(float dt, In& i) {
   hop = i.glide || i.jump; for (int q = 0; q < 2; q++) { Line& l = lines[q]; if (l.on && l.by < 0 && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) emit("bond", 0, q); } }
   if (pend.on) { Pend q = pend; pend = {}; launch(*q.c, q.l, q.u, q.o, q.k, i); } if (draw.on || i.back > .4f) { if (!holds[0].on && !holds[1].on && drawBack(dt, i)) return; }
-  sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
+  rubT -= dt; slidT -= dt; sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
   if ((i.glide || swung) && !stuck && !fl.on && runOn(i, dt, swung)) { i.jump = false; return; } if (i.jump && !stuck && !fl.on) if (Hit h = wallNear(i, 1.35f)) { i.jump = false; stickTo(h, true); return; }
   if (fl.on) return fling(dt); if (keep && grounded) upright(); if (stuck) return onWall(dt, i); vr(dt, i, std::hypot(i.mx, i.mz) > .1f);
 }
