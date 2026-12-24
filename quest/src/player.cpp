@@ -15,14 +15,13 @@ void Player::slide(float dt, In& i, bool W) {
   float k = i.palm ? 1 : std::exp(-dt * (s > 4 ? .28f : 1.1f)); vel.x *= k; vel.z *= k; state = "slide";
 }
 void Player::press(float dt, const Press& q) {
-  if (q.rub && std::fabs(q.n.y) < .7f) { // Upright, your palm on a wall: it only slides. Nothing holds you there and nothing slows you: speed away from the wall is yours, speed into it is turned along it
+  if (std::fabs(q.n.y) < .7f) { // Your palm on a wall: it only slides. Nothing holds you there and nothing slows you: speed away from the wall is yours, speed into it is turned along it
     V3 n = q.n; float out = -dot(q.v, n), r = dot(vel, n); V3 c = vel - n * r, T = (q.v - n * dot(q.v, n)) * -1.2f; if (r < -.5f) { float a = len(c); if (a > 1) c = c * std::min(2.5f, std::sqrt(a * a + r * r) / a); }
     if (q.age > .2f && out > 1.5f) r = std::max(r, std::min(13.f, out * 1.35f)); else r = std::max(r, q.deep > .2f ? 0 : -.5f);     // a real shove, once the hand is there, throws you off. Reaching for the wall does not
     if (q.age > .2f) { float g = std::min(1.f, dt * 14) * clamp((len(T) - 1.3f) / 1.5f, 0, 1); V3 f{T.x, 0, T.z}; float F = len(f); if (F > .3f) { f = f / F; float al = dot(c, f), all = std::hypot(c.x, c.z); if (al < F && (al > 0 || all < 2)) c += f * ((F - al) * g); } if (T.y > .3f && c.y < T.y) c.y += (T.y - c.y) * g; }
     vel = c + n * r; pos += n * (std::min(.2f, std::max(0.f, q.deep - .26f)) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f); return; }
   V3 n = q.n; float out = q.rub && q.age < .15f ? 0 : -dot(q.v, n), r = dot(vel, n), want = std::max(-.2f, std::min(13.f, out * 1.35f)); if (r < want) vel += n * (want - r);
-  if (q.rub) {}
-  else { float g = std::min(1.f, dt * 14); for (int k = 0; k < 3; k++) { float t = -q.v[k] * 1.2f + n[k] * out * 1.2f, c = vel[k] - n[k] * dot(vel, n); vel[k] += (t - c) * g * (std::fabs(n[k]) > .9f ? 0 : 1); } }
+  V3 al = vel - n * dot(vel, n); if (!q.rub && len(al) < 3) { float g = std::min(1.f, dt * 14); for (int k = 0; k < 3; k++) { float t = -q.v[k] * 1.2f + n[k] * out * 1.2f, c = vel[k] - n[k] * dot(vel, n); vel[k] += (t - c) * g * (std::fabs(n[k]) > .9f ? 0 : 1); } }
   pos += n * (std::min(.2f, std::max(0.f, q.deep - .01f)) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f);
 }
 void Player::vault(V3 n, float top) { over = {true, n, top, 1.1f}; float h = std::max(.1f, top + .3f - pos.y); vel.y = std::max(vel.y, std::sqrt(2 * 12.5f * h)); vel.x = -n.x * 1.5f; vel.z = -n.z * 1.5f; grounded = climbing = false; emit("mantle"); }
@@ -57,7 +56,7 @@ Hit Player::wallNear(In& i, float reach) { if (city.ray(pos + V3{0, 1, 0}, {0, 1
 void Player::stickTo(const Hit& h, bool lk) { if (lk) for (auto& l : lines) l.kept = l.on; else drop(); wr.on = webbed.on = keep = sl.on = false; stuck = true; stick = h.n; pos = h.p; wv = (vel - h.n * dot(vel, h.n)) * .5f; wf = h.n.y ? V3{0, 0, 1} : V3{0, 1, 0}; grounded = false; turnN++; emit("stick"); }
 bool Player::runOn(In& i, float dt, bool au) {
   bool sw = swinging(); float s = speed(); if (webbed.on) { webbed.t += dt; if (!sw || grounded) webbed.on = false; else if (webbed.t < .5f) return false; } if (wrT > 0 || wrOff || grounded || i.climbing || i.flip || (!sw && (s < 3 || air < .2f))) return false;
-  Hit h = wallNear(i, au ? .95f : 1.35f); if (!h) return false; float in = vel.x * h.n.x + vel.z * h.n.z; if ((au && in > -1) || (webbed.on && in > -2)) return false; V3 L = i.look3; if (!sw && in > -.5f && L.x * h.n.x + L.z * h.n.z > -.3f) return false;
+  Hit h = wallNear(i, au ? .95f : 1.35f); if (!h) return false; float in = vel.x * h.n.x + vel.z * h.n.z; if ((au && in > -1) || (webbed.on && in > -2)) return false; V3 L = i.look3; if (!sw && !i.jump && in > -.5f && L.x * h.n.x + L.z * h.n.z > -.3f) return false;
   float tx = -h.n.z, tz = h.n.x, t = vel.x * tx + vel.z * tz; stickTo(h, true); wr = {true, 0, std::max(11.f, std::min(70.f, s)), std::fabs(t) > 3 ? sgn(t) : 0, au}; float q = std::hypot(t, vel.y); wv = {tx * t, vel.y, tz * t}; if (q < wr.s * .5f) wv.y = wr.s * .6f; if (float m = len(wv); m > 3 && s > m) wv *= s / m; return true;     // what went into the wall goes along it
 }
 void Player::steer(float dt, In& i, V3 n) {
@@ -72,7 +71,8 @@ void Player::leave(V3 v, bool ku) {
 }
 void Player::onWall(float dt, In& i) {
   V3 n = stick, L = i.look3, U = i.up3; V3& w = wv; float face = -dot(L, n); V3 f = L + U * face; f -= n * dot(f, n); { float d = len(f); f = f / (d ? d : 1); } V3 r = cross(f, n);
-  if (wr.on && i.climbing) { wr.on = false; turnN++; } if (wr.on && i.glide) wr.autoRun = false; if (wr.on && !i.glide && !(wr.autoRun && swinging())) { if (wr.t < .22f && !wr.autoRun) { wr.on = false; turnN++; } else { emit("jump"); return leave({n.x * 5.5f + w.x, std::max(w.y, w.y * .8f + 4.5f), n.z * 5.5f + w.z}); } }
+  if (wr.on && i.climbing) { wr.on = false; turnN++; } if (wr.on && i.glide) wr.autoRun = false; if (wr.on && wr.latch && i.sy < -.5f) { wr.on = false; turnN++; }     // running after a tap: the stick back stops you, A jumps off
+  if (wr.on && !i.glide && !wr.latch && !(wr.autoRun && swinging())) { if (wr.t < .22f && !wr.autoRun) { if (len(w) > 6) wr.latch = true; else { wr.on = false; turnN++; } } else { emit("jump"); return leave({n.x * 5.5f + w.x, std::max(w.y, w.y * .8f + 4.5f), n.z * 5.5f + w.z}); } }
   if (wr.on) steer(dt, i, n); else { float mag = std::min(1.f, std::hypot(i.sx, i.sy)), k = 1 - std::exp(-dt * (len(w) > 13 ? 1.5f : mag > .1f ? 8 : 13)); w += ((f * i.sy + r * i.sx) * 12.5f - w) * k; }
   if (i.climbing) w = i.climb - n * dot(i.climb, n);
   if (i.jump) { i.jump = false; wrOff = true; emit("jump"); return leave({n.x * 6.5f + L.x * 6 + w.x, n.y * 6.5f + std::max(2.f, L.y * 6 + 4) + w.y, n.z * 6.5f + L.z * 6 + w.z}); } if (i.dive) return leave({n.x * 3 + w.x, w.y, n.z * 3 + w.z});

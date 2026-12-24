@@ -9,7 +9,7 @@
 | Reel in or out | right stick up or down, with a web out |
 | Climb, grab ledges, grab your web, crates | grip |
 | Hit and push things | your hands, open or as a fist |
-| Slide along a wall | in the air, lay a hand on it without grip; it only slides, nothing holds you there and you keep all your speed. Shove to push off |
+| Slide along a wall | in the air, lay a hand on it; it only slides, nothing holds you there and you keep all your speed. Squeeze grip while your hand is on the wall to brake and hold on. Shove to push off |
 | Slide on the floor | run, then crouch and put a hand on the ground; you keep your speed until you lift it |
 | Get measured | when the game starts, copy the hero in front of you: hold your arms straight out, level with your shoulders, hands on the two rings. A or X skips it; hold Y and B together for a second to do it again |
 | Flip on a ledge | grip it, click the right stick, then turn with the right stick; your hand stays where it is |
@@ -21,7 +21,8 @@
 | String a web between two things | web both, grab both webs, bump your fists together |
 | Tie a web to what you point at | press the left stick with a web out |
 | Walk, turn | left stick, right stick |
-| Jump, stand on walls, wall run and glide (hold) | A |
+| Jump, stand on walls, glide (hold) | A |
+| Wall run | at speed next to a wall, tap A and you keep running: A again jumps off, left stick back stops you. Or hold A, and let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
 | Hide or show the numbers | press the left stick |
