@@ -1,3 +1,4 @@
+#include <array>
 #include "proto.h"
 #include "files.h"
 #include <cstring>
@@ -58,6 +59,7 @@ void Proto::yard() {
   for (int k = 0; k < 4; k++) { float z = -2 - k * 6.5f, h = 9 + k * 1.f; post(28, z, .9f, h, TEAL); pole({27.55f, 3.1f + k * .45f, z}, {-1, 0, 0}, 4, 2.4f); pole({27.55f, h - .6f, z}, {-1, 0, 0}, 4, 2.4f); }      // to swing along, from one to the next
   auto thing = [&](int k, float x, float z, float y = 0) { for (float v : {(float)k, x, z, y, rnd() * .6f}) loose.push_back(v); };
   for (int k = 0; k < 4; k++) thing(0, 10 + k * 1.6f, 6); thing(0, 11, 8.4f); thing(0, 13.5f, 8.4f); for (int k = 0; k < 3; k++) { thing(1, 18 + k * 1.4f, 6); thing(2, 18 + k * 1.4f, 9); thing(3, 10 + k * 1.2f, 11); thing(4, 14 + k * .8f, 11); thing(5, 18 + k * 1.2f, 12); }
+  for (auto [k, x, z] : {std::array<float, 3>{0, 21.2f, -1.2f}, {4, 21.6f, -3.2f}, {4, 21.1f, -4.1f}, {2, 21.4f, -7.6f}, {4, 21.8f, -9.4f}, {3, 21.2f, -10.4f}, {1, 21.5f, -14.2f}}) for (float v : {k, x, z, 0.f, k * .3f}) loose.push_back(v);      // to throw at the flags
 }
 void Proto::layout() {
   all.push_back({{0, -3, 0}, {LAND * 2, 6, LAND * 2}, {.12f, .125f, .135f}, 1, 0}); all.push_back({{0, -5, 0}, {12000, 2, 12000}, {.05f, .13f, .17f}, 2, 0});   // the ground and the sea
@@ -126,7 +128,7 @@ static const char* STARF = "in vec3 vC;void main(){vec2 p=gl_PointCoord*2.-1.;fl
 // A flag and its pole in one. instanceMatrix: which way the pole points, look | which way the flag flies, how much it hangs | phase / 7, dirt, sky, how long it is | where the pole begins, its length
 // rest: where it belongs (0 from the wall, 1 from the tip, 2 the shaft, 3 cloth, 4 a ring on the cloth's edge), what it is made of (0 metal, 1 the casting, 2 steel, 3 gold), two for the pattern
 // uBow: poles that are bent just now, each where it begins and how far its tip is off. uPush: your hands and body, which the cloth goes round
-static const char* FLAGV = R"(in vec3 position;in vec3 normal;in vec4 rest;in mat4 instanceMatrix;uniform mat3 uRV;uniform vec3 uRC;uniform vec4 uPush[5];uniform vec4 uBow[8];uniform mat4 uLight;uniform float uTime;out vec3 vP;out vec3 vA;out vec3 vN;out vec3 vT;out vec3 vS;out vec3 vU;out float vF;flat out vec4 vI;
+static const char* FLAGV = R"(in vec3 position;in vec3 normal;in vec4 rest;in mat4 instanceMatrix;uniform mat3 uRV;uniform vec3 uRC;uniform vec4 uPush[8];uniform vec4 uBow[12];uniform mat4 uLight;uniform float uTime;out vec3 vP;out vec3 vA;out vec3 vN;out vec3 vT;out vec3 vS;out vec3 vU;out float vF;flat out vec4 vI;
 vec3 Q=vec3(0.);
 vec3 bow(float s){float L=instanceMatrix[3].w,x=s/L;return instanceMatrix[3].xyz+instanceMatrix[0].xyz*(s-.6*dot(Q,Q)/L*x*x)+Q*(x*x*(3.-x)*.5);}
 vec3 way(float s){float L=instanceMatrix[3].w,x=clamp(s/L,0.,1.);return normalize(instanceMatrix[0].xyz+Q*((3.*x-1.5*x*x)/L));}
@@ -137,8 +139,8 @@ vec3 lie(vec2 p,float g,vec3 D){vec3 A=instanceMatrix[0].xyz;float f=instanceMat
 float e=exp(-u*9.),k=u*(1.6-.6*u)*l,c=abs(sin(v*12.566));P+=D*(.038+c*.020*e+u*l*.97);P.y-=.10*l*u*u*(1.35-g);
 float a=u*6.2-t*5.2+f+v*1.5,b=u*10.7-t*7.9+f*2.3-v*3.1,w=sin(a+.45*sin(a)),x=sin(b+.5*sin(b*.5+t));fold=w*.62+x*.38;
 P+=N*(k*((.050+.055*g)*w+.026*x+.010*sin(v*11.+t*3.1+u*7.+f)+.006*sin(u*31.-t*15.+v*9.)*u)+e*.012*sin(v*25.1+f))+A*(k*.022*sin(u*5.3-t*4.1+f)-k*.05*(v-.5)*u);
-for(int i=0;i<5;i++){vec3 d=P-uPush[i].xyz;float r=length(d),R=uPush[i].w;if(r<R*1.6)P+=(d/max(r,.001)*.8+D*.35)*(R*1.6-r)*(R*1.6-r)/(R*1.6)*min(1.,u*7.)*1.5;}return P;}
-void main(){vec3 A=instanceMatrix[0].xyz,B=instanceMatrix[3].xyz,P,N;float L=instanceMatrix[3].w,far=length(B-cameraPosition);for(int i=0;i<8;i+=2)if(distance(uBow[i].xyz,B)<.02)Q=uBow[i+1].xyz;
+for(int i=0;i<8;i++){vec3 d=P-uPush[i].xyz;float r=length(d),R=uPush[i].w;if(r<R*1.6)P+=(d/max(r,.001)*.8+D*.35)*(R*1.6-r)*(R*1.6-r)/(R*1.6)*min(1.,u*7.)*1.5;}return P;}
+void main(){vec3 A=instanceMatrix[0].xyz,B=instanceMatrix[3].xyz,P,N;float L=instanceMatrix[3].w,far=length(B-cameraPosition);for(int i=0;i<12;i+=2)if(distance(uBow[i].xyz,B)<.02)Q=uBow[i+1].xyz;
 vI=vec4(instanceMatrix[0].w,instanceMatrix[2].yz,L);vU=vec3(rest.zw,rest.y);vT=A;vF=0.;
 if(rest.x>2.5&&rest.x<3.5){float s=smoothstep(330.,280.,far),g=gust();vec3 D=fly(g);vec2 p=vec2(position.x*s,position.y);P=lie(p,g,D);float o=fold;vec3 a=lie(p+vec2(.012,0.),g,D)-P,b=lie(p+vec2(0.,.02),g,D)-P;N=normalize(cross(a,b));vT=normalize(a);vF=o;vU=vec3(position.xy,4.);}
 else{float s=rest.x<.5?position.x:rest.x<1.5?L+position.x:rest.x<2.5?mix(.16,L-.03,position.x):L-.14-instanceMatrix[2].w*.62*(1.-rest.w)+position.x;
@@ -190,7 +192,7 @@ if(id<.5)c*=1.-.45*exp(-max(s-.195,0.)*60.);}      // dark where it goes into th
 c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,exp(-D*D*2.2e-7-D*.00012))+shafts(v,vA);frag=outc(vec4(fine(tone(c)),1.));})";
 void Proto::putFlags(World& w, std::vector<uint8_t>& geo) {
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; }; struct V { V3 p, n; float r[4]; }; typedef std::vector<std::pair<float, float>> Line;
-  string vs = string(HEAD) + FLAGV, fs = string(HEAD) + LOOK + RAYS + FLAGF; Prog pr{}; pr.vo = keep(w.dat, vs.data(), vs.size()); pr.vl = vs.size(); pr.fo = keep(w.dat, fs.data(), fs.size()); pr.fl = fs.size(); w.progs.push_back(pr); w.mats.push_back(Mat{(int)w.progs.size() - 1, 2, 0, 1, 1, 0}); { Mat& m = w.mats.back(); for (auto [n, k] : {std::pair<const char*, int>{"uPush", 5}, {"uBow", 8}}) { m.set(n, {0}); Uni* U = m.get(n); U->n = k; U->comp = 4; U->v.assign(k * 4, 0); for (int i = 0; i < k; i++) U->v[i * 4 + 1] = -999; } }
+  string vs = string(HEAD) + FLAGV, fs = string(HEAD) + LOOK + RAYS + FLAGF; Prog pr{}; pr.vo = keep(w.dat, vs.data(), vs.size()); pr.vl = vs.size(); pr.fo = keep(w.dat, fs.data(), fs.size()); pr.fl = fs.size(); w.progs.push_back(pr); w.mats.push_back(Mat{(int)w.progs.size() - 1, 2, 0, 1, 1, 0}); { Mat& m = w.mats.back(); for (auto [n, k] : {std::pair<const char*, int>{"uPush", 8}, {"uBow", 12}}) { m.set(n, {0}); Uni* U = m.get(n); U->n = k; U->comp = 4; U->v.assign(k * 4, 0); for (int i = 0; i < k; i++) U->v[i * 4 + 1] = -999; } }
   const int mat = w.mats.size() - 1; for (int lod = 0; lod < 3; lod++) {      // close by, down the street, far off
     std::vector<V> v; std::vector<uint16_t> ix; auto quad = [&](int a, int b, int c, int d) { for (int k : {a, b, c, a, c, d}) ix.push_back(k); }; const int X = lod == 0 ? 52 : lod == 1 ? 22 : 9, Y = lod == 0 ? 20 : lod == 1 ? 8 : 3, R = lod == 0 ? 28 : lod == 1 ? 12 : 6;
     // turned round the pole: a profile, smooth where it bends gently and sharp where it has an edge
@@ -210,8 +212,8 @@ void Proto::putFlags(World& w, std::vector<uint8_t>& geo) {
     LOG("a flagpole, %s: %zu triangles", lod == 0 ? "close" : lod == 1 ? "in the street" : "far", ix.size() / 3); const int z = sizeof(V); int vo = keep(geo, v.data(), v.size() * z), io = keep(geo, ix.data(), ix.size() * 2), n = v.size() * z; Geo G{'H', io, (int)ix.size(), (int)v.size()}; G.a = {{0, 3, 'f', z, vo, n, 0}, {1, 3, 'f', z, vo + 12, n, 0}, {9, 4, 'f', z, vo + 24, n, 0}}; w.geos.push_back(G);
     Obj o{}; o.tag = "flag"; o.mat = mat; o.geo = w.geos.size() - 1; o.order = 0; o.inst = 2; o.ic = -1; o.whole = o.on = true; w.objs.push_back(o); }
 }
-void Proto::touch(World& w, const V3* c, const float* r, int n) { if (!cloth[0]) return; Mat& m = w.mats[cloth[0]->mat]; Uni* U = m.get("uPush"); for (int k = 0; k < 5 && k < n; k++) { U->v[k * 4] = c[k].x; U->v[k * 4 + 1] = c[k].y; U->v[k * 4 + 2] = c[k].z; U->v[k * 4 + 3] = r[k]; } m.dirty = true; }
-void Proto::bow(World& w, const std::vector<int>& which) { if (!cloth[0]) return; Uni* U = w.mats[cloth[0]->mat].get("uBow"); for (size_t k = 0; k < 4; k++) { V3 a{0, -999, 0}, q; if (size_t n = which.size(); k < n) { auto& P = town->poles[which[n - 1 - k]]; a = P.a; q = P.q; } float* v = &U->v[k * 8]; v[0] = a.x; v[1] = a.y; v[2] = a.z; v[4] = q.x; v[5] = q.y; v[6] = q.z; } }
+void Proto::touch(World& w, const V3* c, const float* r, int n) { if (!cloth[0]) return; Mat& m = w.mats[cloth[0]->mat]; Uni* U = m.get("uPush"); for (int k = 0; k < 8 && k < n; k++) { U->v[k * 4] = c[k].x; U->v[k * 4 + 1] = c[k].y; U->v[k * 4 + 2] = c[k].z; U->v[k * 4 + 3] = r[k]; } m.dirty = true; }
+void Proto::bow(World& w, std::vector<int> which, V3 eye) { std::sort(which.begin(), which.end(), [&](int a, int b) { return len(town->poles[a].a - eye) > len(town->poles[b].a - eye); }); if (!cloth[0]) return; Uni* U = w.mats[cloth[0]->mat].get("uBow"); for (size_t k = 0; k < 6; k++) { V3 a{0, -999, 0}, q; if (size_t n = which.size(); k < n) { auto& P = town->poles[which[n - 1 - k]]; a = P.a; q = P.q; } float* v = &U->v[k * 8]; v[0] = a.x; v[1] = a.y; v[2] = a.z; v[4] = q.x; v[5] = q.y; v[6] = q.z; } }
 void Proto::put(World& w, std::vector<uint8_t>& geo) {
   struct V { float p[3], n[3]; }; V v[24]; uint16_t ix[36]; for (int f = 0; f < 6; f++) { int a = f / 2, b = (a + 1) % 3, c = (a + 2) % 3; float s = f & 1 ? -.5f : .5f; for (int k = 0; k < 4; k++) { V& q = v[f * 4 + k]; q = {}; q.p[a] = s; q.p[b] = (k == 1 || k == 2 ? .5f : -.5f) * (s > 0 ? 1 : -1); q.p[c] = k > 1 ? .5f : -.5f; q.n[a] = s * 2; } const int o[6] = {0, 1, 2, 0, 2, 3}; for (int k = 0; k < 6; k++) ix[f * 6 + k] = f * 4 + o[k]; }
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; }; int vo = keep(geo, v, sizeof v), io = keep(geo, ix, sizeof ix); Geo G{'H', io, 36, 24}; G.a = {{0, 3, 'f', 24, vo, sizeof v, 0}, {1, 3, 'f', 24, vo + 12, sizeof v, 0}}; w.geos.push_back(G);
@@ -249,7 +251,7 @@ void Proto::start(World& w, City& c) {
       const Flag& f = flags[k]; bool ok = true; auto room = [&](std::initializer_list<V3> P, float under) { float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f}; for (V3 p : P) for (int q = 0; q < 3; q++) { lo[q] = std::min(lo[q], p[q] - (q == 1 ? under : .15f)); hi[q] = std::max(hi[q], p[q] + .15f); } for (size_t q = 0; q < solid.size() && ok; q += 6) { const float* b = &solid[q]; ok = b[0] > hi[0] || b[3] < lo[0] || b[1] > hi[1] || b[4] < lo[1] || b[2] > hi[2] || b[5] < lo[2]; } };
       V3 t = f.a + f.d * (f.L - .1f), r = f.a + f.d * (f.L - .1f - f.len * .62f); room({f.a + f.d * .2f, f.a + f.d * (f.L + .2f)}, f.d.y > .5f ? 0 : .15f); room({t, r, t + f.w * f.len, r + f.w * f.len}, f.d.y > .5f ? .6f : f.len * .8f);
       if (!ok) continue; flags[m] = f; for (int q = 0; q < 6; q++) rods[m * 6 + q] = rods[k * 6 + q]; m++; } flags.resize(m); rods.resize(m * 6); }
-  { int n = solid.size() / 6; solid.insert(solid.end(), rods.begin(), rods.end()); c.poles.clear(); for (size_t k = 0; k < flags.size(); k++) c.poles.push_back({flags[k].a, flags[k].d, flags[k].L, (int)(n + k) * 6}); c.set(solid.data(), n); LOG("%zu flagpoles", flags.size()); } if (auto v = w.tagged("flag"); v.size() == 3) for (int k = 0; k < 3; k++) cloth[k] = v[k]; boxes = w.tagged("box")[0];
+  { int n = solid.size() / 6; solid.insert(solid.end(), rods.begin(), rods.end()); c.poles.clear(); for (size_t k = 0; k < flags.size(); k++) { const Flag& f = flags[k]; City::Pole q{f.a, f.d, f.L, (int)(n + k) * 6}; q.w = f.w; q.ph = f.ph; q.droop = f.d.y > .5f ? .20f : .78f; q.len = f.len; c.poles.push_back(q); } c.set(solid.data(), n); LOG("%zu flagpoles", flags.size()); } if (auto v = w.tagged("flag"); v.size() == 3) for (int k = 0; k < 3; k++) cloth[k] = v[k]; boxes = w.tagged("box")[0];
   dome = w.tagged("sky")[0]; Globals& g = w.g; g.uFog = .00022f; g.uMist = .0004f; g.uExp = 1; g.uSea = -4; g.uShK = 1; g.uAir[0] = .8f; g.uAir[1] = .6f; g.uAir[2] = .3f; noise(w); update(w, {}); light(w, 0); w.before = [this, &w](const Eyes& e) { air(w, e); };
 }
 // nearest first, so that what stands behind a wall is never painted
