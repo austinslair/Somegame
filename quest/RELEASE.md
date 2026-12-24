@@ -9,8 +9,10 @@
 | Reel in or out | right stick up or down, with a web out |
 | Climb, grab ledges, grab your web, crates | grip |
 | Hit and push things | your hands, open or as a fist |
-| Slide down a wall | in the air, lay a hand on it without grip; press harder to go slower, push off to leave |
-| Slide on the floor | run, then crouch and put a hand on the ground; push with your hand to keep going |
+| Slide along a wall | in the air, lay a hand on it without grip; you keep all your speed, push off to leave |
+| Slide on the floor | run, then crouch and put a hand on the ground; you keep your speed until you lift it |
+| Launch from a strung web | stand on it, hang from it or grip it from the ground, pull the left stick back to stretch it, let the stick go; you fly where you look |
+| Launch with a web you shot | on the ground, pull the left stick back, then let go of the trigger |
 | Pull an object to you | web it, then right stick up |
 | Make a web ball | hands together, hold both triggers and grips, pull your hands apart |
 | String a web between two things | web both, grab both webs, bump your fists together |
