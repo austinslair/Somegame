@@ -4,7 +4,7 @@
 using std::string;
 static const char* OUT = R"(uniform sampler2D uShadow;out vec3 vP;out vec3 vN;out vec4 vU;out float vK;out float vS;
 void done(vec3 p,vec3 n){vP=p;vN=n;vU=vec4(uv,paint);vK=slot;vec2 q=p.xz+uSun.xz*.4;vS=smoothstep(-.6,.6,p.y-textureLod(uShadow,q/1600.+.5,0.).x);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);})";
-static const char* BODYV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2 paint;in float slot;in vec4 i4;in vec4 w4;uniform mat4 uB[17];uniform vec3 uSun;
+static const char* BODYV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2 paint;in float slot;in vec4 i4;in vec4 w4;uniform mat4 uB[23];uniform vec3 uSun;
 #OUT
 void main(){ivec4 i=ivec4(i4+.5);mat4 Q=uB[i.x]*w4.x+uB[i.y]*w4.y+uB[i.z]*w4.z+uB[i.w]*w4.w;done((Q*vec4(position,1.)).xyz/dot(w4,vec4(1.)),mat3(Q)*normal);})";
 // fingers bend at three joints; the root of each one is soft skin that goes half way with it
@@ -19,7 +19,7 @@ static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in fl
 // a line at every whole x, as wide as w pixels of its own: the same thickness wherever the web is drawn wide or narrow
 float ln(float x,float px){float f=fwidth(x),w=min(px*f,.24),a=max(w,f*.75),d=abs(fract(x+.5)-.5);return mix(smoothstep(a+f*.6,a-f*.6,d)*min(1.,w/a),2.*w,smoothstep(.35,.8,f));}
 void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP);float ao=vU.w,d=max(dot(n,uSun),0.)*vS,fr=1.-max(dot(n,v),0.),e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
-float red=smoothstep(-e,e,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.12,100.4,vU.y):1.,edge=smoothstep(.0011+e,.0011-e,abs(vU.z));
+float red=smoothstep(-e,e,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,edge=smoothstep(.0011+e,.0011-e,abs(vU.z));
 vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);float gl=mix(.26,.075,red);
 if(vK>1.5){c=vec3(.011);gl=.22;}else if(vK>.5){c=vec3(.25,.265,.28);gl=.5;}
 fr*=fr;vec3 h=normalize(v+uSun),r=reflect(-v,n);float s=max(dot(n,h),0.);s*=s;s*=s;s*=s;

@@ -2,8 +2,8 @@
 #include "font.h"
 #include "suit.h"
 #include <cstdio>
-constexpr float FL[5][3] = {{.043f, .026f, .021f}, {.047f, .03f, .022f}, {.044f, .028f, .021f}, {.035f, .021f, .019f}, {.029f, .025f, .019f}}, FT[5] = {.0108f, .0112f, .0107f, .0095f, .0116f}, FB[5][3] = {{-.0315f, .001f, -.043f}, {-.0105f, .004f, -.047f}, {.0105f, .002f, -.045f}, {.0305f, -.002f, -.039f}, {-.0335f, -.0105f, .012f}}, FY[5] = {.07f, .015f, -.04f, -.12f, .6f}, FR[5] = {0, 0, 0, 0, .85f};
-constexpr float THUMB = .8f, TIGHT = 1.12f, PALM1 = .0215f;
+constexpr float FL[5][3] = {{.043f, .026f, .021f}, {.047f, .03f, .022f}, {.044f, .028f, .021f}, {.035f, .021f, .019f}, {.034f, .029f, .021f}}, FT[5] = {.0108f, .0112f, .0107f, .0095f, .0116f}, FB[5][3] = {{-.0315f, .001f, -.043f}, {-.0105f, .004f, -.047f}, {.0105f, .002f, -.045f}, {.0305f, -.002f, -.039f}, {-.0325f, -.0140f, .012f}}, FY[5] = {.07f, .015f, -.04f, -.12f, .6f}, FR[5] = {0, 0, 0, 0, .85f};
+constexpr float THUMB = .5f, TIGHT = 1.12f, PALM1 = .0215f;
 static const V3 X1{1, 0, 0}, Y1{0, 1, 0}, Z1{0, 0, 1}, FWD{0, 0, -1};
 static Q4 yxz(float x, float y, float z) { return Q4::axis(Y1, y) * Q4::axis(X1, x) * Q4::axis(Z1, z); }
 
@@ -40,13 +40,15 @@ static void drawWeb(World& w, Obj* o, std::vector<V3> pts, float width, float lo
 }
 
 // the thumb: beside the hand, or laid over the fingers of a fist
-static void thumbOver(Mat& m, float k, float s) { V3 d = norm({-.32f * s, -.8f, -.5f}), Y = -norm(V3{s, 0, 0} - d * (d.x * s)), Z = -d; Q4 over = Q4::basis(cross(Y, Z), Y, Z), o = slerp(yxz(0, FY[4] * s, -FR[4] * s), over, k); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++) fm[36 + c * 3 + i] = r.m[c * 4 + i]; }
+static void thumbOver(Mat& m, float k, float s) { V3 d = norm({-.12f * s, -.68f, -.72f}), Y = -norm(V3{s, 0, 0} - d * (d.x * s)), Z = -d; Q4 over = Q4::basis(cross(Y, Z), Y, Z), o = slerp(yxz(0, FY[4] * s, -FR[4] * s), over, k); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++) fm[36 + c * 3 + i] = r.m[c * 4 + i]; }
 
+// where each finger grows from, how long it is and which way it lies: as sculpted
+static void fingersIn(Mat& m, float s) { Uni *B = m.get("fB"), *L = m.get("fL"), *M = m.get("fM"); if (B && L && M) for (int f = 0; f < 5; f++) { M4 r = M4::trs({}, yxz(0, FY[f] * s, -FR[f] * s)); for (int i = 0; i < 3; i++) { B->v[f * 3 + i] = FB[f][i] * (i ? 1 : s); L->v[f * 3 + i] = FL[f][i]; for (int c = 0; c < 3; c++) M->v[f * 9 + c * 3 + i] = r.m[c * 4 + i]; } } }
 // ------------------------------------------------------------------ starting
 bool Game::load() {
   proto.layout(); w.more = [this](World& w, std::vector<uint8_t>& geo) { proto.put(w, geo); Suit::put(w, geo); }; if (!w.load()) return false; auto clone = [&](const char* tag) { for (size_t i = 0; i < w.objs.size(); i++) if (w.objs[i].tag == tag) { Mat m = w.mats[w.objs[i].mat]; w.mats.push_back(m); Obj o = w.objs[i]; o.mat = w.mats.size() - 1; w.objs.push_back(o); return; } }; for (int i = 0; i < 19; i++) clone("web"); clone("aim");
   proto.start(w, city); glove = w.tagged("glove"); web = w.tagged("web"); aim = w.tagged("aim"); for (auto* v : {&glove, &web, &aim}) for (auto o : *v) o->whole = true;
-  props(); me.start(w); { static Figure still; still.doll(w, {2, .3f, 20.5f}, -.35f); still0 = w.tagged("doll"); auto o = w.tagged("doll"); if (o.size() > 3) for (int h = 0; h < 2; h++) { Mat& m = w.mats[o[2 + h]->mat]; float s = h ? 1 : -1; m.get("uCurl")->v = {TIGHT, TIGHT, TIGHT, TIGHT, THUMB}; thumbOver(m, 1, s); } } for (int& i : strungId) i = -1; snd.load(); goTo(0); return true;
+  props(); me.start(w); { static Figure still; still.doll(w, {2, .3f, 20.5f}, -.35f); still0 = w.tagged("doll"); auto o = w.tagged("doll"); if (o.size() > 3) for (int h = 0; h < 2; h++) { Mat& m = w.mats[o[2 + h]->mat]; float s = h ? 1 : -1; fingersIn(m, s); fingersIn(w.mats[glove[h]->mat], s); m.get("uCurl")->v = {TIGHT, TIGHT, TIGHT, TIGHT, THUMB}; thumbOver(m, 1, s); } } for (int& i : strungId) i = -1; snd.load(); goTo(0); return true;
 }
 bool Game::warm() { if (!w.ready()) w.compile(w.compiled++); return w.ready(); }
 void Game::goTo(int n) {
