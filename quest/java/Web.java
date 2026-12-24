@@ -26,7 +26,8 @@ public final class Web {
   final Activity act; final Handler main = new Handler(Looper.getMainLooper()); final AtomicBoolean fresh = new AtomicBoolean();
   volatile boolean open;      // the keyboard
   volatile int state = NONE; SurfaceTexture st; VirtualDisplay vd; Presentation win; FrameLayout root, page; WebView web; View full; WebChromeClient.CustomViewCallback fullEnd; Keys keys; TextView note;
-  int W, H, dir; boolean shown, awake = true, broken; long downT; String url = HOME;
+  static final int SHUT = 0, OUT = 1, POCKET = 2;      // the app is closed; you are holding it; it is in your pocket, and what plays goes on playing
+  int W, H, dir; int how = SHUT; boolean awake = true, broken; int idle; long downT; String url = HOME;
   // the bottom strip belongs to the phone itself (the way back, and the bar you swipe up to go home), the top one to the camera hole
   static final int KEYS = 37;      // the keyboard, in hundredths of the height; src/phone.h knows this too
   int top() { return H * 55 / 1000; } int bottom() { return H * 42 / 1000; }
@@ -34,20 +35,22 @@ public final class Web {
   Web(Activity a) { act = a; }
 
   void open(int tex, int w, int h) {
-    if (st != null) return; W = w; H = h; state = LOADING; shown = true; st = new SurfaceTexture(tex); st.setDefaultBufferSize(w, h); st.setOnFrameAvailableListener(t -> fresh.set(true), main); main.post(this::build);
+    if (st != null) return; W = w; H = h; state = LOADING; how = OUT; st = new SurfaceTexture(tex); st.setDefaultBufferSize(w, h); st.setOnFrameAvailableListener(t -> fresh.set(true), main); main.post(this::build);
   }
   /** Takes the newest picture into the texture. Returns the state, and on top of it 16 if the picture is new, 32 if the keyboard is open, 64 if a film can be heard. */
   int frame() { int s = state | (open ? 32 : 0) | (heard ? 64 : 0); if (st == null || !fresh.getAndSet(false)) return s; st.updateTexImage(); return s | 16; }
   void touch(int kind, float x, float y) { long t = SystemClock.uptimeMillis(); main.post(() -> give(kind, x, y, t)); }
-  void show(boolean on) { main.post(() -> { shown = on; wake(); }); }
+  void show(int h) { main.post(() -> { how = h; idle = 0; wake(); }); }
   void turn(int d) { main.post(() -> { dir = d; lay(); }); }
   /** The headset went to sleep or came back. */
   void awake(boolean on) { awake = on; wake(); }
 
+  static final int REST = 40;      // half seconds without anything playing before it rests in your pocket; the next film may take a while to begin
+  boolean live() { return awake && (how == OUT || (how == POCKET && idle < REST)); }
   void wake() {
-    if (web == null) return; if (shown && awake) { web.onResume(); return; }
-    // like a real phone: put away, it goes quiet
-    web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){v.pause()})", r -> { if (web != null && !(shown && awake)) web.onPause(); });
+    if (web == null) return; if (live()) { web.onResume(); return; } songState = 0;
+    // the app closed, the headset asleep, or nothing on for a while in your pocket: it rests
+    web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){v.pause()})", r -> { if (web != null && !live()) web.onPause(); });
   }
 
   void build() {
@@ -188,6 +191,23 @@ public final class Web {
   float loud = .6f, pan, near = 1; volatile boolean heard;
   // as loud as you ask: silent at the bottom, as the film was made at two thirds, twice that at the top
   String sound() { double g = 2 * Math.pow(loud, 1.7); return SOUND + String.format(java.util.Locale.ROOT, "(%.3f,%.3f,%.3f)", g, pan, near); }
-  void tune() { if (web == null || broken || !(shown && awake)) { heard = false; return; } web.evaluateJavascript(sound(), r -> { heard = "true".equals(r); if (test && r != null && r.startsWith("\"x")) Log.i("longline-page", "sound: " + r); }); }
-  final Runnable tuner = new Runnable() { @Override public void run() { tune(); main.postDelayed(this, 500); } };
+  void tune() { if (web == null || broken || !live()) { heard = false; songState = 0; return; } web.evaluateJavascript(sound(), r -> { heard = "true".equals(r); if (test && r != null && r.startsWith("\"x")) Log.i("longline-page", "sound: " + r); }); }
+  /** What is on: its name, whose it is, where it is, how long it is (-1 if it has no end) and whether it runs. A film without sound, such as the little ones in the list, is not music. */
+  static final String SONG = "(function(){try{var vs=document.querySelectorAll('video'),v=null;for(var i=0;i<vs.length;i++){var q=vs[i];if(q.muted||q.readyState<1||(q.paused&&!(q.currentTime>0)))continue;if(!v||(v.paused&&!q.paused))v=q}if(!v)return null;"
+    + "var p=v.closest('.html5-video-player'),d=p&&p.getVideoData?p.getVideoData():null,ad=!!p&&p.classList.contains('ad-showing');"
+    + "return [ad?'Advert':d&&d.title||document.title.replace(/^\\(\\d+\\) /,'').replace(/ - YouTube$/,''),ad?'':d&&d.author||'',v.currentTime,d&&d.isLive&&!ad||!isFinite(v.duration)?-1:v.duration,v.paused||v.ended?2:1]}catch(e){return null}})()";
+  private String songText = "\n"; private boolean songNew; private float songAt, songLen; private long songT; private volatile int songState;
+  // the letters the game can draw: accents come off, what is left over goes
+  static String plain(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD).replaceAll("[\u2018\u2019\u02bc]", "'").replaceAll("[\u201c\u201d]", "\"").replaceAll("[\u2010-\u2015\u2212]", "-").replaceAll("[\u00b7\u2022|]", "-").replace("\u00d8", "O").replace("\u00f8", "o").replace("\u00df", "ss").replace("\u0142", "l").replace("\u00e6", "ae").replaceAll("\\p{M}", "").replaceAll("[^ -~]+", " ").replaceAll(" +", " ").trim(); }
+  void listen() {
+    web.evaluateJavascript(SONG, r -> { try {
+      if (r == null || r.equals("null") || !live()) { songState = 0; idle++; if (how == POCKET && idle == REST) wake(); return; }
+      org.json.JSONArray a = new org.json.JSONArray(r); String t = plain(a.optString(0, "")), b = plain(a.optString(1, "")); if (!t.matches(".*[A-Za-z0-9].*")) t = "YouTube video"; String all = t + "\n" + b;
+      synchronized (this) { if (!all.equals(songText)) { songText = all; songNew = true; } songAt = (float) a.optDouble(2, 0); songLen = (float) a.optDouble(3, -1); songT = SystemClock.uptimeMillis(); songState = a.optInt(4, 0); }
+      if (songState == 1) idle = 0; else { idle++; if (how == POCKET && idle == REST) wake(); }
+    } catch (Exception e) { songState = 0; } });
+  }
+  /** For the game: fills in where the song is, how long it is, and 0 nothing, 1 playing, 2 paused. Returns its name and whose it is when they are new, else null. */
+  synchronized String song(float[] f) { f[0] = songAt + (songState == 1 ? (SystemClock.uptimeMillis() - songT) / 1000f : 0); f[1] = songLen; f[2] = songState; if (!songNew) return null; songNew = false; return songText; }
+  final Runnable tuner = new Runnable() { @Override public void run() { tune(); if (web != null && !broken && live()) listen(); main.postDelayed(this, 500); } };
 }

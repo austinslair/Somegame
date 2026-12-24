@@ -13,7 +13,8 @@
 | Hold it in both hands | put your other hand to its edge and hold grip too. Hands close together it stands upright, pull them apart and it lies on its side for films. Let go with either hand and the other keeps it |
 | Type with your thumbs | upright in both hands with the keyboard open: each stick moves a thumb over its half of the keys, the trigger of that hand presses. The keyboard opens when you tap a search box with a finger |
 | Phone louder or quieter | hold a trigger on the hand that holds the phone and push the right stick up or down (not while your thumbs are typing) |
-| Use your phone | touch the screen with the first finger of your other hand, no button needed. Tap the YouTube sign to open it; tap, drag to scroll, and type with the little keyboard to search. The arrow at the bottom left goes back, the bar in the middle goes home. In full screen, turn the phone on its side. Videos stop when you put it away. Needs internet; signing in to a Google account does not work in it |
+| Use your phone | touch the screen with the first finger of your other hand, no button needed. Tap the YouTube sign to open it; tap, drag to scroll, and type with the little keyboard to search. The arrow at the bottom left goes back, the bar in the middle goes home. In full screen, turn the phone on its side. Put it in your pocket and the video goes on playing, like music; the bar in the middle closes YouTube and stops it. Needs internet; signing in to a Google account does not work in it |
+| See what is playing | while a video plays, its name, how far it is and how long it is are in the top left of your display. Settings, Sound, "Show music" turns it off |
 | Hit and push things | your hands, open or as a fist |
 | Slide along a wall | in the air, lay a hand on it; it only slides, nothing holds you there and you keep all your speed. Squeeze grip while your hand is on the wall to brake and hold on. Shove to push off |
 | Slide on the floor | run, then crouch and put a hand on the ground; you keep your speed until you lift it |
@@ -38,7 +39,7 @@
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
-| Settings | press the menu button on the left controller, then press the board in front of you with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, places to go, your height, numbers. The menu button or the X shuts it |
+| Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, places to go, your height, numbers. The menu button or the X shuts it |
 | Hide or show the blue display in your mask | press the left stick |
 
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.

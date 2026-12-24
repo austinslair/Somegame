@@ -30,6 +30,7 @@ private:
   // what is open on the phone (0: nothing, 1: YouTube), and what passes between it and the page (the headset fills in page, tests can too)
  public:
   struct Tap { int kind; /* down, move, up, lost, back; 5 6: left and right thumb over a key, 7 8: pressing it, 12 13: letting go, 9: thumbs away; 10: how loud; 11: where the phone is, left to right and how near */ float x, y; }; std::vector<Tap> taps; int app = 0, page = 0, lie = 0; float appT = 0, pageT = 0, iconT = 0, tapH = 1; int tapOn = 0; bool tapBar = false, tapMove = false; V3 tapA, tapP; int holder() const { return phoneBy; } bool keys = false, playing = false;      // the keyboard is open; a video with sound is running
+  struct Song { std::string name, by; float at = 0, len = 0; int state = 0; /* 0 nothing, 1 playing, 2 paused */ } song; float songK = 0, songT = 9, songX = 0; std::string songWas;      // what the phone plays, for the display
   float loud = .6f; bool wide = false; int second() const { return phone2; } bool typing() const { return phone2 >= 0 && !wide && app == 1 && keys; }
  private:
   int phone2 = -1, wideTo = 1, volStep = 0, volSent = -1; V3 duoP; Q4 duoQ, duoF; float volT = 0, panX = 9, panD = 9; bool volOn = false; void duo(float dt); void leavePhone(int h); void phoneSticks(float dt); bool onPhone(int h) const { return phoneBy >= 0 && (phoneBy == h || phone2 == h); }
@@ -51,7 +52,7 @@ private: void events(); void webs(float dt); void hearing(float dt);
   Cord cord[2]; float lineAge[2] = {}; std::vector<V3> lastPts[2]; V3 lastN[2]; struct Cut { std::vector<V3> p, o; float t = 9, seg = 0; bool wall = true; V3 n, end, ev; }; Cut cuts[4]; int cutI = 0; Hold hold[2], strungH[12][2]; bool held[2] = {}; std::vector<V3> tailP[2], tailO[2]; float vyWas = 0, T0[2] = {}, tautT = 0, inT = 0; bool inside = false; int frame = 0; GLuint txProg = 0, txTex = 0, txVao = 0, txBuf = 0; float fpsShow = 72; float vig = 0;
   bool wasMenu = false, panels = false; float panelK = 0, calK = 0, frameK = 1, best = 0, speedShow = 0; void hudStep(float dt);      // the inside of the mask (hud.cpp)
   // the settings (settings.cpp)
-public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool rings = true, speed = false, fps = false; float shake = 1, light = 1, game = 1, wind = 1; } set;
-private: int tab = 0, setId[2] = {-1, -1}, setTick[2] = {}; bool setOn[2] = {}, setNear[2] = {}, sure = false; float setH[2] = {1, 1}; V3 setP, setAt, setSeen[2] = {{0, 0, 1}, {0, 0, 1}}; Q4 setQ, setR; std::vector<Item> items() const; void openSettings(bool on); void press(const Item& i, float x); void pokeSettings(float dt); void drawSettings(Ink& k) const; void applySet(); void saveSet(); void loadSet();
+public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rings = true, speed = false, fps = false; float shake = 1, light = 1, game = 1, wind = 1; } set;
+private: int tab = 0, setId[2] = {-1, -1}, setTick[2] = {}; bool setOn[2] = {}, setNear[2] = {}, sure = false; float setH[2] = {1, 1}; V3 hudP, hudAt, setAt; float setS = 1; V3 setSeen[2] = {{0, 0, 1}, {0, 0, 1}}; Q4 hudQ, hudR; std::vector<Item> items() const; void openSettings(bool on); void press(const Item& i, float x); void pokeSettings(float dt); void drawSettings(Ink& k) const; void applySet(); void saveSet(); void loadSet();
 public: void drawHud(int eye);
 };

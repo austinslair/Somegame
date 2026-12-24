@@ -9,7 +9,8 @@ public final class Main extends NativeActivity {
   public void pageOpen(int tex, int w, int h) { web.open(tex, w, h); }
   public int pageFrame(float[] m) { int s = web.frame(); if ((s & 16) != 0) web.st.getTransformMatrix(m); return s; }
   public void pageTouch(int kind, float x, float y) { web.touch(kind, x, y); }
-  public void pageShow(boolean on) { web.show(on); }
+  public void pageShow(int how) { web.show(how); }
+  public String pageSong(float[] f) { return web.song(f); }
   public void pageTurn(int d) { web.turn(d); }
   @Override protected void onPause() { super.onPause(); web.awake(false); }
   @Override protected void onResume() { super.onResume(); web.awake(true); }
