@@ -2,7 +2,7 @@
 """Sculpts Gannet, the player's body, and writes model/gannet.bin. Run it after changing anything here: sculpt.py [output]
 Muscles are soft blobs melted together (a distance field); that is turned into a mesh, thinned out, coloured and tied to the bones that body.cpp moves.
 The model faces +z with y up, feet at y = -.013, and stands with its arms held away from its sides."""
-import sys, os, numpy as np
+import sys, os, re, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from skimage.measure import marching_cubes
 from scipy.spatial import cKDTree
@@ -39,7 +39,9 @@ def arm(p):
     q = into(Marm, p) / V(1.08, 1, 1.09); d = stack(.035, cone(q, (0, -.01, 0), (0, -.27, 0), .040, .034), blob(q, (-.003, -.165, .021), (.035, .078, .035)), blob(q, (.010, -.135, -.022), (.031, .090, .031)), blob(q, (-.014, -.150, -.020), (.028, .092, .029)))
     delt = stack(.022, blob(q, (.016, -.046, .002), (.050, .086, .048)), blob(q, (.004, -.048, .030), (.036, .070, .030)), blob(q, (.004, -.050, -.030), (.036, .070, .030))); return melt(d, delt, .014)
 def fore(p):
-    q = into(Mfore, p); g = np.interp(-q[..., 1], [0, .06, .17, L2], [1.05, 1.06, 1.00, .97]).astype(np.float32); q = np.stack([q[..., 0] / g, q[..., 1], q[..., 2] / g], -1); return stack(.03, cone(q, (0, .015, 0), (0, -.10, 0), .035, .033), cone(q, (0, -.09, 0), (0, -L2 - .02, 0), .033, .0160, (.90, 1, 1.18)), blob(q, (.018, -.050, .012), (.024, .085, .027)), blob(q, (-.015, -.068, .002), (.024, .080, .029)), blob(q, (.004, -.075, -.018), (.024, .085, .020)), blob(q, (0, .004, -.022), (.018, .024, .016)))
+    q = into(Mfore, p); k = sm(-L2 + .090, -L2 + .060, q[..., 1]); d = forearm(q); return d * (1 - k) + (cone(into(Mhand, p), (0, .001, .066), (0, .001, .166), .0205, .0244, (1.17, .90, 1)) + .0005) * k      # under the glove the arm has the glove's own shape, half a millimetre in: no lip where it ends
+def forearm(q):
+    g = np.interp(-q[..., 1], [0, .06, .17, L2], [1.05, 1.06, 1.00, .97]).astype(np.float32); q = np.stack([q[..., 0] / g, q[..., 1], q[..., 2] / g], -1); return stack(.03, cone(q, (0, .015, 0), (0, -.10, 0), .035, .033), cone(q, (0, -.09, 0), (0, -L2 - .02, 0), .033, .0160, (.90, 1, 1.18)), blob(q, (.018, -.050, .012), (.024, .085, .027)), blob(q, (-.015, -.068, .002), (.024, .080, .029)), blob(q, (.004, -.075, -.018), (.024, .085, .020)), blob(q, (0, .004, -.022), (.018, .024, .016)))
 side = lambda f: lambda p: f(np.concatenate([np.abs(p[..., :1]), p[..., 1:]], -1))
 def torso(p):
     p = p / np.stack([np.interp(p[..., 1], [1.0, 1.15, 1.32, 1.45, 1.5], [1.02, 1.00, 1.09, 1.10, 1.0]).astype(np.float32)] + [np.ones(p.shape[:-1], np.float32)] * 2, -1)
@@ -170,15 +172,26 @@ def suit(p, n):
     c = np.where((y > np.where(z < -.02, 1.602, 1.532)) | ((z > .032) & (y > 1.514)), 3, np.where(y < .5, 2, np.where((inarm > .5), 1, 0))); return U, W, N, c, red
 CAP = .40                                                                           # how much of the bend of the shoulder its cap takes
 def bones(p, t):                                                                    # 0 hips 1 chest 2,3 arms 4,5 forearms (wrist end) 6,7 thighs 8,9 shins 10,11 feet 12 head 13,14 elbow end 15,16 middle of the forearm
-    B = np.zeros((len(p), 23)); y, z = p[:, 1], p[:, 2]; q, a, rr = armchart(p); R = p[:, 0] > 0; arm_ = np.where((a > .14) & (rr < .11), 1, np.clip((a + .105) / .205, 0, 1) * sm(.190, .070, rr)) * (y > .8); fo = sm(L1 - .035, L1 + .035, a); f = np.clip((a - L1) / L2, 0, 1); mid = np.clip(1 - np.abs(f - .5) / .42, 0, 1); end = np.clip((f - .5) / .42, 0, 1); el = np.clip(1 - mid - end, 0, 1)
+    B = np.zeros((len(p), 23)); y, z = p[:, 1], p[:, 2]; q, a, rr = armchart(p); R = p[:, 0] > 0; arm_ = np.where((a > .14) & (rr < .11), 1, np.clip((a + .105) / .205, 0, 1) * sm(.190, .070, rr)) * (y > .8); fo = sm(L1 - .035, L1 + .035, a); f = np.clip((a - L1) / L2, 0, 1); mid = np.clip(1 - np.where(f > .5, (f - .5) / .25, (.5 - f) / .42), 0, 1); end = np.clip((f - .5) / .25, 0, 1); el = np.clip(1 - mid - end, 0, 1)
     g = np.clip((a - .05) / (L1 - .07), 0, 1); half = np.clip(1 - np.abs(g - .5) / .5, 0, 1); tip = np.clip((g - .5) / .5, 0, 1); root = 1 - half - tip                    # the upper arm: 2,3 its shoulder end, 17,18 the middle, 19,20 the elbow end, 21,22 the shoulder cap
     hd = np.maximum(sm(1.478, 1.575, y), sm(.015, .04, z) * sm(1.51, 1.535, y)); ch = sm(1.0, 1.17, y); lg = sm(.975, .835, y + .25 * np.maximum(-z - .03, 0)); kn = sm(.485 + .05, .485 - .05, y); an = np.maximum(sm(.115, .055, y), sm(.045, .07, z) * (y < .12)); r = sm(-.022, .022, p[:, 0])
     core = CAP * np.maximum(1 - 2 * arm_, 0) + (1 - CAP) * (1 - arm_); B[:, 12] = core * hd; B[:, 1] = core * (1 - hd) * ch; low = core * (1 - hd) * (1 - ch); B[:, 0] = low * (1 - lg)
     for i, m in ((0, 1 - r), (1, r)): B[:, 6 + i] = low * lg * m * (1 - kn); B[:, 8 + i] = low * lg * m * kn * (1 - an); B[:, 10 + i] = low * lg * m * kn * an
     for i, m in ((0, ~R), (1, R)): up = (1 - fo) * m; cap = CAP * np.clip(1 - np.abs(2 * arm_ - 1), 0, 1); whole = CAP * np.maximum(2 * arm_ - 1, 0) + (1 - CAP) * arm_; B[:, 21 + i] = up * cap; B[:, 2 + i] = up * whole * root; B[:, 17 + i] = up * whole * half; B[:, 19 + i] = up * whole * tip; B[:, 13 + i] = arm_ * m * fo * el; B[:, 15 + i] = arm_ * m * fo * mid; B[:, 4 + i] = arm_ * m * fo * end
     B = smooth(t, B, 14); o = np.argsort(-B, 1)[:, :4]; w = np.take_along_axis(B, o, 1); return o.astype(np.int8), w / w.sum(1, keepdims=True)
-def cut(t, c, U, W, N):                                                             # one chart for each triangle; corners are doubled where charts meet and where a chart closes on itself
-    ct = np.sort(c[t], 1)[:, 1]; u = U[ct[:, None], t]; far = (u.max(1) - u.min(1)) > N[ct] / 2; up = (far[:, None] & (u < 0)).astype(int); key = t.astype(np.int64) * 16 + ct[:, None] * 2 + up; k, inv = np.unique(key.ravel(), return_inverse=True); vi, ci, w = k // 16, (k % 16) // 2, k % 2
+def split(v, t, n, d):                                                              # new corners exactly where the field d crosses nought, so a border between two charts is a clean line
+    d = np.where(np.abs(d) < .00006, 0, d); e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); e = np.unique(e[d[e[:, 0]] * d[e[:, 1]] < 0], axis=0); k = (d[e[:, 0]] / (d[e[:, 0]] - d[e[:, 1]]))[:, None]
+    at = {(a, b): len(v) + i for i, (a, b) in enumerate(e.tolist())}; mid = lambda a, b: at.get((min(a, b), max(a, b))); out = []
+    for a, b, c in t.tolist():
+        m = [mid(a, b), mid(b, c), mid(c, a)]; hit = [i for i in range(3) if m[i] is not None]
+        if not hit: out.append((a, b, c)); continue
+        if len(hit) == 1:
+            i = hit[0]; T = (a, b, c); p, q, o = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; out += [(p, m[i], o), (m[i], q, o)]
+        else:
+            i = ({0, 1, 2} - set(hit)).pop(); T = (a, b, c); p, q, o = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; x, y = m[(i + 1) % 3], m[(i + 2) % 3]; out += [(p, q, x), (p, x, y), (y, x, o)]
+    return np.vstack([v, v[e[:, 0]] * (1 - k) + v[e[:, 1]] * k]).astype(np.float32), np.array(out, np.int32), norm(np.vstack([n, n[e[:, 0]] * (1 - k) + n[e[:, 1]] * k])).astype(np.float32), np.concatenate([d, np.zeros(len(e))])
+def cut(t, c, U, W, N, ct=None):                                                             # one chart for each triangle; corners are doubled where charts meet and where a chart closes on itself
+    ct = np.sort(c[t], 1)[:, 1] if ct is None else ct; u = U[ct[:, None], t]; far = (u.max(1) - u.min(1)) > N[ct] / 2; up = (far[:, None] & (u < 0)).astype(int); key = t.astype(np.int64) * 16 + ct[:, None] * 2 + up; k, inv = np.unique(key.ravel(), return_inverse=True); vi, ci, w = k // 16, (k % 16) // 2, k % 2
     return vi, inv.reshape(-1, 3).astype(np.uint16), U[ci, vi] + w * N[ci], W[ci, vi]
 i8 = lambda a: np.clip(np.round(a * 127), -127, 127).astype(np.int8)
 half = lambda a: a.astype(np.float16)
@@ -186,7 +199,9 @@ def pack(*c): n = len(c[0]); return np.hstack([np.frombuffer(np.ascontiguousarra
 z4 = lambda n: np.hstack([i8(n), np.zeros((len(n), 1), np.int8)])
 kind = lambda n, k: np.tile(np.array([k, 0, 0, 0], np.int8), (n, 1))
 def make_body():
-    B = side(body); v, t, n = mesh(B, (-.66, -.03, -.18), (.66, 1.83, .24), .0055, 33000); a = shade(B, v, n) ** 1.35 * np.clip(.5 + .5 * shade(B, v, n, .4), 0, 1); U, W, N, c, red = suit(v, n); I, w = bones(v, t); vi, tt, u, vv = cut(t, c, U, W, N)
+    B = side(body); v, t, n = mesh(B, (-.66, -.03, -.18), (.66, 1.83, .24), .0055, 33000); a = shade(B, v, n) ** 1.35 * np.clip(.5 + .5 * shade(B, v, n, .4), 0, 1); k = sm(.185, .105, np.linalg.norm(np.abs(v) * V(1, 1, 0) - V(.150, 1.375, 0), axis=1)); a = a + (np.maximum(a, .92) - a) * k;          # the crease of the shoulder opens when an arm goes up: no deep shadow painted into it
+    n = norm(n + (norm(smooth(t, n, 24)) - n) * k[:, None]).astype(np.float32)
+    U, W, N, c, red = suit(v, n); I, w = bones(v, t); vi, tt, u, vv = cut(t, c, U, W, N)
     parts = [(v[vi], n[vi], u, vv, red[vi], a[vi], np.zeros(len(vi)), I[vi], w[vi], tt)]
     for f, lo, hi, h, keep, k, b in ((lens, (-.10, 1.57, -.05), (.10, 1.75, .145), .0011, 1500, 1, 12), (rim, (-.10, 1.57, -.05), (.10, 1.75, .145), .0009, 3400, 2, 12), (mark, (-.07, 1.23, .0), (.07, 1.415, .17), .0008, 6400, 2, 1)):
         v, t, n = mesh(f, lo, hi, h, keep)
@@ -199,15 +214,30 @@ def make_body():
     data, nv = pack(C[0].astype(np.float32), z4(C[1]), np.stack([C[2], C[3]], 1).astype(np.float32), half(np.stack([C[4], C[5]], 1)), np.stack([C[6]] + [C[6] * 0] * 3, 1).astype(np.int8), C[7], i8(C[8])); assert nv < 65536
     UN = [frame(np.eye(3), (0, .95, 0)), frame(np.eye(3), (0, 1.07, 0))]; mir = np.diag([-1., 1, 1, 1]); L = lambda M: mir @ M @ mir; two = lambda M: [L(M), M]; UN += two(Marm) + two(Mfore) + two(Mleg) + two(Mshin) + two(Mfoot) + [frame(np.eye(3), (0, 1.475, -.006))] + two(Mfore) + two(Mfore) + two(Marm) * 3
     return data, nv, low.astype(np.uint16), up.astype(np.uint16), np.stack([np.linalg.inv(m).T for m in UN]).astype(np.float32)
+def roots(v):                                                                       # how far past the root of its finger each spot is: at nought a ring of web runs round the finger, and the lines of finger and palm end on it
+    L = [into(fingers[f], v) for f in range(5)]; ring = lambda f, z, r, k: melt(-L[f][:, 2] - z, r - np.hypot(L[f][:, 0], L[f][:, 1]), k); return np.stack([ring(f, .0125, FR[f][0] * 1.7, .002) for f in range(4)] + [ring(4, .0270, .0235, .012)]).max(0)      # past the part that stretches when the finger bends
+def stretch(v, t, g, w):                                                              # how far the skin is pulled out when the hand is a fist, 0 none .. 1 a lot: the web fades there
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/game.cpp')).read(); num = lambda x: float(x.split('*')[0].strip().rstrip('f')); x, y, z, s = [num(k) for k in re.search(r'Q4 over\{([^}]*)\}', src)[1].split(',')]; thumb, tight = [float(k) for k in re.search(r'THUMB = ([\d.]+)f, TIGHT = ([\d.]+)f', src).groups()]
+    over = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * s), 2 * (x * z + y * s)], [2 * (x * y + z * s), 1 - 2 * (x * x + z * z), 2 * (y * z - x * s)], [2 * (x * z - y * s), 2 * (y * z + x * s), 1 - 2 * (x * x + y * y)]]); o = v.astype(float).copy()
+    for f in range(5):
+        p = into(fingers[f], v).astype(float); z0 = p[:, 2].copy(); M = over if f == 4 else fingers[f][:3, :3]
+        for at, k in ((FL[f][0] + FL[f][1], .34 if f == 4 else 1.10), (FL[f][0], .75 if f == 4 else 1.65), (0, .45 if f == 4 else 1.58)):
+            a = k * (thumb if f == 4 else tight) * sm(at - .0065, at + .0065, -z0); c, n = np.cos(a), np.sin(a); Z = p[:, 2] + at; Y = p[:, 1].copy(); p[:, 1] = c * Y + n * Z; p[:, 2] = -n * Y + c * Z - at
+        m = g == f; o[m] = v[m] + ((p @ M.T + FB[f])[m] - v[m]) * w[m][:, None]
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); k = L(o) / np.maximum(L(v), .0004); m = np.ones(len(v)); np.maximum.at(m, e[:, 0], k); np.maximum.at(m, e[:, 1], k); m = sm(1.6, 2.4, m) * sm(.052, .036, np.linalg.norm(v - V(-.036, -.006, -.018), axis=1)); return np.clip(smooth(t, m[:, None], 4)[:, 0] * 1.6, 0, 1)      # only the web between thumb and hand
 def make_hand():
-    v, t, n = mesh(hand, (-.120, -.06, -.17), (.07, .05, .118), .0012, 11500); a = shade(hand, v, n, .3); t = t[(v[t][:, :, 2] < .1165).all(1)]; F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]; H = palm(v); W5 = np.zeros((len(v), 5))
+    v, t, n = mesh(hand, (-.120, -.06, -.17), (.07, .05, .118), .0012, 11500); v, t, n, e = split(v, t, n, v[:, 2].astype(float) - .1160); t = t[e[t].sum(1) < 0]; rd = roots(v); v, t, n, rd = split(v, t, n, rd); a = shade(hand, v, n, .3); F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]; H = palm(v); W5 = np.zeros((len(v), 5))
     for f in range(5): q = L[f]; r = np.hypot(q[:, 0], q[:, 1]); near = (F[:, f] <= np.delete(F, f, 1).min(1)); W5[:, f] = near * sm(.010 if f < 4 else .012, -.010, q[:, 2]) * sm(FR[f][0] * 2.3, FR[f][0] * 1.35, r) * np.where(q[:, 2] < -.012, 1, 1)
-    W5 = smooth(t, W5, 3); g = W5.argmax(1); w = np.clip(W5.max(1), 0, 1); q = np.stack(L)[g, np.arange(len(v))]; nq = np.stack([n @ fingers[f][:3, :3] for f in range(5)])[g, np.arange(len(v))]
-    U = np.zeros((6, len(v))); W = np.zeros((6, len(v))); N = np.array([8] + [4] * 5); U[0] = np.arctan2(v[:, 0], v[:, 1] - .001) / 2 / np.pi * 8 - .281; W[0] = (.317 - v[:, 2]) / .050 + .45 + np.maximum(.062 - v[:, 2], 0) / .060
-    for f in range(5): U[1 + f] = np.arctan2(L[f][:, 0], L[f][:, 1]) / 2 / np.pi * 4; W[1 + f] = L[f][:, 2] / FL[f].sum() * [4.5, 5.5, 4.5, 3.5, 4.5][f]          # a whole number and a half of rings, so none lands on the tip
-    c = np.where((w > .55) & (q[:, 2] < -.002), 1 + g, 0); vi, tt, u, vv = cut(t, c, U, W, N); hem = np.full(len(v), .05); out = []
+    q = L[4]; T = sm(-.006, .007, F[:, :4].min(1) - F[:, 4]) * sm(.016, -.016, q[:, 2]) * sm(.044, .018, np.hypot(q[:, 0], q[:, 1])); W5[:, 4] = 0; W5 = smooth(t, W5, 3); W5[:, :4] *= (1 - sm(.15, .8, T))[:, None]; W5[:, 4] = T; W5[:, 4] = smooth(t, W5[:, 4:], 4)[:, 0]
+    g = W5.argmax(1); w = np.clip(W5.max(1) - np.where(g == 4, W5[:, :4].max(1), W5[:, 4]), 0, 1);         # the skin between thumb and hand is handed over bit by bit, so it never tears
+   
+    q = np.stack(L)[g, np.arange(len(v))]; nq = np.stack([n @ fingers[f][:3, :3] for f in range(5)])[g, np.arange(len(v))]
+    U = np.zeros((6, len(v))); W = np.zeros((6, len(v))); N = np.array([8] + [4] * 5); U[0] = np.arctan2(v[:, 0], v[:, 1] - .001) / 2 / np.pi * 8 + .281; W[0] = (.308 - v[:, 2]) / .050 + .45 + np.maximum(.062 - v[:, 2], 0) / .060
+    for f in range(5): U[1 + f] = np.arctan2(L[f][:, 0], L[f][:, 1]) / 2 / np.pi * 4; W[1 + f] = (L[f][:, 2] + (.0125 if f < 4 else .0270)) / (FL[f].sum() - (.0145 if f < 4 else .0290)) * [3.6, 4.6, 3.6, 2.6, 2.6][f]          # a whole number and a half of rings, so none lands on the tip
+    G = F.argmin(1); m = rd[t].sum(1) > 0; ct = np.where(m, 1 + np.sort(G[t], 1)[:, 1], 0); vi, tt, u, vv = cut(t, None, U, W, N, ct); hem = np.clip(np.minimum(np.abs(rd), np.maximum(.1160 - v[:, 2], 0)) * 1.3, 0, .05); out = []
+    pull = np.zeros((len(vi), 4), np.int8); pull[:, 0] = -np.round(100 * stretch(v, t, g, w)[vi]); print('stretched skin', round(float((pull[:, 0] < -50).mean()), 3))
     for s in (-1, 1):
-        m = V(s, 1, 1); data, nv = pack((v[vi] * m).astype(np.float32), z4(n[vi] * m), np.stack([u * s, vv], 1).astype(np.float32), half(np.stack([hem[vi], a[vi]], 1)), kind(len(vi), 0), (q[vi] * m).astype(np.float32), z4(nq[vi] * m), half(np.stack([g[vi].astype(float), w[vi]], 1))); out.append((data, nv, tt if s > 0 else tt[:, ::-1]))
+        m = V(s, 1, 1); data, nv = pack((v[vi] * m).astype(np.float32), z4(n[vi] * m), np.stack([u * s, vv], 1).astype(np.float32), half(np.stack([hem[vi], a[vi]], 1)), pull, (q[vi] * m).astype(np.float32), z4(nq[vi] * m), half(np.stack([g[vi].astype(float), w[vi]], 1))); out.append((data, nv, tt if s > 0 else tt[:, ::-1]))
     return out
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

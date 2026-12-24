@@ -12,15 +12,15 @@ static const char* HANDV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2
 #OUT
 void bend(inout vec3 p,inout vec3 n,float at,float z,float a){a*=smoothstep(at-.0065,at+.0065,-z);float c=cos(a),s=sin(a);p.z+=at;p.yz=vec2(c*p.y+s*p.z,-s*p.y+c*p.z);p.z-=at;n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z);}
 void main(){vec3 q=position,n=normal;{float w=smoothstep(.026,.09,q.z);vec4 r=normalize(mix(vec4(0.,0.,0.,1.),uWrist,w));vec3 c=vec3(0.,.001,.062);q-=c;q+=2.*cross(r.xyz,cross(r.xyz,q)+r.w*q);q+=c;n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);}
-if(fing.y>.004){int f=int(fing.x+.5);bool th=f==4;float k=uCurl[f],z=fpos.z;vec3 L=fL[f],p=fpos,m=fnor;bend(p,m,L.x+L.y,z,k*(th?.34:1.15));bend(p,m,L.x,z,k*(th?.75:1.65));bend(p,m,0.,z,k*(th?.45:1.4));q=mix(q,fM[f]*p+fB[f],fing.y);n=mix(n,fM[f]*m,fing.y);}
-done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);})";
+if(fing.y>.004){int f=int(fing.x+.5);bool th=f==4;float k=uCurl[f],z=fpos.z;vec3 L=fL[f],p=fpos,m=fnor;bend(p,m,L.x+L.y,z,k*(th?.34:1.10));bend(p,m,L.x,z,k*(th?.75:1.65));bend(p,m,0.,z,k*(th?.45:1.58));q=mix(q,fM[f]*p+fB[f],fing.y);n=mix(n,fM[f]*m,fing.y);}
+done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);vK=slot*.01*smoothstep(.65,1.1,uCurl[4]);})";
 // red with thin black web lines, dark satin blue without. vU: which line you are between (round, along), how far inside the red, how open to the sky
 static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;
 // a line at every whole x, as wide as w pixels of its own: the same thickness wherever the web is drawn wide or narrow
 float ln(float x,float px){float f=fwidth(x),w=min(px*f,.24),a=max(w,f*.75),d=abs(fract(x+.5)-.5);return mix(smoothstep(a+f*.6,a-f*.6,d)*min(1.,w/a),2.*w,smoothstep(.35,.8,f));}
 void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP);float ao=vU.w,d=max(dot(n,uSun),0.)*vS,fr=1.-max(dot(n,v),0.),e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
-float red=smoothstep(-e,e,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,edge=smoothstep(.0011+e,.0011-e,abs(vU.z));
-vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);float gl=mix(.26,.075,red);
+float red=smoothstep(-2.*e,0.,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,show=1.+min(vK,0.),edge=smoothstep(.7,-.7,abs(vU.z)/(fwidth(vU.z)+1e-6)-px*1.15);
+vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*show*.9),red);c=mix(c,vec3(.010),edge*show);float gl=mix(.26,.075,red);
 if(vK>1.5){c=vec3(.011);gl=.22;}else if(vK>.5){c=vec3(.25,.265,.28);gl=.5;}
 fr*=fr;vec3 h=normalize(v+uSun),r=reflect(-v,n);float s=max(dot(n,h),0.);s*=s;s*=s;s*=s;
 c*=(mix(uBounce,uAmb,n.y*.5+.5)*1.15)*ao+uSunCol*d*mix(ao,1.,.5);

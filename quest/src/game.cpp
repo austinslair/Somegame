@@ -3,7 +3,7 @@
 #include "suit.h"
 #include <cstdio>
 constexpr float FL[5][3] = {{.044f, .027f, .022f}, {.048f, .031f, .023f}, {.045f, .029f, .022f}, {.036f, .022f, .020f}, {.037f, .032f, .025f}}, FT[5] = {.0108f, .0112f, .0107f, .0095f, .0136f}, FB[5][3] = {{-.0345f, .001f, -.043f}, {-.0115f, .0035f, -.047f}, {.0115f, .002f, -.045f}, {.0335f, -.002f, -.038f}, {-.0300f, -.0160f, .016f}}, FY[5] = {.085f, .02f, -.045f, -.13f, .52f}, FR[5] = {0, 0, 0, 0, -.85f};
-constexpr float THUMB = 1.284f, TIGHT = 0.965f, PALM1 = .0215f;
+constexpr float THUMB = 1.625f, TIGHT = 1.062f, PALM1 = .0215f;
 static const V3 X1{1, 0, 0}, Y1{0, 1, 0}, Z1{0, 0, 1}, FWD{0, 0, -1};
 static Q4 yxz(float x, float y, float z) { return Q4::axis(Y1, y) * Q4::axis(X1, x) * Q4::axis(Z1, z); }
 
@@ -40,7 +40,7 @@ static void drawWeb(World& w, Obj* o, std::vector<V3> pts, float width, float lo
 }
 
 // the thumb: beside the hand, or laid over the fingers of a fist
-static void thumbOver(Mat& m, float k, float s) { Q4 over{-0.0650f, 0.5843f * s, 0.4295f * s, 0.6855f}, o = slerp(yxz(0, FY[4] * s, -FR[4] * s), over, k); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++) fm[36 + c * 3 + i] = r.m[c * 4 + i]; }
+static void thumbOver(Mat& m, float k, float s) { Q4 over{0.0387f, 0.7248f * s, 0.3882f * s, 0.5678f}, o = slerp(yxz(0, FY[4] * s, -FR[4] * s), over, k); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++) fm[36 + c * 3 + i] = r.m[c * 4 + i]; }
 
 // where each finger grows from, how long it is and which way it lies: as sculpted
 static void fingersIn(Mat& m, float s) { Uni *B = m.get("fB"), *L = m.get("fL"), *M = m.get("fM"); if (B && L && M) for (int f = 0; f < 5; f++) { M4 r = M4::trs({}, yxz(0, FY[f] * s, -FR[f] * s)); for (int i = 0; i < 3; i++) { B->v[f * 3 + i] = FB[f][i] * (i ? 1 : s); L->v[f * 3 + i] = FL[f][i]; for (int c = 0; c < 3; c++) M->v[f * 9 + c * 3 + i] = r.m[c * 4 + i]; } } }
@@ -75,7 +75,7 @@ static void seat(const Grip& k, V3 fwd, float side, V3& pos, Q4& rot) {
   else if (k.k == Grip::bar) { X = k.dir; if (X.x * side < 0 && std::fabs(X.x) > .3f) X = -X; Y = norm(k.n - X * dot(k.n, X)); Z = cross(X, Y); if (k.hang ? Z.y > 0 : dot(Z, fwd) > 0) { X = -X; Z = -Z; } pos = k.p + Y * (.014f + (k.rad ? k.rad : .016f)) + Z * .03f; }
   else { Y = k.n; Z = fwd - Y * dot(fwd, Y); if (dot(Z, Z) < .06f) Z = Y1 - Y * Y.y; if (dot(Z, Z) < .01f) Z = fwd; Z = -norm(Z); pos = k.p + Y * .034f; } X = norm(cross(Y, Z)); Z = norm(cross(X, Y)); rot = Q4::basis(X, Y, Z);
 }
-static V3 fingerPoint(int f, float u, float k, float s) { bool th = f == 4; const float* L = FL[f]; float z = (L[0] + L[1] + L[2]) * u; V3 q{0, -FT[f] * .75f, -z}; auto bend = [&](float at, float a) { float c = std::cos(a), n = std::sin(a), Z = q.z + at, y = q.y; q.y = c * y + n * Z; q.z = -n * y + c * Z - at; }; if (z > L[0] + L[1]) bend(L[0] + L[1], k * (th ? .34f : 1.15f)); if (z > L[0]) bend(L[0], k * (th ? .75f : 1.65f)); bend(0, k * (th ? .45f : 1.4f)); return yxz(0, FY[f] * s, -FR[f] * s) * q + V3{FB[f][0] * s, FB[f][1], FB[f][2]}; }
+static V3 fingerPoint(int f, float u, float k, float s) { bool th = f == 4; const float* L = FL[f]; float z = (L[0] + L[1] + L[2]) * u; V3 q{0, -FT[f] * .75f, -z}; auto bend = [&](float at, float a) { float c = std::cos(a), n = std::sin(a), Z = q.z + at, y = q.y; q.y = c * y + n * Z; q.z = -n * y + c * Z - at; }; if (z > L[0] + L[1]) bend(L[0] + L[1], k * (th ? .34f : 1.10f)); if (z > L[0]) bend(L[0], k * (th ? .75f : 1.65f)); bend(0, k * (th ? .45f : 1.58f)); return yxz(0, FY[f] * s, -FR[f] * s) * q + V3{FB[f][0] * s, FB[f][1], FB[f][2]}; }
 static V3 fistHole() { static V3 r; if (r.y == 0) { int n = 0; for (int f : {1, 2}) for (float s : {1.f, -1.f}) for (int k = 0; k <= 10; k++) { V3 t = fingerPoint(f, k / 10.f, .97f, s); r.y += t.y; r.z += t.z; n++; } r = r / (float)n; r.x = 0; } return r; }
 void Game::take(int h) {
   HandS& H = hs[h]; int o = 1 - h; Line& l = p.lines[o]; if (l.on && in.h[o].ok) { V3 A = p.pos + hs[o].off, D = l.a - A, x = p.pos + H.off - A; float n = std::max(len(D), 1e-4f), t = dot(x, D) / n, d = len(x - D / n * t); if (t > .02f && t < 2.3f && d < (p.lines[h].on ? .22f : p.grounded ? .3f : .42f)) { H.haul = o; H.bite = 0; H.cocked = true; p.grasp(o, h, t); return; } }
@@ -119,8 +119,8 @@ void Game::after(float dt) {
 // your own body under your head, and each glove bent at the wrist so its cuff runs on down the sleeve
 void Game::dress(float dt) {
   { bool near = len(head() - V3{2, 1, 20.5f}) < 70; for (auto* o : still0) o->on = near; }
-  Figure::HandAt H[2]; for (int h = 0; h < 2; h++) if (in.h[h].ok) H[h] = {true, hs[h].at + hs[h].rot * V3{0, .001f, .062f}, hs[h].rot}; V3 root = rigP + q * V3{in.p.x, 0, in.p.z}; root.y += p.step; me.update(w, dt, p, city, root, head(), q * in.q, wallQ, len(spin), turn, H, time, inside);
-  for (int h = 0; h < 2; h++) if (in.h[h].ok) { V3 a = norm(hs[h].rot.inv() * (me.cuffOf(h) - hs[h].at) - V3{0, .001f, .062f}); if (a.z < -.25f) { a.z = -.25f; a = norm(a); } Q4 Q = Q4::between(Z1, a); Mat& m = w.mats[glove[h]->mat]; m.set("uWrist", {Q.x, Q.y, Q.z, Q.w}); hs[h].wrist = Q; }
+  Figure::HandAt H[2]; for (int h = 0; h < 2; h++) if (in.h[h].ok) H[h] = {true, hs[h].at + hs[h].worn * V3{0, .001f, .062f}, hs[h].worn}; V3 root = rigP + q * V3{in.p.x, 0, in.p.z}; root.y += p.step; me.update(w, dt, p, city, root, head(), q * in.q, wallQ, len(spin), turn, H, time, inside);
+  for (int h = 0; h < 2; h++) if (in.h[h].ok) { V3 a = norm(hs[h].worn.inv() * (me.cuffOf(h) - hs[h].at) - V3{0, .001f, .062f}); if (a.z < -.25f) { a.z = -.25f; a = norm(a); } Q4 Q = Q4::between(Z1, a); Mat& m = w.mats[glove[h]->mat]; m.set("uWrist", {Q.x, Q.y, Q.z, Q.w}); hs[h].wrist = Q; }
 }
 // The hand you see: solid, so it stops at walls, lays its palm on them, and closes round what it holds
 void Game::pose(int h, float dt) {
@@ -145,7 +145,7 @@ void Game::pose(int h, float dt) {
   { // the hand that shoots: first and little finger out, thumb out, the middle two pressed to the palm. Held for a moment, then the hand closes on the line
     bool shoot = !fist && !H.climb && !H.hold && !H.fix && !tc && (H.kick > .05f || (l.on && lineAge[h] < .55f)); H.pose += ((shoot ? 1 : 0) - H.pose) * std::min(1.f, dt * (shoot ? 40 : 9)); if (fist || H.climb || H.hold || H.fix) H.pose = 0; static const float P[5] = {.03f, 1.04f, 1.08f, .06f, .0f}; if (H.pose > .01f) for (int f = 0; f < 5; f++) u[f] += (P[f] - u[f]) * H.pose; }
   { float want1 = fist ? 1 : H.pose > .3f || H.climb || H.hold || H.fix || l.on || tc ? 0 : std::min(tr, gr) > .6f ? 1 : 0; H.over += (want1 - H.over) * std::min(1.f, dt * 14); thumbOver(m, H.over, s); if (!fist) { for (int f = 0; f < 5; f++) u[f] += ((f == 4 ? THUMB : TIGHT) - u[f]) * H.over; } } m.dirty = true;
-  if (tc && !H.touched) { float v = std::min(1.f, len(H.w) / 3); hap(h, .15f + v * .6f, 25); if (v > .25f) snd.play("grab", .26f); } H.touched = tc; H.tp = T; H.tn = touch; knock(h, T, u.data()); glove[h]->on = true; glove[h]->model = M4::trs(T, Qd);
+  if (tc && !H.touched) { float v = std::min(1.f, len(H.w) / 3); hap(h, .15f + v * .6f, 25); if (v > .25f) snd.play("grab", .26f); } H.touched = tc; H.tp = T; H.tn = touch; knock(h, T, u.data()); glove[h]->on = true; glove[h]->model = M4::trs(T, Qd); H.worn = Qd;
 }
 
 // ------------------------------------------------------------------ webs in the air
