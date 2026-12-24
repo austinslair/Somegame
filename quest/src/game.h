@@ -23,7 +23,7 @@ struct Game {
   void calibrate(); int calib = 0; float guess = 0, own[3] = {};   // your own measures: eye height, shoulders below that, hand to hand
   void look(V3 at, V3 to);               // tests only: stand the camera somewhere
 private:
-  std::vector<Obj*> still0; HandS hs[2]; float turn = 0, snap = 0; bool flip = false, wound0 = false, hasHead = false; Q4 wallQ, free; V3 spin, pivot, slide, eyeW, lastHead, went; float strain = 0, strain0 = 0, curl = 0; int stood = 0; float sx = 0, sy = 0, pace = 0; int foot = 0; float walk = 0;
+  std::vector<Obj*> still0; HandS hs[2]; float turn = 0, snap = 0; int zipView = 0; void level(); void zipGo(float dt); bool flip = false, wound0 = false, hasHead = false; Q4 wallQ, free; V3 spin, pivot, slide, eyeW, lastHead, went; float strain = 0, strain0 = 0, curl = 0; int stood = 0; float sx = 0, sy = 0, pace = 0; int foot = 0; float walk = 0;
   void controls(float dt, In& i); void after(float dt); void pose(int h, float dt); Hit castRay(int h, Body** foe = nullptr, Cable** cab = nullptr, float* cu = nullptr); void take(int h); bool give(int i); void hap(int s, float a, float ms) { buzz.push_back({s, a, ms / 1000}); } V3 seen(int h) const { return hs[h].fresh ? hs[h].at : p.pos + hs[h].off; } Q4 gloveQ(int h) const; V3 armTo(int h, V3 at) const; bool onWeb(int h) const; Grip gripAt(V3 g, V3 eye, float R);
   void measure(float dt); void fitBody(); std::string msg2; float calT = 0, calWait = 0, calV = 0, calY[2] = {}, askT = 0; V3 calP[3], calS; int calN = 0;
   Figure still; V3 guideP, guideF; void guide(float dt); bool guideGo = false;

@@ -116,7 +116,7 @@ Perch Player::perch(V3 o, V3 d, const Perch& was) {
   return best;
 }
 void Player::zipTo(const Perch& q, int hand) {
-  if (fl.on) return; if (stuck) leave(vel + stick * 3); keep = false; letAll(); draw = {}; pend = {}; offWire(); wire = nullptr; sl.on = webbed.on = over.on = wr.on = false; for (int k = 0; k < 2; k++) { lines[k].kept = lines[k].going = false; if (lines[k].on) letGo(k); }
+  if (fl.on) return; if (stuck) leave(vel + stick * 3); keep = false; letAll(); draw = {}; pend = {}; offWire(); wire = nullptr; sl.on = webbed.on = over.on = wr.on = false; for (int k = 0; k < 2; k++) { lines[k].kept = lines[k].going = false; if (lines[k].on && k != hand) letGo(k); } Line& l = lines[hand]; l.pts.clear(); l.p = l.a; l.by = -1; l.tail = 0; aimed.on = false;
   zip = {}; zip.on = true; zip.to = q; zip.hand = hand;
 }
 void Player::zipEnd() { zip.on = false; wrT = .35f; if (lines[zip.hand].on) letGo(zip.hand); }
