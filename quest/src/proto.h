@@ -1,0 +1,15 @@
+// The prototype city: plain boxes on a grid, laid out by rule and drawn with one short shader. Everything here is meant to be changed quickly.
+#pragma once
+#include "city.h"
+#include "world.h"
+struct Proto {
+  struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
+  std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
+  V3 sun;
+  void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye);
+  static constexpr float LAND = 640, EDGE = 800, CELL = 2;   // half the island, half the shadow map (tools/bake.py knows EDGE too), and how fine the shadows are
+private:
+  void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w);
+  uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
+  Obj* boxes = nullptr; V3 sorted{1e9f, 0, 0};
+};

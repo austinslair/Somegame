@@ -21,7 +21,7 @@ struct Who { V3 pos, vel; float speed; bool stuck; V3* move; V3* go; };         
 struct Things {
   City* city = nullptr; std::deque<Body> all; std::vector<Body*> near; Cable cables[12]; int nid = 0; float t = 0;
   std::function<void(Body&, float)> onHit; std::function<void(const char*, Cable&, float, Body&)> onLine; std::function<void(Cable&)> onGone; std::function<void(V3, float)> onCanvas;
-  void load(World& w, City& c); Body* add(int kind, V3 p); Body* ballAt(V3 p, float reach); Body* target(V3 o, V3 d, float range, float cone); float tug(Body& b, V3 end, V3 vel, float len, float dt, float gain, const V3* on);
+  void load(const std::vector<float>& d, City& c); Body* add(int kind, V3 p); Body* ballAt(V3 p, float reach); Body* target(V3 o, V3 d, float range, float cone); float tug(Body& b, V3 end, V3 vel, float len, float dt, float gain, const V3* on);
   V3 end(const End& e) const { return e.b ? e.hasOn ? where(*e.b, e.on) : e.b->pos : e.p; } Cable* tie(End a, End b); void cut(Cable& c); void poke(Body& b, V3 at, V3 j); void update(float dt, const Who& p);
 private:
   void touching(Body& b, std::vector<Contact>& C); void round(Body& b, std::vector<Contact>& C); void against(Body& b, Body& a, std::vector<Contact>& C); float settle(Body& b, std::vector<Contact>& C, float mu, float bounce); void clear(Body& b); void carried(Body& b, float dt); void lines(float dt, const Who& p); void slip(Body& b); bool touchLine(Body& b, Cable& c, float dt, bool has);

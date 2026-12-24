@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the web game once and writes down everything the Quest version draws: shapes, shaders, pictures, colliders and lists.
+"""Runs the web game once and writes down what the Quest version takes from it: gloves, body, webs and loose things, with their shaders and pictures.
 usage: bake.py <url of the game> <output folder>"""
 import sys, base64, zlib
 from playwright.sync_api import sync_playwright
@@ -18,7 +18,7 @@ async () => {
   const prog = new Map(), mats = new Map(), rt = new T.WebGLRenderTarget(16, 16); const enc = new TextEncoder();
   const material = (m, o) => { const key = m.uuid + (o.isInstancedMesh ? 'I' : '') + (o.instanceColor ? 'C' : ''); if (mats.has(key)) return mats.get(key);
     const sc = new T.Scene(), was = o.parent; const c = o.isPoints ? new T.Points(o.geometry, m) : o.isInstancedMesh ? Object.assign(new T.InstancedMesh(o.geometry, m, 1), { instanceColor: o.instanceColor }) : new T.Mesh(o.geometry, m); c.frustumCulled = false; sc.add(c); R.compile(sc, G.camera);
-    const p = R.properties.get(m).currentProgram.program, [a, b] = gl.getAttachedShaders(p).map(s => gl.getShaderSource(s)), vs = /gl_Position/.test(a) ? a : b, fs = vs === a ? b : a, pk = vs + fs; if (!prog.has(pk)) { const id = prog.size; prog.set(pk, id); const v = put(enc.encode(vs), 'dat'), f = put(enc.encode(fs), 'dat'); txt.push(`P ${id} ${v[0]} ${v[1]} ${f[0]} ${f[1]}`); }
+    const p = R.properties.get(m).currentProgram.program, [a, b] = gl.getAttachedShaders(p).map(s => gl.getShaderSource(s).replace('vec2(-1300.,-4200.))/vec2(5600.,8400.)', 'vec2(-800.))/1600.')), vs = /gl_Position/.test(a) ? a : b, fs = vs === a ? b : a, pk = vs + fs; if (!prog.has(pk)) { const id = prog.size; prog.set(pk, id); const v = put(enc.encode(vs), 'dat'), f = put(enc.encode(fs), 'dat'); txt.push(`P ${id} ${v[0]} ${v[1]} ${f[0]} ${f[1]}`); }
     const id = mats.size; mats.set(key, id); const un = []; for (const [k, u] of Object.entries(m.uniforms || {})) { if (U[k] === u) { continue; } const v = u.value; if (v === null || v === undefined) continue; if (v.isTexture) { un.push(`t ${k} ${texture(v)}`); continue; } const flat = [], push = q => { if (typeof q === 'number') flat.push(q); else if (typeof q === 'boolean') flat.push(+q); else if (q.isColor) flat.push(q.r, q.g, q.b); else if (q.elements) flat.push(...q.elements); else if (q.isQuaternion || q.isVector4) flat.push(q.x, q.y, q.z, q.w); else if (q.isVector3) flat.push(q.x, q.y, q.z); else if (q.isVector2) flat.push(q.x, q.y); else for (const e of q) push(e); }; push(v); const n = Array.isArray(v) ? v.length : 1; un.push(`f ${k} ${flat.length / n} ${n} ${flat.map(x => +x.toPrecision(7)).join(' ')}`); }
     const bl = m.blending === T.AdditiveBlending ? 1 : m.blending === T.CustomBlending ? 2 : 0; txt.push(`M ${id} ${prog.get(pk)} ${m.side === T.DoubleSide ? 2 : m.side === T.BackSide ? 1 : 0} ${m.transparent ? 1 : 0} ${m.depthWrite ? 1 : 0} ${m.depthTest ? 1 : 0} ${bl} ${m.blendSrc || 0} ${m.blendDst || 0} ${un.length}`); for (const u of un) txt.push('u ' + u); return id; };
   // ---- shapes: normals in four bytes, small numbers in halves
@@ -31,44 +31,19 @@ async () => {
   const obj = (tag, o, ...num) => { if (!o || !o.geometry || !o.material || !o.material.isShaderMaterial) return; used.add(o); const g = o.geometry; let im = [0, 0], ic = [0, 0]; if (o.isInstancedMesh) { im = put(o.instanceMatrix.array); if (o.instanceColor) ic = put(o.instanceColor.array); } if (!g.boundingSphere) g.computeBoundingSphere(); if (o.isInstancedMesh && o.boundingSphere) sph.copy(o.boundingSphere); else sph.copy(g.boundingSphere); if (o.isInstancedMesh && !o.boundingSphere && o.count && o.frustumCulled) { o.computeBoundingSphere(); sph.copy(o.boundingSphere); } sph.applyMatrix4(o.matrixWorld); const n = o.isInstancedMesh ? o.instanceMatrix.count : g.isInstancedBufferGeometry ? (Object.values(g.attributes).find(a => a.isInstancedBufferAttribute || a.data?.isInstancedInterleavedBuffer) || { count: 1 }).count : 1;
     txt.push(`O ${tag} ${material(o.material, o)} ${geometry(g)} ${o.isPoints ? 'p' : 't'} ${o.renderOrder} ${o.isInstancedMesh ? 2 : g.isInstancedBufferGeometry ? 1 : 0} ${n} ${im[0]} ${ic[1] ? ic[0] : -1} ${o.matrixWorld.elements.map(N).join(' ')} ${[sph.center.x, sph.center.y, sph.center.z, sph.radius].map(x => isFinite(x) ? N(x) : -1).join(' ')} ${num.length} ${num.map(N).join(' ')}`); };
   const tree = (tag, r, ...num) => r?.traverse(o => { if (o.geometry && !used.has(o) && o.visible) obj(tag, o, ...num); });
-  G.day.set('day'); for (let k = 0; k < 6; k++) V.update({ x: 180, y: 1, z: 1465 }, .5, { x: 0, y: 0, z: 1 });
-  for (const c of V.chunks) { obj('main', c.main, c.x, c.z); obj('tanks', c.tanks, c.x, c.z); obj('halo', c.halo, c.x, c.z); if (c.bikes) c.bikes.children.forEach(o => obj('bike', o, c.bikes.userData.x, c.bikes.userData.z)); }
-  for (const c of V.fine) { obj(c.near ? 'near' : 'tree', c.m[0], c.x, c.z); if (c.bit) obj('bit', c.bit, c.x, c.z); if (c.dark) (c.dark.geometry ? obj('dark', c.dark, c.x, c.z) : c.dark.children.forEach(o => obj('dark', o, c.x, c.z))); }
-  V.pools.forEach((q, k) => { obj('pool', q.im, k, 0, q.R, q.n); if (q.fm) obj('pool', q.fm, k, 1, q.R, q.n); data('pool' + k, q.all.flat(), 4); });
-  V.fronts.forEach((f, k) => { obj('front', f.im, k, 0, f.n, f.D); if (f.also) obj('front', f.also, k, 1, f.n, f.D); const c = new T.Color(); data('front' + k, f.all.flatMap(([x, z, s, w, col, yaw]) => { c.set(col); return [x, z, yaw ?? (s > 0 ? 0 : Math.PI), w, c.r, c.g, c.b]; }), 7); });
-  V.lods.forEach((l, k) => { const kind = l === V.walkers.userData.lod ? 2 : G.view.bridge.cars.children.includes(l.m) ? 1 : 0, at = [[l.m, 0], [l.f, 1], [l.h, 2], [l.t, 3], [l.u, 4]]; for (const [m, j] of at) if (m) obj('lod', m, k, j, kind, l.max, m === l.h ? l.h.userData.n : 0); data('lod' + k, l.set.map(o => o.slice(0, 6)).flat(), 6); });
-  V.cars.children.forEach((m, i) => { if (!used.has(m)) obj('shade', m, 0, m.geometry.instanceCount); }); V.bridge.cars.children.forEach(m => { if (!used.has(m)) obj('shade', m, 1, m.geometry.instanceCount); });
-  V.still.forEach((s, k) => { [s.h, s.m, s.g, s.f, s.dm].forEach((m, j) => obj('still', m, k, j, s.n)); }); data('parked', C.parked.flatMap(c => c.slice(0, 5)), 5);
-  V.bridge.bays.forEach((t, k) => t.forEach((m, f) => obj('bay', m, k, f)));
-  G.homes.forEach((g, i) => g.children.forEach((o, j) => { o.visible = true; const c = o.geometry.boundingSphere; obj('home', o, i, j, g.children.length, c ? c.center.x : 0, c ? c.center.y : 0, c ? c.center.z : 0, c ? c.radius : 0); }));
-  for (const h of C.halls || []) { h.visible = true; tree('hall', h, h.position.x, h.position.z); } for (const m of C.markMeshes || []) { m.visible = true; tree('mark', m, m.position.x, m.position.z); }
-  V.keep.visible = V.keep1.visible = false; obj('keep', V.keep, 0); obj('keep', V.keep1, 1); data('people', C.people.flatMap(q => q.slice(0, 4)), 4);
-  for (const m of V.group.children) if (m.geometry && !used.has(m)) obj('world', m, m.frustumCulled ? 1 : 0);
-  for (const s of Object.values(G.props.sites)) { s.n.visible = true; tree('prop', s.n, s.x, s.z); }
-  // doors and windows in their moving pieces, and the loose things
-  G.doors.forEach((D, i) => { for (const m of D.m.children) obj('door', m, i, m === D.lev ? 1 : m === D.turn ? 2 : m === D.bar ? 3 : 0); }); G.win.forEach((w, i) => { if (w.sash) w.mesh.traverse(m => { if (m.isMesh) obj('sash', m, i, m === w.mesh.userData.arm ? 1 : 0); }); else w.leaf.forEach((l, s) => l.traverse(m => { if (m.isMesh) obj('leaf', m, i, s); })); });
-  data('doors', C.doors.flatMap(d => [d.x0, d.x1, d.y0, d.y1, d.z, d.o]), 6); data('windows', C.windows.flatMap(d => [d.x0, d.x1, d.y0, d.y1, d.z, d.sash ? 1 : 0, d.o]), 7);
-  { const K = ['crate', 'barrel', 'bin', 'cone', 'ball', 'tyre', 'web', 'web2']; K.forEach((k, i) => obj('loose', G.looseM[k], i)); data('loose', C.loose.flatMap(([k, x, z, y = 0, a = 0]) => [K.indexOf(k), x, z, y, a]), 5); }
-  const near = [...(G.fixed || []), ...(G.famCar || []), ...S.children.slice(75, 98).filter(o => o.isMesh)]; for (const m of near) if (m && m.isObject3D) tree('close', m); for (const m of [...(G.folk || []), G.teo]) tree('folk', m);
+  { const K = ['crate', 'barrel', 'bin', 'cone', 'ball', 'tyre', 'web', 'web2']; K.forEach((k, i) => obj('loose', G.looseM[k], i)); }
   // hands, webs, light in the air: moved by the game itself
-  G.vr.hands.forEach((h, i) => { h.gl.geometry = G.hero.gloveG[i]; h.gl.material = G.hero.gloveM[i]; obj('glove', h.gl, i); }); /* a left and a right one, each with its own fingers */ obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim); obj('shafts', G.rays.shafts); obj('burst', G.rays.burst); obj('dust', G.air.dust);
-  { const m = G.clouds.quad; m.material = G.clouds.m; obj('cloudm', m); m.material = G.clouds.sm; obj('cloudb', m); }
-  for (const k of ['uDet', 'uNz', 'uWx', 'uCells', 'uMoon', 'uSwell']) txt.push(`W ${k} ${texture(U[k].value)}`);
+  G.vr.hands.forEach((h, i) => { h.gl.geometry = G.hero.gloveG[i]; h.gl.material = G.hero.gloveM[i]; obj('glove', h.gl, i); }); /* a left and a right one, each with its own fingers */ obj('web', G.rope[0].mesh); obj('threads', G.bits.mesh); obj('aim', G.vr.hands[0].aim);
+  for (const k of ['uDet', 'uNz', 'uWx']) txt.push(`W ${k} ${texture(U[k].value)}`);
   { const H = G.hero, PE = await import('./src/people.js'); H.wings({ state: 'glide', vel: { x: 0, y: 0, z: 0 } }, .05); obj('skin', H.skin); H.wing.forEach((m, i) => obj('wing', m, i)); data('unbind', PE.UNBIND.flatMap(m => [...m.elements]), 16); }
-  // solid things, and the map the shadows are swept from
-  data('cb', C.cb); const r = C.raster(); data('raster', r.H, r.w); txt.push(`N raster ${r.w} ${r.h} ${r.c} ${r.x0} ${r.z0}`);
-  { const LP = (await import('./src/city.js')).landPolygons; txt.push(`N land ${LP.length}`); LP.forEach((p, i) => data('land' + i, p.flat(), 2)); } data('glows', C.glows.flatMap(q => q.slice(0, 4)), 4); data('awnings', C.awnings.flatMap(a => a.slice(0, 4)), 4);
-  txt.push(`N globals ${Object.keys(U).length}`);
-  // what is left out, for whoever runs this
-  const left = []; S.traverse(o => { if (o.geometry && !used.has(o) && !o.material?.isMeshBasicMaterial) left.push((o.parent?.children.indexOf(o)) + ':' + Object.keys(o.geometry.attributes).join()); });
-window.BAKE = {}; for (const [k, B] of Object.entries(bin)) { const all = new Uint8Array(B.n); let o = 0; for (const p of B.p) { all.set(p, o); o += p.length; } BAKE[k] = all; } return { txt: txt.join('\n') + '\n', size: { geo: bin.geo.n, tex: bin.tex.n, dat: bin.dat.n }, left: left.length, n: { prog: prog.size, mat: mats.size, geo: geos.size, tex: tex.size } };
+window.BAKE = {}; for (const [k, B] of Object.entries(bin)) { const all = new Uint8Array(B.n); let o = 0; for (const p of B.p) { all.set(p, o); o += p.length; } BAKE[k] = all; } return { txt: txt.join('\n') + '\n', size: { geo: bin.geo.n, tex: bin.tex.n, dat: bin.dat.n }, n: { prog: prog.size, mat: mats.size, geo: geos.size, tex: tex.size } };
 }
 """
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     g = b.new_page(viewport={"width": 640, "height": 480}); g.on("pageerror", lambda e: print("page error", e, e.stack[:600]))
     g.route("**/fonts.g*/**", lambda r: r.abort()); g.goto(URL); g.wait_for_function("window.game&&game.air&&game.rays&&game.clouds.m", timeout=180000)
-    r = g.evaluate(JS); print(r["n"], {k: round(v / 1e6, 1) for k, v in r["size"].items()}, "MB, left out:", r["left"])
+    r = g.evaluate(JS); print(r["n"], {k: round(v / 1e6, 1) for k, v in r["size"].items()}, "MB")
     for k, n in r["size"].items():
         with open(f"{OUT}/{k}.bin", "wb") as f:
             step = 24 << 20
