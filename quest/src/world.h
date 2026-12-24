@@ -35,7 +35,7 @@ struct World {
   std::vector<Obj*> tagged(std::string_view t) { std::vector<Obj*> r; for (auto& o : objs) if (o.tag == t) r.push_back(&o); return r; }
   void instances(Obj& o, const float* m, int n);                     // n matrices of 16
   void raw(Obj& o, const float* d, int bytes);                       // lay 1: boxes [iPos x3, iSize x3, iCol x3, iSty x2], lay 2: threads [P x4, V x4, K x2], lay 3: cloth [position x3, normal x3]
-  void frame(const Eyes& e);                                         // send what is shared
+  std::function<void(const Eyes&)> before; void frame(const Eyes& e);                                         // send what is shared
   void share();                                                      // the light and the time on their own, for whatever is painted before the picture
   void draw(int eye, V3 at);                                         // eye: 0 or 1, or -1 for both at once
   void use(Obj& o, int eye); void vao(Obj& o); void build(Obj& o);

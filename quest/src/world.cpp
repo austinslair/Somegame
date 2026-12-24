@@ -79,7 +79,7 @@ void World::vao(Obj& o) {
 void World::instances(Obj& o, const float* m, int n) { if (!o.dyn) { glGenBuffers(1, &o.dyn); if (o.vao) { glDeleteVertexArrays(1, &o.vao); o.vao = 0; } } o.count = n; if (o.ic < 0 && n > 3 && geos[o.geo].rad < 1e8f) { o.cpu.assign(m, m + n * 16); return; } o.cpu.clear(); if (n) { glBindBuffer(GL_ARRAY_BUFFER, o.dyn); glBufferData(GL_ARRAY_BUFFER, n * 64, m, GL_DYNAMIC_DRAW); } }
 void World::raw(Obj& o, const float* d, int n) { if (!o.dyn) { glGenBuffers(1, &o.dyn); if (o.vao) { glDeleteVertexArrays(1, &o.vao); o.vao = 0; } } glBindBuffer(GL_ARRAY_BUFFER, o.dyn); glBufferData(GL_ARRAY_BUFFER, n, d, GL_DYNAMIC_DRAW); }
 void World::share() { glBindBuffer(GL_UNIFORM_BUFFER, ubo); glBufferData(GL_UNIFORM_BUFFER, sizeof g, &g, GL_DYNAMIC_DRAW); glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo); glBindBufferBase(GL_UNIFORM_BUFFER, 1, eyeUbo); }
-void World::frame(const Eyes& e) { eyes = e; share(); glBindBuffer(GL_UNIFORM_BUFFER, eyeUbo); glBufferData(GL_UNIFORM_BUFFER, sizeof eyes, &eyes, GL_DYNAMIC_DRAW); }
+void World::frame(const Eyes& e) { eyes = e; if (before) before(e); share(); glBindBuffer(GL_UNIFORM_BUFFER, eyeUbo); glBufferData(GL_UNIFORM_BUFFER, sizeof eyes, &eyes, GL_DYNAMIC_DRAW); }
 void World::bindTex(int unit, GLenum t, GLuint id) { if (units[unit] == id && unitT[unit] == t) return; units[unit] = id; unitT[unit] = t; glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(t, id); }
 void World::setState(const Mat& m) {
   if (m.side != sSide) { sSide = m.side; if (m.side == 2) glDisable(GL_CULL_FACE); else { glEnable(GL_CULL_FACE); glCullFace(m.side ? GL_FRONT : GL_BACK); } }
@@ -88,7 +88,7 @@ void World::setState(const Mat& m) {
 }
 void World::use(Obj& o, int eye) {
   int mi = o.mat; Mat& m = mats[mi]; int pi = m.prog; Prog& p = progs[pi]; if (!p.id) return; if (curProg != pi) { curProg = pi; glUseProgram(p.id); if (p.uEye >= 0) glUniform1i(p.uEye, eye < 0 ? 0 : eye);
-    static const struct { const char* n; int u; GLenum t; } S[] = {{"uDet", 0, GL_TEXTURE_2D_ARRAY}, {"uNz", 1, GL_TEXTURE_2D}, {"uWx", 2, GL_TEXTURE_2D}, {"uDepth", 3, GL_TEXTURE_2D}, {"uShadow", 6, GL_TEXTURE_2D}, {"uShadowB", 7, GL_TEXTURE_2D}, {"uClA", 8, GL_TEXTURE_2D}, {"uClB", 9, GL_TEXTURE_2D}, {"uPage", 4, GL_TEXTURE_2D}};
+    static const struct { const char* n; int u; GLenum t; } S[] = {{"uDet", 0, GL_TEXTURE_2D_ARRAY}, {"uNz", 1, GL_TEXTURE_2D}, {"uWx", 2, GL_TEXTURE_2D}, {"uDepth", 3, GL_TEXTURE_2D}, {"uShadow", 6, GL_TEXTURE_2D}, {"uShadowB", 7, GL_TEXTURE_2D}, {"uPage", 4, GL_TEXTURE_2D}, {"uRays", 5, GL_TEXTURE_2D}, {"uOpen", 8, GL_TEXTURE_3D}};
     for (auto& q : S) { GLint l = p.loc(q.n); if (l < 0) continue; if (p.lastMat < 0) glUniform1i(l, q.u); auto i = named.find(q.n); if (i != named.end()) bindTex(q.u, q.t, i->second); else if (auto j = shared.find(q.n); j != shared.end()) bindTex(q.u, q.t, tex[j->second].id); } }
   setState(m);
   bool set = p.lastMat != mi || m.dirty; int unit = 10; for (auto& u : m.u) { if (u.tex >= 0 || u.unit == -2) { GLint l = p.loc(u.name); if (l < 0) continue; if (set) glUniform1i(l, unit); if (u.tex >= 0) bindTex(unit, tex[u.tex].target, tex[u.tex].id); unit++; continue; } if (!set || u.v.empty()) continue; GLint l = p.loc(u.name); if (l < 0) continue; const float* v = u.v.data(); switch (u.comp) { case 1: glUniform1fv(l, u.n, v); break; case 2: glUniform2fv(l, u.n, v); break; case 3: glUniform3fv(l, u.n, v); break; case 4: glUniform4fv(l, u.n, v); break; case 9: glUniformMatrix3fv(l, u.n, false, v); break; case 16: glUniformMatrix4fv(l, u.n, false, v); break; } }

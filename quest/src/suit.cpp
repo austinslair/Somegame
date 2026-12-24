@@ -21,7 +21,7 @@ static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in fl
 // a line at every whole x, as wide as w pixels of its own: the same thickness wherever the web is drawn wide or narrow
 float ln(float x,float px){float f=fwidth(x),w=min(px*f,.24),a=max(w,f*.75),d=abs(fract(x+.5)-.5);return mix(smoothstep(a+f*.6,a-f*.6,d)*min(1.,w/a),2.*w,smoothstep(.35,.8,f));}
 // light without sun: more from above than from below, and more from the bright side of the sky, so a shape still shows in the shade
-vec3 soft(vec3 n){float k=n.y*.5+.5,s=dot(n,normalize(vec3(uSun.x,.25,uSun.z)))*.5+.5;return mix(uBounce*.62,uAmb*1.10,k)*1.15+(uHor*.42)*s*s*s;}
+vec3 soft(vec3 n){float k=n.y*.5+.5,s=dot(n,normalize(vec3(uSun.x,.25,uSun.z)))*.5+.5;return (mix(uBounce*.62,uAmb*1.10,k)*1.15+(uHor*.42)*s*s*s)*uShK;}
 // what the web shooters are made of: red enamel, dark metal, steel, rubber, glass with web in it, brass. A smooth thing shows the sky, the street and the sun in it; small round shapes get a softer shine, so nothing sparkles from afar
 vec3 around(vec3 r,float ro){float h=r.y;vec3 e=mix(uBounce*1.25,sky(r),smoothstep(-.12-ro*.5,.10+ro*.5,h));h=(h-.03)/(.10+ro*.4);e=mix(e,vec3(dot(e,vec3(.3,.55,.15))),.62);return e*(1.-.62*exp(-h*h));}
 // the phone's screen, in millimetres from its middle: dusk over roofs, and the time

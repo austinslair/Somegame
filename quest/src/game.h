@@ -52,7 +52,7 @@ private: void events(); void webs(float dt); void hearing(float dt);
   Cord cord[2]; float lineAge[2] = {}; std::vector<V3> lastPts[2]; V3 lastN[2]; struct Cut { std::vector<V3> p, o; float t = 9, seg = 0; bool wall = true; V3 n, end, ev; }; Cut cuts[4]; int cutI = 0; Hold hold[2], strungH[12][2]; bool held[2] = {}; std::vector<V3> tailP[2], tailO[2]; float vyWas = 0, T0[2] = {}, tautT = 0, inT = 0; bool inside = false; int frame = 0; GLuint txProg = 0, txTex = 0, txVao = 0, txBuf = 0; float fpsShow = 72; float vig = 0;
   bool wasMenu = false, panels = false; float panelK = 0, calK = 0, frameK = 1, best = 0, speedShow = 0; void hudStep(float dt);      // the inside of the mask (hud.cpp)
   // the settings (settings.cpp)
-public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rings = true, speed = false, fps = false; float shake = 1, light = 1, game = 1, wind = 1; } set;
+public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rays = true, rings = true, speed = false, fps = false; float shake = 1, light = 1, game = 1, wind = 1; } set;
 private: int tab = 0, setId[2] = {-1, -1}, setTick[2] = {}; bool setOn[2] = {}, setNear[2] = {}, sure = false; float setH[2] = {1, 1}; V3 hudP, hudAt, setAt; float setS = 1; V3 setSeen[2] = {{0, 0, 1}, {0, 0, 1}}; Q4 hudQ, hudR; std::vector<Item> items() const; void openSettings(bool on); void press(const Item& i, float x); void pokeSettings(float dt); void drawSettings(Ink& k) const; void applySet(); void saveSet(); void loadSet();
 public: void drawHud(int eye);
 };

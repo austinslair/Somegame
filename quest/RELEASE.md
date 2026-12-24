@@ -36,10 +36,11 @@
 | Walk, turn | left stick, right stick |
 | Jump, glide (hold) | A |
 | Walk on a wall | tap A next to it, then the left stick; A again jumps off |
+| Wall hop | with a wall close behind your back, in the air or on the ground, tap A: you kick off it the way you look. Turn round and do it again on the next wall to go up an alley. Facing the wall, A walks on it as before |
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
-| Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, places to go, your height, numbers. The menu button or the X shuts it |
+| Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, god rays, places to go, your height, numbers. The menu button or the X shuts it |
 | Hide or show the blue display in your mask | press the left stick |
 
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.

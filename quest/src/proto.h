@@ -1,16 +1,21 @@
 // The prototype city: plain boxes on a grid, laid out by rule and drawn with one short shader. Everything here is meant to be changed quickly.
 #pragma once
+#include <atomic>
+#include <thread>
 #include "city.h"
 #include "world.h"
 extern const char *const HEAD, *const LOOK;   // how each shader begins, and the light they all share
 struct Proto {
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
-  V3 sun;
+  ~Proto() { if (job.joinable()) job.join(); }
+  V3 sun; bool rays = true; int day = -1;
+  void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
   void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye);
   static constexpr float LAND = 640, EDGE = 800, CELL = 2;   // half the island, half the shadow map (tools/bake.py knows EDGE too), and how fine the shadows are
 private:
-  void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w);
+  void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce(); void settle(World& w, bool wait); void noise(World& w);
   uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
-  Obj* boxes = nullptr; V3 sorted{1e9f, 0, 0};
+  std::vector<float> tall, shade; std::vector<uint8_t> seen, fresh, all5; std::thread job; std::atomic<bool> ready{false}; bool busy = false; GLuint depthT = 0, shadeT = 0, openT = 0, rayT = 0, rayFb = 0, rayP = 0, rayV = 0; M4 sunM; static constexpr int GN = 160, GY = 9;
+  Obj *boxes = nullptr, *dome = nullptr; V3 sorted{1e9f, 0, 0};
 };
