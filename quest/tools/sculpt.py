@@ -39,7 +39,7 @@ def arm(p):
     q = into(Marm, p) / V(1.08, 1, 1.09); d = stack(.035, cone(q, (0, -.01, 0), (0, -.27, 0), .040, .034), blob(q, (-.003, -.165, .021), (.035, .078, .035)), blob(q, (.010, -.135, -.022), (.031, .090, .031)), blob(q, (-.014, -.150, -.020), (.028, .092, .029)))
     delt = stack(.022, blob(q, (.016, -.046, .002), (.050, .086, .048)), blob(q, (.004, -.048, .030), (.036, .070, .030)), blob(q, (.004, -.050, -.030), (.036, .070, .030))); return melt(d, delt, .014)
 def fore(p):
-    q = into(Mfore, p); k = sm(-L2 + .090, -L2 + .060, q[..., 1]); d = forearm(q); return d * (1 - k) + (cone(into(Mhand, p), (0, .001, .066), (0, .001, .166), .0205, .0244, (1.17, .90, 1)) + .0005) * k      # under the glove the arm has the glove's own shape, half a millimetre in: no lip where it ends
+    q = into(Mfore, p); k = sm(-L2 + .090, -L2 + .060, q[..., 1]); d = forearm(q); return d * (1 - k) + (cone(into(Mhand, p), (0, .001, .066), (0, .001, .166), .0205, .0244, (1.17, .90, 1)) + .0013) * k      # under the glove the arm has the glove's own shape, a millimetre in: no lip where it ends
 def forearm(q):
     g = np.interp(-q[..., 1], [0, .06, .17, L2], [1.05, 1.06, 1.00, .97]).astype(np.float32); q = np.stack([q[..., 0] / g, q[..., 1], q[..., 2] / g], -1); return stack(.03, cone(q, (0, .015, 0), (0, -.10, 0), .035, .033), cone(q, (0, -.09, 0), (0, -L2 - .02, 0), .033, .0160, (.90, 1, 1.18)), blob(q, (.018, -.050, .012), (.024, .085, .027)), blob(q, (-.015, -.068, .002), (.024, .080, .029)), blob(q, (.004, -.075, -.018), (.024, .085, .020)), blob(q, (0, .004, -.022), (.018, .024, .016)))
 side = lambda f: lambda p: f(np.concatenate([np.abs(p[..., :1]), p[..., 1:]], -1))
@@ -179,7 +179,7 @@ def bones(p, t):                                                                
     for i, m in ((0, 1 - r), (1, r)): B[:, 6 + i] = low * lg * m * (1 - kn); B[:, 8 + i] = low * lg * m * kn * (1 - an); B[:, 10 + i] = low * lg * m * kn * an
     for i, m in ((0, ~R), (1, R)): up = (1 - fo) * m; cap = CAP * np.clip(1 - np.abs(2 * arm_ - 1), 0, 1); whole = CAP * np.maximum(2 * arm_ - 1, 0) + (1 - CAP) * arm_; B[:, 21 + i] = up * cap; B[:, 2 + i] = up * whole * root; B[:, 17 + i] = up * whole * half; B[:, 19 + i] = up * whole * tip; B[:, 13 + i] = arm_ * m * fo * el; B[:, 15 + i] = arm_ * m * fo * mid; B[:, 4 + i] = arm_ * m * fo * end
     B = smooth(t, B, 14); o = np.argsort(-B, 1)[:, :4]; w = np.take_along_axis(B, o, 1); return o.astype(np.int8), w / w.sum(1, keepdims=True)
-def split(v, t, n, d):                                                              # new corners exactly where the field d crosses nought, so a border between two charts is a clean line
+def split(v, t, n, d, X=None):                                                              # new corners exactly where the field d crosses nought, so a border between two charts is a clean line
     d = np.where(np.abs(d) < .00006, 0, d); e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); e = np.unique(e[d[e[:, 0]] * d[e[:, 1]] < 0], axis=0); k = (d[e[:, 0]] / (d[e[:, 0]] - d[e[:, 1]]))[:, None]
     at = {(a, b): len(v) + i for i, (a, b) in enumerate(e.tolist())}; mid = lambda a, b: at.get((min(a, b), max(a, b))); out = []
     for a, b, c in t.tolist():
@@ -189,7 +189,16 @@ def split(v, t, n, d):                                                          
             i = hit[0]; T = (a, b, c); p, q, o = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; out += [(p, m[i], o), (m[i], q, o)]
         else:
             i = ({0, 1, 2} - set(hit)).pop(); T = (a, b, c); p, q, o = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; x, y = m[(i + 1) % 3], m[(i + 2) % 3]; out += [(p, q, x), (p, x, y), (y, x, o)]
-    return np.vstack([v, v[e[:, 0]] * (1 - k) + v[e[:, 1]] * k]).astype(np.float32), np.array(out, np.int32), norm(np.vstack([n, n[e[:, 0]] * (1 - k) + n[e[:, 1]] * k])).astype(np.float32), np.concatenate([d, np.zeros(len(e))])
+    return np.vstack([v, v[e[:, 0]] * (1 - k) + v[e[:, 1]] * k]).astype(np.float32), np.array(out, np.int32), norm(np.vstack([n, n[e[:, 0]] * (1 - k) + n[e[:, 1]] * k])).astype(np.float32), np.concatenate([d, np.zeros(len(e))]), *([] if X is None else [np.vstack([X, X[e[:, 0]] * (1 - k) + X[e[:, 1]] * k])])
+def finer(v, t, n, X, o, most):                                                       # halves every edge between thumb and hand that is pulled longer than this when the hand closes
+    e = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); e = e[(L(o) > most) & (L(o) > 1.4 * L(v)) & (np.linalg.norm(v[e[:, 0]] - V(-.036, -.006, -.018), axis=1) < .054)]; at = {(a, b): len(v) + i for i, (a, b) in enumerate(e.tolist())}; mid = lambda a, b: at.get((min(a, b), max(a, b))); out = []
+    for T in t.tolist():
+        m = [mid(T[0], T[1]), mid(T[1], T[2]), mid(T[2], T[0])]; hit = [i for i in range(3) if m[i] is not None]
+        if not hit: out.append(tuple(T))
+        elif len(hit) == 3: out += [(T[0], m[0], m[2]), (m[0], T[1], m[1]), (m[2], m[1], T[2]), (m[0], m[1], m[2])]
+        elif len(hit) == 1: i = hit[0]; p, q, c = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; out += [(p, m[i], c), (m[i], q, c)]
+        else: i = ({0, 1, 2} - set(hit)).pop(); p, q, c = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; x, y = m[(i + 1) % 3], m[(i + 2) % 3]; out += [(p, q, x), (p, x, y), (y, x, c)]
+    h = lambda a: np.vstack([a, (a[e[:, 0]] + a[e[:, 1]]) / 2]); return h(v).astype(np.float32), np.array(out, np.int32), norm(h(n)).astype(np.float32), h(X)
 def cut(t, c, U, W, N, ct=None):                                                             # one chart for each triangle; corners are doubled where charts meet and where a chart closes on itself
     ct = np.sort(c[t], 1)[:, 1] if ct is None else ct; u = U[ct[:, None], t]; far = (u.max(1) - u.min(1)) > N[ct] / 2; up = (far[:, None] & (u < 0)).astype(int); key = t.astype(np.int64) * 16 + ct[:, None] * 2 + up; k, inv = np.unique(key.ravel(), return_inverse=True); vi, ci, w = k // 16, (k % 16) // 2, k % 2
     return vi, inv.reshape(-1, 3).astype(np.uint16), U[ci, vi] + w * N[ci], W[ci, vi]
@@ -214,9 +223,11 @@ def make_body():
     data, nv = pack(C[0].astype(np.float32), z4(C[1]), np.stack([C[2], C[3]], 1).astype(np.float32), half(np.stack([C[4], C[5]], 1)), np.stack([C[6]] + [C[6] * 0] * 3, 1).astype(np.int8), C[7], i8(C[8])); assert nv < 65536
     UN = [frame(np.eye(3), (0, .95, 0)), frame(np.eye(3), (0, 1.07, 0))]; mir = np.diag([-1., 1, 1, 1]); L = lambda M: mir @ M @ mir; two = lambda M: [L(M), M]; UN += two(Marm) + two(Mfore) + two(Mleg) + two(Mshin) + two(Mfoot) + [frame(np.eye(3), (0, 1.475, -.006))] + two(Mfore) + two(Mfore) + two(Marm) * 3
     return data, nv, low.astype(np.uint16), up.astype(np.uint16), np.stack([np.linalg.inv(m).T for m in UN]).astype(np.float32)
-def roots(v):                                                                       # how far past the root of its finger each spot is: at nought a ring of web runs round the finger, and the lines of finger and palm end on it
-    L = [into(fingers[f], v) for f in range(5)]; ring = lambda f, z, r, k: melt(-L[f][:, 2] - z, r - np.hypot(L[f][:, 0], L[f][:, 1]), k); return np.stack([ring(f, .0125, FR[f][0] * 1.7, .002) for f in range(4)] + [ring(4, .0270, .0235, .012)]).max(0)      # past the part that stretches when the finger bends
-def stretch(v, t, g, w):                                                              # how far the skin is pulled out when the hand is a fist, 0 none .. 1 a lot: the web fades there
+def roots(v, o, w4, turn):                                                                       # how far past the root of its finger each spot is: at nought a ring of web runs round the finger, and the lines of finger and palm end on it
+    M, a = turn; q = (o - FB[4]) @ M; c, n = np.cos(a), np.sin(a); along, side = -(n * q[:, 1] + c * q[:, 2]), np.hypot(q[:, 0], c * q[:, 1] - n * q[:, 2]); q = into(fingers[4], v)          # the thumb's ring is laid out on the closed fist, where a crooked one would show; with the hand open the skin there is bunched up small
+    thumb = melt(-melt(-melt(along - .0270, .0208 - side, .012), -melt(-q[:, 2] - .040, .0185 - np.hypot(q[:, 0], q[:, 1]), .006), .008), (w4 - .5) * .05, .008)
+    L = [into(fingers[f], v) for f in range(5)]; ring = lambda f, z, r, k: melt(-L[f][:, 2] - z, r - np.hypot(L[f][:, 0], L[f][:, 1]), k); return np.stack([ring(f, .0125, FR[f][0] * 1.7, .002) for f in range(4)] + [thumb]).max(0)      # past the part that stretches when the finger bends
+def closed(v, g, w):                                                                  # where the skin is when the hand is a fist: the same bends as the shader's
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/game.cpp')).read(); num = lambda x: float(x.split('*')[0].strip().rstrip('f')); x, y, z, s = [num(k) for k in re.search(r'Q4 over\{([^}]*)\}', src)[1].split(',')]; thumb, tight = [float(k) for k in re.search(r'THUMB = ([\d.]+)f, TIGHT = ([\d.]+)f', src).groups()]
     over = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * s), 2 * (x * z + y * s)], [2 * (x * y + z * s), 1 - 2 * (x * x + z * z), 2 * (y * z - x * s)], [2 * (x * z - y * s), 2 * (y * z + x * s), 1 - 2 * (x * x + y * y)]]); o = v.astype(float).copy()
     for f in range(5):
@@ -224,20 +235,32 @@ def stretch(v, t, g, w):                                                        
         for at, k in ((FL[f][0] + FL[f][1], .34 if f == 4 else 1.10), (FL[f][0], .75 if f == 4 else 1.65), (0, .45 if f == 4 else 1.58)):
             a = k * (thumb if f == 4 else tight) * sm(at - .0065, at + .0065, -z0); c, n = np.cos(a), np.sin(a); Z = p[:, 2] + at; Y = p[:, 1].copy(); p[:, 1] = c * Y + n * Z; p[:, 2] = -n * Y + c * Z - at
         m = g == f; o[m] = v[m] + ((p @ M.T + FB[f])[m] - v[m]) * w[m][:, None]
-    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); k = L(o) / np.maximum(L(v), .0004); m = np.ones(len(v)); np.maximum.at(m, e[:, 0], k); np.maximum.at(m, e[:, 1], k); m = sm(1.6, 2.4, m) * sm(.052, .036, np.linalg.norm(v - V(-.036, -.006, -.018), axis=1)); return np.clip(smooth(t, m[:, None], 4)[:, 0] * 1.6, 0, 1)      # only the web between thumb and hand
+    return o, (over, .45 * thumb)
+def spread(v, t, o, vi, tt, tc, U):                                                    # in a fist the skin between thumb and hand is pulled long: how far its web lines must slide so they stay evenly spaced there
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); k = L(o) / np.maximum(L(v), .0004); m = np.ones(len(v)); np.maximum.at(m, e[:, 0], k); np.maximum.at(m, e[:, 1], k); m = sm(1.6, 2.4, m) * sm(.052, .036, np.linalg.norm(v - V(-.036, -.006, -.018), axis=1)); m = smooth(t, m[:, None], 25)[:, 0] > .02
+    key = tc.astype(np.int64)[:, None] * len(v) + vi[tt]; ids, k = np.unique(key, return_inverse=True); k = k.reshape(-1, 3); free = m[ids % len(v)]; A = []; b = np.zeros((len(ids), 2)); P = o[vi[tt]]
+    for a, c, d in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
+        x, y = P[:, a] - P[:, d], P[:, c] - P[:, d]; q = np.clip((x * y).sum(1) / np.maximum(np.linalg.norm(np.cross(x, y), axis=1), 1e-12), .05, 8); i, j = k[:, a], k[:, c]; D = (U[tt[:, a]] - U[tt[:, c]]) * q[:, None]
+        A += [(i, j, -q), (j, i, -q), (i, i, q), (j, j, q)]; np.add.at(b, i, -D); np.add.at(b, j, D)
+    A = coo_matrix((np.concatenate([a[2] for a in A]), (np.concatenate([a[0] for a in A]), np.concatenate([a[1] for a in A]))), (len(ids),) * 2).tocsr(); F = np.where(free)[0]; from scipy.sparse.linalg import spsolve; X = np.zeros((len(ids), 2)); X[F] = spsolve((A[F][:, F] + diags(np.full(len(F), 1e-9))).tocsc(), b[F])
+    out = np.zeros((len(vi), 2)); out[tt.ravel()] = X[k.ravel()]; print('lines slide up to', np.abs(out).max(0).round(2), 'on', len(F)); return out
 def make_hand():
-    v, t, n = mesh(hand, (-.120, -.06, -.17), (.07, .05, .118), .0012, 11500); v, t, n, e = split(v, t, n, v[:, 2].astype(float) - .1160); t = t[e[t].sum(1) < 0]; rd = roots(v); v, t, n, rd = split(v, t, n, rd); a = shade(hand, v, n, .3); F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]; H = palm(v); W5 = np.zeros((len(v), 5))
+    v, t, n = mesh(hand, (-.120, -.06, -.17), (.07, .05, .118), .0012, 11500); v, t, n, e = split(v, t, n, v[:, 2].astype(float) - .1160); t = t[e[t].sum(1) < 0]; F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]; H = palm(v); W5 = np.zeros((len(v), 5))
     for f in range(5): q = L[f]; r = np.hypot(q[:, 0], q[:, 1]); near = (F[:, f] <= np.delete(F, f, 1).min(1)); W5[:, f] = near * sm(.010 if f < 4 else .012, -.010, q[:, 2]) * sm(FR[f][0] * 2.3, FR[f][0] * 1.35, r) * np.where(q[:, 2] < -.012, 1, 1)
     q = L[4]; T = sm(-.006, .007, F[:, :4].min(1) - F[:, 4]) * sm(.016, -.016, q[:, 2]) * sm(.044, .018, np.hypot(q[:, 0], q[:, 1])); W5[:, 4] = 0; W5 = smooth(t, W5, 3); W5[:, :4] *= (1 - sm(.15, .8, T))[:, None]; W5[:, 4] = T; W5[:, 4] = smooth(t, W5[:, 4:], 4)[:, 0]
     g = W5.argmax(1); w = np.clip(W5.max(1) - np.where(g == 4, W5[:, :4].max(1), W5[:, 4]), 0, 1);         # the skin between thumb and hand is handed over bit by bit, so it never tears
+    own = np.where(np.arange(5) == g[:, None], w[:, None], 0); o, turn = closed(v, g, w)
+    for most in (.0045, .0030, .0024):          # the skin that stretches gets smaller triangles, and its weights run smoothly over them
+        v, t, n, own = finer(v, t, n, own, o, most); far = np.linalg.norm(v - V(-.036, -.006, -.018), axis=1); k = sm(.054, .042, far)[:, None]; own += (smooth(t, own, 6) - own) * k; g, w = own.argmax(1), own.max(1); o, turn = closed(v, g, w)
+    rd = roots(v, o, own[:, 4], turn); v, t, n, rd, own = split(v, t, n, rd, own); g, w = own.argmax(1), own.max(1); a = shade(hand, v, n, .3); F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]
    
     q = np.stack(L)[g, np.arange(len(v))]; nq = np.stack([n @ fingers[f][:3, :3] for f in range(5)])[g, np.arange(len(v))]
     U = np.zeros((6, len(v))); W = np.zeros((6, len(v))); N = np.array([8] + [4] * 5); U[0] = np.arctan2(v[:, 0], v[:, 1] - .001) / 2 / np.pi * 8 + .281; W[0] = (.308 - v[:, 2]) / .050 + .45 + np.maximum(.062 - v[:, 2], 0) / .060
     for f in range(5): U[1 + f] = np.arctan2(L[f][:, 0], L[f][:, 1]) / 2 / np.pi * 4; W[1 + f] = (L[f][:, 2] + (.0125 if f < 4 else .0270)) / (FL[f].sum() - (.0145 if f < 4 else .0290)) * [3.6, 4.6, 3.6, 2.6, 2.6][f]          # a whole number and a half of rings, so none lands on the tip
     G = F.argmin(1); m = rd[t].sum(1) > 0; ct = np.where(m, 1 + np.sort(G[t], 1)[:, 1], 0); vi, tt, u, vv = cut(t, None, U, W, N, ct); hem = np.clip(np.minimum(np.abs(rd), np.maximum(.1160 - v[:, 2], 0)) * 1.3, 0, .05); out = []
-    pull = np.zeros((len(vi), 4), np.int8); pull[:, 0] = -np.round(100 * stretch(v, t, g, w)[vi]); print('stretched skin', round(float((pull[:, 0] < -50).mean()), 3))
+    pull = np.zeros((len(vi), 4), np.int8); sl = spread(v, t, closed(v, g, w)[0], vi, tt, ct, np.stack([u, vv], 1)); pull[:, 1:3] = np.clip(np.round(sl * 60), -127, 127)
     for s in (-1, 1):
-        m = V(s, 1, 1); data, nv = pack((v[vi] * m).astype(np.float32), z4(n[vi] * m), np.stack([u * s, vv], 1).astype(np.float32), half(np.stack([hem[vi], a[vi]], 1)), pull, (q[vi] * m).astype(np.float32), z4(nq[vi] * m), half(np.stack([g[vi].astype(float), w[vi]], 1))); out.append((data, nv, tt if s > 0 else tt[:, ::-1]))
+        m = V(s, 1, 1); pull[:, 1] *= -1; data, nv = pack((v[vi] * m).astype(np.float32), z4(n[vi] * m), np.stack([u * s, vv], 1).astype(np.float32), half(np.stack([hem[vi], a[vi]], 1)), pull, (q[vi] * m).astype(np.float32), z4(nq[vi] * m), half(np.stack([g[vi].astype(float), w[vi]], 1))); out.append((data, nv, tt if s > 0 else tt[:, ::-1]))
     return out
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
