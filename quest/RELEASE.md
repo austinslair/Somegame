@@ -21,8 +21,9 @@
 | String a web between two things | web both, grab both webs, bump your fists together |
 | Tie a web to what you point at | press the left stick with a web out |
 | Walk, turn | left stick, right stick |
-| Jump, stand on walls, glide (hold) | A |
-| Wall run | at speed next to a wall, tap A and you keep running: A again jumps off, left stick back stops you. Or hold A, and let go to jump off |
+| Jump, glide (hold) | A |
+| Walk on a wall | tap A next to it, then the left stick; A again jumps off |
+| Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
 | Hide or show the numbers | press the left stick |

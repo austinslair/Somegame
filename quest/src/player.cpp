@@ -71,8 +71,7 @@ void Player::leave(V3 v, bool ku) {
 }
 void Player::onWall(float dt, In& i) {
   V3 n = stick, L = i.look3, U = i.up3; V3& w = wv; float face = -dot(L, n); V3 f = L + U * face; f -= n * dot(f, n); { float d = len(f); f = f / (d ? d : 1); } V3 r = cross(f, n);
-  if (wr.on && i.climbing) { wr.on = false; turnN++; } if (wr.on && i.glide) wr.autoRun = false; if (wr.on && wr.latch && i.sy < -.5f) { wr.on = false; turnN++; }     // running after a tap: the stick back stops you, A jumps off
-  if (wr.on && !i.glide && !wr.latch && !(wr.autoRun && swinging())) { if (wr.t < .22f && !wr.autoRun) { if (len(w) > 6) wr.latch = true; else { wr.on = false; turnN++; } } else { emit("jump"); return leave({n.x * 5.5f + w.x, std::max(w.y, w.y * .8f + 4.5f), n.z * 5.5f + w.z}); } }
+  if (wr.on && i.climbing) { wr.on = false; turnN++; } if (wr.on && i.glide) wr.autoRun = false; if (wr.on && !i.glide && !(wr.autoRun && swinging())) { if (wr.t < .22f && !wr.autoRun) { wr.on = false; turnN++; } else { emit("jump"); return leave({n.x * 5.5f + w.x, std::max(w.y, w.y * .8f + 4.5f), n.z * 5.5f + w.z}); } }
   if (wr.on) steer(dt, i, n); else { float mag = std::min(1.f, std::hypot(i.sx, i.sy)), k = 1 - std::exp(-dt * (len(w) > 13 ? 1.5f : mag > .1f ? 8 : 13)); w += ((f * i.sy + r * i.sx) * 12.5f - w) * k; }
   if (i.climbing) w = i.climb - n * dot(i.climb, n);
   if (i.jump) { i.jump = false; wrOff = true; emit("jump"); return leave({n.x * 6.5f + L.x * 6 + w.x, n.y * 6.5f + std::max(2.f, L.y * 6 + 4) + w.y, n.z * 6.5f + L.z * 6 + w.z}); } if (i.dive) return leave({n.x * 3 + w.x, w.y, n.z * 3 + w.z});
