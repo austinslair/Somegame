@@ -102,8 +102,41 @@ Hit Player::nearMiss(V3 o, V3 d, float assist, float max) {
   float h = std::max(std::hypot(d.x, d.z), 1e-3f); V3 r{-d.z / h, 0, d.x / h}, u = cross(r, d); float s = u.y < 0 ? -1 : 1; max = std::min(max, 105.f); static const float K[][2] = {{.07f, 6}, {.15f, 8}, {.25f, 10}, {.36f, 12}};
   for (auto& [a, n] : K) { if (a > .1f + assist * .3f) break; Hit best; for (int k = 0; k < n; k++) { float t = k / n * 6.283f, x = std::cos(t) * a, y = std::sin(t) * a * s; Hit q = city.ray(o, norm({d.x + r.x * x + u.x * y, d.y + u.y * y, d.z + r.z * x + u.z * y}), max); if (q && q.t > 4 && q.p.y > o.y + 2 && (!best || q.t < best.t)) best = q; } if (best) return best; } return {};
 }
+// ---- point at a ledge and go there. The nearest edge to where you point that has room for you to stand on
+Perch Player::perch(V3 o, V3 d, const Perch& was) {
+  Perch best; float bw = .11f; auto off = [&](V3 q) { V3 x = q - o; float L = len(x); return std::acos(clamp(dot(x, d) / std::max(L, .01f), -1, 1)) - .15f / std::max(L, 1.f); };
+  auto offer = [&](Perch q, float bonus) { V3 x = q.lip + q.n * .08f + V3{0, .12f, 0} - o; float L = len(x); if (L < 4 || L > 95 || len(q.p - pos) < 3) return; float w = off(q.lip) - bonus; if (w >= bw) return; if (Hit b = city.ray(o, x / L, L); b && b.t < L - .05f) return; bw = w; best = q; best.on = true; };
+  if (was.on && !was.c) offer(was, .035f);     // the one you had stays yours until you clearly point elsewhere
+  float h = std::max(std::hypot(d.x, d.z), 1e-3f); V3 f{d.x / h, 0, d.z / h}; float a0 = std::atan2(d.y, h);
+  for (float k : {0.f, -.03f, .03f, -.07f, .07f, .11f}) { float a = clamp(a0 + k, -1.5f, 1.5f); Hit q = city.ray(o, f * std::cos(a) + V3{0, std::sin(a), 0}, 95); if (!q || q.o < 0) continue; Perch c; const float* b = city.cb + q.o; V3 e = q.p;
+    if (q.n.y > .5f) { float m[4] = {e.x - b[0], b[3] - e.x, e.z - b[2], b[5] - e.z}; static const V3 N[4] = {{-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}}; int j = -1; float near = 1.5f; for (int g = 0; g < 4; g++) if (m[g] < near && dot(N[g], f) < .3f) { near = m[g]; j = g; } if (j >= 0) { c.n = N[j]; e += c.n * near; } else { c.n = {}; c.p = c.lip = e; } }
+    else if (!q.n.y) { c.n = q.n; e.y = b[4]; } else continue;
+    if (dot(c.n, c.n) > 0) { V3 in = e - c.n * .22f; Hit t = city.ray({in.x, e.y + 2.6f, in.z}, {0, -1, 0}, 2.9f); if (!t || t.t < .01f) continue; c.lip = {e.x, t.p.y, e.z}; c.p = {in.x, t.p.y, in.z}; }
+    if (c.p.y < 1.5f || !city.clear(c.p.x - .2f, c.p.y + .1f, c.p.z - .2f, c.p.x + .2f, c.p.y + 1.8f, c.p.z + .2f)) continue; offer(c, 0); }
+  return best;
+}
+void Player::zipTo(const Perch& q, int hand) {
+  if (fl.on) return; if (stuck) leave(vel + stick * 3); keep = false; letAll(); draw = {}; pend = {}; offWire(); wire = nullptr; sl.on = webbed.on = over.on = wr.on = false; for (int k = 0; k < 2; k++) { lines[k].kept = lines[k].going = false; if (lines[k].on) letGo(k); }
+  zip = {}; zip.on = true; zip.to = q; zip.hand = hand;
+}
+void Player::zipEnd() { zip.on = false; wrT = .35f; if (lines[zip.hand].on) letGo(zip.hand); }
+// The web pulls you in: faster and faster, bending the way you were already going round towards it, up over the edge, and slower just before your feet come down
+bool Player::zipping(float dt, In& i) {
+  Line& l = lines[zip.hand]; if (!l.on || lines[1 - zip.hand].on || i.climbing || fl.on || holds[0].on || holds[1].on) { zipEnd(); return false; } if (!l.bond) return false; Perch& q = zip.to; zip.t += dt; if (q.c) { q.p = ::along(*q.c, q.u) + V3{0, .04f, 0}; q.lip = q.p; }
+  if (!zip.went) { zip.went = true; emit("zip", 0, zip.hand); if (grounded) { pos.y += .05f; vel.y = std::max(vel.y, 4.f); } grounded = onG = false; } if (i.jump) { zip.jump = 1; i.jump = false; } if (!(i.glide && zip.jump > 0)) zip.jump -= dt; for (float y : i.yank) if (y > 0) zip.boost = 1.35f; { Hand& h = i.hands[zip.hand]; V3 x = l.p - pos - h.o; if (h.ok && -dot(h.v, x) / std::max(len(x), .01f) > 1.6f) zip.boost = std::min(1.35f, zip.boost + dt * 5); }
+  V3 to = q.p - pos; float D = len(to), side = std::hypot(to.x, to.z); bool low = !q.c && dot(q.n, q.n) > 0 && pos.y < q.p.y + .06f && dot(pos - q.lip, q.n) > -.1f; V3 aim = low ? q.lip + q.n * .5f + V3{0, .45f, 0} : q.p + V3{0, std::min(.3f, side * .4f), 0}; aim.y += clamp((D - 5) * .07f, 0, 3) + zip.lift; V3 g = aim - pos; float G = std::max(len(g), .01f); g = g / G;
+  float s = speed(), al = dot(vel, g), top = std::min(15 + D * 1.05f, 44.f) * zip.boost, stop = std::sqrt(16 + 2 * 42 * std::max(0.f, D - .4f)), go = std::min({std::max(al, 3.f) + 62 * zip.boost * dt, std::max(top, std::min(al, 60.f)), stop}); zip.top = std::max(zip.top, s);
+  V3 dv = g * go - vel; float m = std::max(75 + 2.2f * s + 90 * clamp((14 - D) / 8, 0, 1), s * s * 1.6f / std::max(D, .8f)) * dt, L = len(dv); vel += L > m ? dv * (m / L) : dv; air += dt; climbing = sliding = false; state = D > 5 ? "swing" : "air";
+  if (zip.jump > 0 && D > 14) { zipEnd(); emit("jump"); return false; }                                                                   // A on the way: let go and keep the speed
+  for (auto& o : lines) if (o.on) o.t += dt, o.len = o.max = 999; move(dt); { V3 x = l.a - pos - i.hands[zip.hand].o; l.len = l.max = len(x); l.tension = 14 + 30 * std::min(1.f, D / 20); l.stretch = 0; }
+  to = q.p - pos; D = len(to); side = std::hypot(to.x, to.z); if (D < zip.best - .01f) zip.still = 0; else if (zip.t > 1.2f || speed() < 3) zip.still += dt;     // turning you round first is not being stuck
+  zip.best = D; if (speed() < 4 && D > 2) zip.lift = std::min(8.f, zip.lift + dt * 16); else zip.lift = std::max(0.f, zip.lift - dt * 3);     // something in the way: up and over it
+  if (side < .3f && to.y < .12f && to.y > -.7f) { V3 h{vel.x, 0, vel.z}; float a = len(h); V3 f = a > 1 ? h / a : dot(q.n, q.n) > 0 ? -q.n : V3{i.look3.x, 0, i.look3.z}; if (zip.jump > 0) { float k = std::min(30.f, zip.top * .55f + 4); f = norm(f + V3{i.look3.x, 0, i.look3.z}); vel = {f.x * k, 11, f.z * k}; grounded = false; zipEnd(); emit("jump"); return true; } vel = q.c ? V3{0, -.8f, 0} : V3{f.x * 1.2f, -1.5f, f.z * 1.2f}; zipEnd(); emit("perch", zip.top); return true; }
+  if (zip.still > .4f || zip.t > 6) { zipEnd(); vel *= .6f; } return true;
+}
 void Player::update(float dt, In& i) {
   hop = i.glide || i.jump; for (int q = 0; q < 2; q++) { Line& l = lines[q]; if (l.on && l.by < 0 && l.cl > 0) l.cl -= dt; if (!l.on || l.bond) continue; l.ft += dt; if (l.ft >= l.fly) { l.bond = true; if (l.fly) emit("bond", 0, q); } }
+  if (zip.on && zipping(dt, i)) return;
   if (pend.on) { Pend q = pend; pend = {}; launch(*q.c, q.l, q.u, q.o, q.k, i); } if (draw.on || i.back > .4f) { if (!holds[0].on && !holds[1].on && drawBack(dt, i)) return; }
   slidT -= dt; sway(dt); if ((holds[0].on || holds[1].on) && onLine(dt, i)) return; wallT -= dt; wrT = std::max(0.f, wrT - dt); if (!i.glide) wrOff = false; bool swung = !i.glide && speed() > 7.5f && air > .12f && ((lines[0].on && lines[0].bond) || (lines[1].on && lines[1].bond)); for (int q = 0; q < 2; q++) { handOk[q] = i.hands[q].ok; handsO[q] = i.hands[q].o; handsV[q] = i.hands[q].v; }
   if ((i.glide || swung) && !stuck && !fl.on && runOn(i, dt, swung)) { i.jump = false; return; } if (i.jump && !stuck && !fl.on && !(wrT > 0 && speed() > 6)) if (Hit h = wallNear(i, 1.35f)) { i.jump = false; stickTo(h, true); return; }
