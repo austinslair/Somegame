@@ -177,7 +177,7 @@ void Player::collide(bool was) {
 
 // ---- webs strung between things: under your feet, or in your hands
 void Player::offWire() { if (ride.l) ride.l->who = nullptr; ride = {}; }
-void Player::gone(Cable& c) { if (draw.c == &c) draw = {}; if (shot.c == &c) shot = {}; if (pend.c == &c) pend = {}; if (ride.c == &c) ride = {}; if (hang.c == &c) { hang = {}; climbing = false; } if (wire == &c) wire = nullptr; for (auto& h : holds) if (h.c == &c) h = {}; }
+void Player::gone(Cable& c) { if (draw.c == &c) draw = {}; if (shot.c == &c) shot = {}; if (pend.c == &c) pend = {}; if (ride.c == &c) ride = {}; if (hang.c == &c) { hang = {}; climbing = false; } if (wire == &c) wire = nullptr; for (auto& h : holds) if (h.c == &c) h = {}; for (int i = 0; i < 2; i++) if (lines[i].cab == &c) { lines[i].cab = nullptr; letGo(i); } }
 void Player::hold(int id, Cable& c, float u, V3 o) { holds[id] = {true, &c, u, 0, o, along(c, u) - pos - o}; }
 void Player::unhang() { if (!hang.c) return; hang.l->who = nullptr; hang = {}; climbing = false; if (!strcmp(state, "hang")) state = "air"; }
 // Pull the stick back on a strung web and it stretches with you, standing on it or hanging from it. Let the stick go and it throws you where you look

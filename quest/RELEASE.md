@@ -18,7 +18,8 @@
 | Launch with a web you shot | on the ground, pull the left stick back, then let go of the trigger |
 | Pull an object to you | web it, then right stick up |
 | Make a web ball | hands together, hold both triggers and grips, pull your hands apart |
-| String a web between two things | web both, grab both webs, bump your fists together |
+| String a web between two things | web both, grab both webs, bump your fists together; in mid-air too, and you stay hanging from the new line by a web in your right hand (keep grip held) |
+| Swing from a strung web | shoot it like a wall |
 | Tie a web to what you point at | press the left stick with a web out |
 | Walk, turn | left stick, right stick |
 | Jump, glide (hold) | A |

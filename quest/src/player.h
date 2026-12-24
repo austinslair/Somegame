@@ -5,7 +5,7 @@
 #include <vector>
 struct Hand { bool ok = false; V3 o, v; };                    // measured from your feet, in the world's directions, and how fast it is moving
 struct Bend { V3 p, n; int f = 0, o = -1; float s = 1; V3 lo, hi; };
-struct Line { bool on = false, bond = false, wall = false, armed = false, kept = false, going = false, hasF = false; std::vector<Bend> pts; V3 a, p, n, f; float top = 0, len = 0, max = 0, min = 6, t = 0, ft = 0, fly = 0, tail = 0, cl = 0, tension = 0, pull = 0, low = 0, stretch = 0, hauled = 0; int by = -1, fw = -1; Body* body = nullptr; bool hasAt = false; V3 at; float hid = 0; };   // body: the loose thing it is stuck to
+struct Line { bool on = false, bond = false, wall = false, armed = false, kept = false, going = false, hasF = false; std::vector<Bend> pts; V3 a, p, n, f; float top = 0, len = 0, max = 0, min = 6, t = 0, ft = 0, fly = 0, tail = 0, cl = 0, tension = 0, pull = 0, low = 0, stretch = 0, hauled = 0; int by = -1, fw = -1; Body* body = nullptr; Cable* cab = nullptr; float cu = 0; bool hasAt = false; V3 at; float hid = 0; };   // body: the loose thing it is stuck to
 struct Press { V3 n, v; float deep; bool rub = false; float age = 1; };      // rub: you are upright, so the hand slides along
 struct In { float back = 0, mx = 0, mz = 0, sx = 0, sy = 0, wind = 0, arm = 4.5f; bool jump = false, glide = false, dive = false, flip = false, slide = false, palm = false, runOff = true, climbing = false; V3 climb, look3{0, 0, -1}, up3{0, 1, 0}; Hand hands[2]; float haul[2] = {}, yank[2] = {}; std::vector<Press> press; };
 struct Ev { const char* k; float v; int i; };
