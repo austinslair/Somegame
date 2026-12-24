@@ -26,8 +26,8 @@ public final class Web {
   final Activity act; final Handler main = new Handler(Looper.getMainLooper()); final AtomicBoolean fresh = new AtomicBoolean();
   volatile int state = NONE; SurfaceTexture st; VirtualDisplay vd; Presentation win; FrameLayout root, page; WebView web; View full; WebChromeClient.CustomViewCallback fullEnd; Keys keys; TextView note;
   int W, H, dir; boolean shown, awake = true, broken; long downT; String url = HOME;
-  // the bottom strip belongs to the phone itself (the bar you swipe up to go home), the top one to the camera hole
-  int top() { return H * 34 / 1000; } int bottom() { return H * 34 / 1000; }
+  // the bottom strip belongs to the phone itself (the way back, and the bar you swipe up to go home), the top one to the camera hole
+  int top() { return H * 55 / 1000; } int bottom() { return H * 42 / 1000; }
 
   Web(Activity a) { act = a; }
 
@@ -90,10 +90,11 @@ public final class Web {
   void lay() { if (full == null) return; boolean side = dir != 0; full.setLayoutParams(new FrameLayout.LayoutParams(side ? H : W, side ? W : H, Gravity.CENTER)); full.setRotation(90 * dir); }
 
   void give(int kind, float x, float y, long t) {
-    if (root == null) return; if (kind == 0) downT = t; int a = kind == 0 ? MotionEvent.ACTION_DOWN : kind == 1 ? MotionEvent.ACTION_MOVE : kind == 2 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL;
+    if (root == null) return; if (kind == 4) { back(); return; } if (kind == 0) downT = t; int a = kind == 0 ? MotionEvent.ACTION_DOWN : kind == 1 ? MotionEvent.ACTION_MOVE : kind == 2 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL;
     MotionEvent e = MotionEvent.obtain(downT, t, a, x, y, 1, 1, 0, 1, 1, 0, 0); e.setSource(InputDevice.SOURCE_TOUCHSCREEN); root.dispatchTouchEvent(e); e.recycle();
     if (kind == 2 && web != null && !(keys.getVisibility() == View.VISIBLE && y > H - bottom() - keys.getHeight())) { main.postDelayed(this::typing, 300); main.postDelayed(this::typing, 1000); }
   }
+  void back() { if (full != null) endFull(); else if (keys.getVisibility() == View.VISIBLE) { keys(false); if (web != null) web.evaluateJavascript("document.activeElement&&document.activeElement.blur()", null); } else if (web != null && !broken && web.canGoBack()) web.goBack(); }
   static final String FIELD = "(function(){var e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return !!e&&(e.tagName=='TEXTAREA'||e.isContentEditable||(e.tagName=='INPUT'&&!/checkbox|radio|button|submit|reset|range|file|image|color/.test(e.type)))})()";
   void typing() { if (web != null && full == null && !broken) web.evaluateJavascript(FIELD, r -> keys("true".equals(r))); }
   void keys(boolean on) { if (keys == null || (keys.getVisibility() == View.VISIBLE) == on) return; keys.setVisibility(on ? View.VISIBLE : View.GONE); FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) page.getLayoutParams(); p.bottomMargin = bottom() + (on ? H * 36 / 100 : 0); page.setLayoutParams(p); }
