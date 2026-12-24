@@ -36,7 +36,7 @@
 | Walk, turn | left stick, right stick |
 | Jump, glide (hold) | A |
 | Walk on a wall | tap A next to it, then the left stick; A again jumps off |
-| Flagpoles | on the walls all over town, on some roofs, and four in a row on the yard. Web them; point and press B or Y to zip up and stand on one; or fly at one and squeeze the grip with one hand or both: you swing round under it, and letting go on the way up throws you on |
+| Flagpoles | on the walls all over town, on some roofs, and four in a row on the yard. Web them; point and press B or Y to zip up and stand on one; or fly at one and squeeze the grip with one hand or both: you swing round under it, and letting go on the way up throws you on. Poles bend under your weight and spring back; further out they bend more. Your legs swing along by their own weight |
 | Parkour hop | tap A with a pole, bar, ledge or roof edge in front of you: one tap, one hop, the way you push the left stick, or the way you look. Tap again just before you land and you keep your speed. There is a course in the yard and rows along many streets |
 | Parkour leap | keep A held: the hop grows into a leap over the next one to the one after |
 | Somersault | press the right stick in the middle of a hop. Push it to a side first for a side flip, down for a back flip |

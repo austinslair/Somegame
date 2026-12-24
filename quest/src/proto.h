@@ -11,10 +11,10 @@ struct Proto {
   ~Proto() { if (job.joinable()) job.join(); }
   V3 gal[3]; V3 sun; bool rays = true; int day = -1;
   void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
-  void row(float x, float z, float y, int n, bool big); void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye); void touch(World& w, const V3* c, const float* r, int n);
+  void row(float x, float z, float y, int n, bool big); void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye); void touch(World& w, const V3* c, const float* r, int n); void bow(World& w, const std::vector<int>& which);
   static constexpr float LAND = 640, EDGE = 800, CELL = 2;   // half the island, half the shadow map (tools/bake.py knows EDGE too), and how fine the shadows are
 private:
-  struct Flag { V3 a, d, w; float L, len, ph; int look; float sun; }; std::vector<Flag> flags; std::vector<float> rods; Obj* cloth = nullptr; City* town = nullptr; void pole(V3 a, V3 d, float L, float len); void hoist(float x0, float x1, float z0, float z1, size_t from); void putFlags(World& w, std::vector<uint8_t>& geo);
+  struct Flag { V3 a, d, w; float L, len, ph; int look; }; std::vector<Flag> flags; std::vector<float> rods; Obj* cloth[3] = {}; City* town = nullptr; void pole(V3 a, V3 d, float L, float len); void hoist(float x0, float x1, float z0, float z1, size_t from); void putFlags(World& w, std::vector<uint8_t>& geo);
   uint32_t odd = 99; float some() { odd = odd * 1664525u + 1013904223u; return (odd >> 8) / 16777216.f; }      // its own dice, so the city stays as it was
   void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce(); void settle(World& w, bool wait); void noise(World& w);
   uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
