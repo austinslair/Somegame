@@ -20,7 +20,7 @@ struct Game {
   void step(float dt); M4 eyeView(V3 lp, Q4 lq) const { return M4::view(rigP + q * lp, q * lq); } V3 eyeAt(V3 lp) const { return rigP + q * lp; } V3 rigP; Q4 q; V3 head() const { return rigP + q * in.p; }
   void goTo(int place); int place = 0; bool showText = true; std::string msg;   // msg: said instead of the numbers, while loading
   int resW = 0, resH = 0;
-  void calibrate(); int calib = 0; float own[3] = {};   // your own measures: eye height, shoulders below that, hand to hand
+  void calibrate(); int calib = 0; float guess = 0, own[3] = {};   // your own measures: eye height, shoulders below that, hand to hand
   void look(V3 at, V3 to);               // tests only: stand the camera somewhere
 private:
   std::vector<Obj*> still0; HandS hs[2]; float turn = 0, snap = 0; bool flip = false, wound0 = false, hasHead = false; Q4 wallQ, free; V3 spin, pivot, slide, eyeW, lastHead, went; float strain = 0, strain0 = 0, curl = 0; int stood = 0; float sx = 0, sy = 0, pace = 0; int foot = 0; float walk = 0;

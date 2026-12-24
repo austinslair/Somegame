@@ -225,7 +225,8 @@ void Game::hearing(float dt) {
 void Game::fitBody() { me.fit(own[0], own[1], own[2]); }
 void Game::calibrate() { if (!calib) { V3 f = q * in.q * FWD; f.y = 0; f = len(f) > .1f ? norm(f) : FWD; Hit c = city.ray(head(), f, 2.9f); guideF = f; guideP = V3{head().x, p.pos.y, head().z} + f * (c ? std::max(1.f, c.t - .5f) : 2.4f); } calib = 1; calT = calWait = 0; msg = " "; showText = true; }
 void Game::measure(float dt) {
-  bool any = false, both = in.h[0].b && in.h[1].b; for (auto& h : in.h) any = any || h.a || h.b || h.click || h.trig > .3f || h.grip > .3f; if (!calib) { askT = both ? askT + dt : 0; if (askT > 1) { askT = 0; calibrate(); } return; }
+  bool any = false, both = in.h[0].b && in.h[1].b; for (auto& h : in.h) any = any || h.a || h.b || h.click || h.trig > .3f || h.grip > .3f; if (!calib) { askT = both ? askT + dt : 0; if (own[0] < .5f && p.grounded && !flip && in.p.y > 1.f && in.p.y > guess + .01f) { guess = std::min(in.p.y, 2.1f); me.fit(guess, .24f, 1.59f); }     // not measured: legs as long as your height asks for, so your knees are not bent all the time
+  if (askT > 1) { askT = 0; calibrate(); } return; }
   if (calib == 2) { if ((calWait += dt) > 1.6f && !any) { calib = 0; msg.clear(); msg2.clear(); calT = 0; still.doll(w, {2, .3f, 20.5f}, -.35f); } }     // done: say so for a moment, and wait until every button is let go
   else { calWait += dt; XHand &a = in.h[0], &b = in.h[1]; float eye = in.p.y, l = a.p.y, r = b.p.y, m = (l + r) / 2, span = std::hypot(a.p.x - b.p.x, a.p.z - b.p.z), v = (len(a.p - calP[0]) + len(b.p - calP[1]) + len(in.p - calP[2])) / std::max(dt, .004f); calP[0] = a.p; calP[1] = b.p; calP[2] = in.p; calV += (std::min(v, 5.f) - calV) * std::min(1.f, dt * 8); bool ok = false;
     float tall = clamp(eye, .9f, 2.2f), look = std::fabs((in.q * FWD).y); for (int h = 0; h < 2; h++) calY[h] = clamp((in.h[h].p.y - (eye - tall * .15f)) / (tall * .5f), -1, 1); msg = "Hold your arms straight out to your sides";
