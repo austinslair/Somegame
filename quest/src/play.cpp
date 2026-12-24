@@ -38,7 +38,7 @@ void Game::both(float dt) {
   Body& b = *hs[0].hold; V3 A = rigP + q * in.h[0].p, B = rigP + q * in.h[1].p, x = B - A; float sp = std::max(len(x), 1e-4f); x = x / sp; V3 up = q * in.h[0].q * Y1 + q * in.h[1].q * Y1; up -= x * dot(up, x); if (dot(up, up) < .01f) up = Y1 - x * x.y; up = norm(up); Q4 F = Q4::basis(x, up, cross(x, up)); V3 mid = (A + B) * .5f; if (!two.on || !two.fit) { two = {true, true, (F.inv() * b.q).unit(), F.inv() * (b.pos - mid), sp}; }
   if (sp > two.span + .35f) { hs[1].hold = hs[1].heldB = nullptr; hs[1].used = true; two.on = false; hs[0].heldB = nullptr; hap(1, .6f, 40); return; } if (len(two.o) > b.r * .5f) two.o *= std::exp(-dt * 5); b.pos = F * two.o + mid; b.q = (F * two.q).unit(); V3 v = (hs[0].w + hs[1].w) * .5f; hs[1].toss = mix(hs[1].toss, v, std::min(1.f, dt * 22)); hs[0].toss = hs[1].toss; b.vel = hs[1].toss * std::min(1.9f, 1.15f + 8 / (b.m + 4)) + p.vel;
 }
-void Game::openHand(int h) { HandS &H = hs[h], &O = hs[1 - h]; if (!H.hold) return; if (O.hold == H.hold) { O.heldB = nullptr; two.on = false; } else { H.hold->held = false; H.lastB = H.hold; } H.hold = H.heldB = nullptr; hap(h, .4f, 30); }
+void Game::openHand(int h) { HandS &H = hs[h], &O = hs[1 - h]; if (!H.hold) return; if (O.hold == H.hold) { O.heldB = nullptr; two.on = false; } else { H.hold->held = false; H.lastB = H.hold; H.push = .3f; } H.hold = H.heldB = nullptr; hap(h, .4f, 30); }
 static void sizeBall(Body& b, float r) { b.r = r; b.m = b.mass = clamp(.8f * (r / .095f) * (r / .095f), .35f, 16); float i = 1 / (.45f * b.m * r * r); b.I = {i, i, i}; }
 // Hands together, both triggers and both grips held: web spins out of your wrists and winds itself into a ball between your palms
 void Game::wind(float dt) {
@@ -79,7 +79,7 @@ void Game::tethers(float dt, In& i) {
 void Game::hardware(float dt) {
   bitT += dt; if (threads) { threads->on = bitT < bitEnd; w.mats[threads->mat].set("uNow", {bitT}); if (bitNew) { bitNew = false; w.raw(*threads, bits.data(), bits.size() * 4); } }
 }
-// a hand among loose things: it knocks them
+// a hand close to loose things opens a little, ready for them
 void Game::knock(int h, V3 T, float* u) {
-  HandS& H = hs[h]; if (!H.hold && !H.fix) for (Body* bp : things.near) { Body& b = *bp; if (b.held || !b.alive || (b.kind == WEB && len(H.w) < 2.5f) || len(b.pos - T) > b.r * 1.8f + .25f) continue; Dist s = surface(b, T); const float m = .055f; if (s.d < m) { V3 n = -s.n; b.pos += n * std::min(.08f, m - s.d); float e = dot(H.w - b.vel, n); if (e > 0) things.poke(b, T - s.n * s.d, n * (e * std::min(1.5f, 14 / b.m) * b.mass)); if (--H.kn < 0) { H.kn = 12; hap(h, .4f, 25); } } else if (s.d < m + .16f) for (int f = 0; f < 4; f++) u[f] = std::max(u[f], .3f); }
+  HandS& H = hs[h]; if (!H.hold && !H.fix) for (Body* bp : things.near) { Body& b = *bp; if (b.held || !b.alive || len(b.pos - T) > b.r * 1.8f + .25f) continue; float d = surface(b, T).d; if (d > .055f && d < .215f) for (int f = 0; f < 4; f++) u[f] = std::max(u[f], .3f); }
 }

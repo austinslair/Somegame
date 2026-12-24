@@ -15,8 +15,11 @@ void Player::slide(float dt, In& i, bool W) {
 }
 void Player::press(float dt, const Press& q) {
   V3 n = q.n; float out = -dot(q.v, n), r = dot(vel, n), want = std::max(-.2f, std::min(13.f, out * 1.35f)); if (r < want) vel += n * (want - r);
-  float g = std::min(1.f, dt * 14); for (int k = 0; k < 3; k++) { float t = -q.v[k] * 1.2f + n[k] * out * 1.2f, c = vel[k] - n[k] * dot(vel, n); vel[k] += (t - c) * g * (std::fabs(n[k]) > .9f ? 0 : 1); }
-  pos += n * (std::min(.2f, std::max(0.f, q.deep - .01f)) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f);
+  // a hand that moves drives you the other way; a hand held still slides along, and the harder you press it on the wall the slower you go down
+  V3 u = q.v - n * dot(q.v, n); float g = std::min(1.f, dt * 14) * (q.rub ? clamp((len(u) - .9f) / 1.3f, 0, 1) : 1), P = clamp((q.deep - .02f) / .24f, 0, 1); bool wall = std::fabs(n.y) < .7f;
+  for (int k = 0; k < 3; k++) { float t = -q.v[k] * 1.2f + n[k] * out * 1.2f, c = vel[k] - n[k] * dot(vel, n); vel[k] += (t - c) * g * (std::fabs(n[k]) > .9f ? 0 : 1); }
+  if (q.rub) { float k = std::exp(-dt * (wall ? .1f + .6f * P : .25f)), top = 7 - 5 * P; vel.x *= k; vel.z *= k; if (wall && vel.y < -top) vel.y += (-top - vel.y) * (1 - std::exp(-dt * 9)); }
+  pos += n * (std::min(.2f, std::max(0.f, q.deep - (q.rub && wall ? .26f : .01f))) * std::min(1.f, dt * 16)); if (vel.y > .6f) grounded = false; air = std::max(air, .2f);
 }
 void Player::vault(V3 n, float top) { over = {true, n, top, 1.1f}; float h = std::max(.1f, top + .3f - pos.y); vel.y = std::max(vel.y, std::sqrt(2 * 12.5f * h)); vel.x = -n.x * 1.5f; vel.z = -n.z * 1.5f; grounded = climbing = false; emit("mantle"); }
 void Player::limbs() {
@@ -97,7 +100,7 @@ void Player::update(float dt, In& i) {
 void Player::vr(float dt, In& i, bool W) {
   V3& v = vel; arm = i.arm; if (i.climbing) { v = mix(v, i.climb, climbing ? 1 : .3f); climbing = true; state = "climb"; grounded = false; air = 1; return move(dt); }
   climbing = false; bool sw = swinging(); if (!grounded) sliding = false; if (over.on) { over.t -= dt; if (pos.y > over.top + .02f) { v.x = -over.n.x * 3.4f; v.z = -over.n.z * 3.4f; over.on = false; } else { v.x = -over.n.x * 1.5f; v.z = -over.n.z * 1.5f; if (over.t < 0) over.on = false; } }
-  if (grounded && !i.jump && i.flip && (bodyU.y < .85f || i.slide)) slide(dt, i, W);
+  if (grounded && !i.jump && ((i.flip && (bodyU.y < .85f || i.slide)) || (i.palm && std::hypot(v.x, v.z) > (sliding ? 1.f : 2.5f)))) slide(dt, i, W);
   else if (grounded) { sliding = false; float s = std::hypot(v.x, v.z), k = 1 - std::exp(-dt * (s > 9 ? 1.5f : W ? 9 : 12)), go = stair > 0 ? 3.6f : 6.5f; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; state = W ? "run" : "idle"; if (i.jump) { v.y = 9.5f + (ride.c ? std::max(0.f, ride.l->v.y) * .9f : 0); grounded = false; emit("jump"); } }
   else if (i.glide && !sw && air > .22f) { air += dt; glide(dt, i, W); }
   else { air += dt; state = sw ? "swing" : i.dive ? "dive" : "air"; v.y -= (i.dive && !sw ? 24 : sw ? 14.5f : v.y > 0 ? 12.5f : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * std::min(1.f, dt * 1.5f);

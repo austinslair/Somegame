@@ -8,6 +8,9 @@
 | Swing harder, zip | pull your arm |
 | Reel in or out | right stick up or down, with a web out |
 | Climb, grab ledges, grab your web, crates | grip |
+| Hit and push things | your hands, open or as a fist |
+| Slide down a wall | in the air, lay a hand on it without grip; press harder to go slower, push off to leave |
+| Slide on the floor | run, then crouch and put a hand on the ground; push with your hand to keep going |
 | Pull an object to you | web it, then right stick up |
 | Make a web ball | hands together, hold both triggers and grips, pull your hands apart |
 | String a web between two things | web both, grab both webs, bump your fists together |
@@ -21,6 +24,6 @@
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
 **New in this build:** the hero is a new model from head to foot: a lean, muscled body, a red and blue suit with black web lines, a mask with white eyes, and new hands. The hand that shoots makes the web-shooting sign, and the web leaves from under your wrist. A figure of the hero, mask and all, leaps off a block in the yard so you can walk round it.
 
-**Also new:** remade hands with a bigger thumb that closes over the fingers, web lines that run unbroken from hand to arm, also over a closed fist, a fist that follows your wrist while it holds a web, a bigger head, a proper wrist, and arms that bend like arms: turning your hand no longer swings your elbow or twists your shoulder.
+**Also new:** your hands are solid: they hit and push objects instead of going through them, and slide on walls and floors; remade hands with a bigger thumb that closes over the fingers, web lines that run unbroken from hand to arm, also over a closed fist, a fist that follows your wrist while it holds a web, a bigger head, a proper wrist, and arms that bend like arms: turning your hand no longer swings your elbow or twists your shoulder.
 **The city:** about 160 blocks of prototype buildings on an island: towers with setbacks, alleys, courts, gates to swing through, and one 240 m tower. Thin lines are 1 m apart, thick ones 5 m. You start in a yard with one of everything to test: gantries, poles, steps, walls to run along, bars, a deck, and things to throw. X takes you to a roof, a ledge of the tall tower, an avenue and the shore.
 **Taken out:** the detailed city, traffic, people, houses, doors and windows, weather, clouds, and day and night.
