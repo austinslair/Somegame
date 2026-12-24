@@ -4,7 +4,7 @@ static const V3 X1{1, 0, 0}, Y1{0, 1, 0}, Z1{0, 0, 1}; constexpr float L1 = .29f
 static V3 drop(V3 a, V3 n) { return a - n * dot(a, n); }
 void Figure::start(World& w) {
   auto J = [&](int i, int up, V3 p) { j[i].up = up; j[i].p = p; }; J(BODY, ROOT, {0, .95f, 0}); J(HIPS, BODY, {}); J(CHEST, BODY, {0, .12f, 0}); J(HEAD, CHEST, {0, .405f, -.006f}); for (int i = 0; i < 2; i++) { float s = i ? 1 : -1; J(ARM0 + i, CHEST, REST[i]); J(FORE0 + i, ARM0 + i, {0, -L1, 0}); J(LEG0 + i, HIPS, {s * .09f, -.035f, 0}); J(SHIN0 + i, LEG0 + i, {0, -LA, 0}); J(FOOT0 + i, SHIN0 + i, {0, -LB, 0}); ik[i].p = norm({s * .55f, -.75f, -.5f}); }
-  for (auto& o : w.objs) { if (o.tag == "skin") { skin = &o; o.whole = true; } if (o.tag == "wing") { wing[(int)o.num[0]] = &o; o.whole = true; o.lay = 3; } } unbind = w.f("unbind");
+  for (auto& o : w.objs) { if (o.tag == "skin") { skin = &o; o.whole = true; } if (o.tag == "mask") mask = &o; if (o.tag == "wing") { wing[(int)o.num[0]] = &o; o.whole = true; o.lay = 3; } } unbind = w.f("unbind");
 }
 void Figure::solve() { for (int i = 0; i < N; i++) { Joint& a = j[i]; if (a.up < 0) { a.wp = a.p; a.wq = a.q; } else { Joint& b = j[a.up]; a.wp = b.wp + b.wq * a.p; a.wq = (b.wq * a.q).unit(); } } }
 void Figure::pose(float dt, Player& p, float time) {
@@ -54,7 +54,18 @@ void Figure::wings(World& w, float dt, Player& p) {
     for (int i = 0; i <= NU; i++) for (int q = 0; q <= NW; q++) P(s, i, q)[1] = norm(cross(*P(s, std::min(NU, i + 1), q) - *P(s, std::max(0, i - 1), q), *P(s, i, std::min(NW, q + 1)) - *P(s, i, std::max(0, q - 1)))); }
   w.raw(*wing[0], wv.data(), wv.size() * 4); for (int i = 1; i < 3; i++) if (wing[i]) { if (wing[i]->dyn != wing[0]->dyn) { wing[i]->dyn = wing[0]->dyn; if (wing[i]->vao) { glDeleteVertexArrays(1, &wing[i]->vao); wing[i]->vao = 0; } } }
 }
+// Every bone where it is now against where it was sculpted. The last four are the elbow end and the middle of each forearm, which take none and half of the turn of the wrist
+void Figure::bones(World& w, Obj& o) {
+  Mat& m = w.mats[o.mat]; Uni* B = m.get("uB"); if (!B || B->n < 17) return; static const int ORDER[17] = {HIPS, CHEST, ARM0, ARM1, FORE0, FORE1, LEG0, LEG1, SHIN0, SHIN1, FOOT0, FOOT1, HEAD, FORE0, FORE1, FORE0, FORE1};
+  for (int i = 0; i < 17; i++) { Joint& a = j[ORDER[i]]; Q4 q = a.wq; if (i > 12) q = q * Q4::axis(Y1, ik[(i - 13) & 1].t * (i < 15 ? -.9f : -.45f)); M4 U; memcpy(U.m, unbind + i * 16, 64); M4 r = M4::trs(a.wp, q, {1, a.k, 1}) * U; memcpy(&B->v[i * 16], r.m, 64); } m.dirty = true;
+}
+// The figure in the yard: the same hero, mask and all, standing with their fists closed, so that you can walk round and look
+void Figure::doll(World& w, V3 at0, float turn) {
+  start(w); auto o = w.tagged("doll"); if (o.size() < 4 || !unbind) return; j[ROOT].p = at0; j[ROOT].q = Q4::axis(Y1, turn); j[BODY].p.y = .952f; j[HEAD].q = Q4::axis(Y1, .16f) * Q4::axis(X1, .07f); for (int i = 0; i < 2; i++) { float s = i ? 1 : -1; j[ARM0 + i].q = Q4::axis(Z1, s * .44f) * Q4::axis(X1, .06f); j[FORE0 + i].q = Q4::axis(Z1, -s * .22f) * Q4::axis(X1, -.38f) * Q4::axis(Y1, s * .1f); j[LEG0 + i].q = Q4::axis(Y1, s * .3f) * Q4::axis(Z1, s * .13f); j[FOOT0 + i].q = Q4::axis(Z1, -s * .1f); }
+  solve(); bones(w, *o[0]); for (int i = 0; i < 2; i++) { float s = i ? 1 : -1; Joint& f = j[FORE0 + i]; Obj& g = *o[3 - i]; Q4 r = f.wq * Q4::axis(X1, -PI / 2) * Q4::axis(Z1, -s * 1.35f); g.model = M4::trs(f.wp - f.wq * V3{0, L2, 0} - r * V3{0, .001f, .062f}, r); }
+  for (auto* x : o) { x->on = true; x->whole = false; x->c = at0 + V3{0, .9f, 0}; x->r = 1.2f; }
+}
 void Figure::update(World& w, float dt, Player& p, City& c, V3 at0, V3 head, Q4 headQ, Q4 rig, float spin, float turn, const HandAt* h, float time, bool inside) {
-  if (!skin || !unbind || dt <= 0) return; pose(dt, p, time); j[ROOT].p = at0; first(dt, p, head, headQ, rig, spin, turn, h); legs(dt, p, c); wings(w, dt, p); Mat& m = w.mats[skin->mat]; Uni* B = m.get("uB"); if (!B) return; static const int ORDER[14] = {HIPS, CHEST, ARM0, ARM1, FORE0, FORE1, LEG0, LEG1, SHIN0, SHIN1, FOOT0, FOOT1, HEAD, HEAD}; int n = std::min(B->n, 13); for (int i = 0; i < n; i++) { Joint& a = j[ORDER[i]]; M4 U; memcpy(U.m, unbind + i * 16, 64); M4 r = M4::trs(a.wp, a.wq, {1, a.k, 1}) * U; memcpy(&B->v[i * 16], r.m, 64); }
+  if (!skin || !unbind || dt <= 0) return; pose(dt, p, time); j[ROOT].p = at0; first(dt, p, head, headQ, rig, spin, turn, h); legs(dt, p, c); wings(w, dt, p); Mat& m = w.mats[skin->mat]; bones(w, *skin);
   { float s = p.speed(), k = clamp((s - 4) / 24, 0, 1), a = k * k * (3 - 2 * k) * .55f + k * .45f, b = inside ? 0 : w.g.uAir[2]; V3 d = norm(V3{-p.vel.x + w.g.uAir[0] * b * 5, -p.vel.y, -p.vel.z + w.g.uAir[1] * b * 5}); if (s > 1 || b > 0) wind = mix(wind, d, std::min(1.f, dt * 7)); float to = std::max(a, b * .2f) * (.85f + .15f * std::sin(time * 3.1f) * std::sin(time * 1.7f)); windK += (to - windK) * std::min(1.f, dt * (a > windK ? 5 : 2.5f)); flap = std::fmod(flap + dt * (9 + std::min(50.f, s) * .85f), 6283.185f); m.set("uWind", {wind.x, wind.y, wind.z, windK}); m.set("uFlap", {flap}); } m.dirty = true; skin->on = true;
 }

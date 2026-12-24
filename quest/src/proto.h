@@ -2,6 +2,7 @@
 #pragma once
 #include "city.h"
 #include "world.h"
+extern const char *const HEAD, *const LOOK;   // how each shader begins, and the light they all share
 struct Proto {
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry

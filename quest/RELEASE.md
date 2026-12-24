@@ -19,5 +19,6 @@
 | Hide or show the numbers | press the left stick |
 
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
+**New in this build:** the hero is a new model from head to foot: a lean, muscled body, a red and blue suit with black web lines, a mask with white eyes, and new hands. The hand that shoots makes the web-shooting sign, and the web leaves from under your wrist. A figure of the hero, mask and all, stands on a block in the yard so you can walk round it.
 **The city:** about 160 blocks of prototype buildings on an island: towers with setbacks, alleys, courts, gates to swing through, and one 240 m tower. Thin lines are 1 m apart, thick ones 5 m. You start in a yard with one of everything to test: gantries, poles, steps, walls to run along, bars, a deck, and things to throw. X takes you to a roof, a ledge of the tall tower, an avenue and the shore.
 **Taken out:** the detailed city, traffic, people, houses, doors and windows, weather, clouds, and day and night.

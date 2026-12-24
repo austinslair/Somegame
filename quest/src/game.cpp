@@ -1,8 +1,9 @@
 #include "game.h"
 #include "font.h"
+#include "suit.h"
 #include <cstdio>
 constexpr float FL[5][3] = {{.043f, .026f, .021f}, {.047f, .03f, .022f}, {.044f, .028f, .021f}, {.035f, .021f, .019f}, {.029f, .025f, .019f}}, FT[5] = {.0108f, .0112f, .0107f, .0095f, .0116f}, FB[5][3] = {{-.0315f, .001f, -.043f}, {-.0105f, .004f, -.047f}, {.0105f, .002f, -.045f}, {.0305f, -.002f, -.039f}, {-.0335f, -.0105f, .012f}}, FY[5] = {.07f, .015f, -.04f, -.12f, .6f}, FR[5] = {0, 0, 0, 0, .85f};
-constexpr float THUMB = .45f, PALM1 = .0215f;
+constexpr float THUMB = .8f, TIGHT = 1.12f, PALM1 = .0215f;
 static const V3 X1{1, 0, 0}, Y1{0, 1, 0}, Z1{0, 0, 1}, FWD{0, 0, -1};
 static Q4 yxz(float x, float y, float z) { return Q4::axis(Y1, y) * Q4::axis(X1, x) * Q4::axis(Z1, z); }
 
@@ -38,11 +39,14 @@ static void drawWeb(World& w, Obj* o, std::vector<V3> pts, float width, float lo
   m.set("uN", {(float)N}); m.set("uW", {width}); m.set("uLoose", {loose}); m.set("uSpray", {spray}); m.set("uA", {z.x, z.y, z.z}); m.set("uNrm", {nn.x, nn.y, nn.z}); m.set("uDir", {d.x, d.y, d.z}); m.set("uRef", {(float)(x <= y && x <= Z), (float)(y < x && y <= Z), (float)(Z < x && Z < y)}); m.set("uSpray0", {spray0}); if (spray0 > 0) { V3 d0 = norm(pts[1] - a), k = n0 && dot(*n0, *n0) > 0 ? *n0 : d0; m.set("uA0", {a.x, a.y, a.z}); m.set("uD0", {d0.x, d0.y, d0.z}); m.set("uN0", {k.x, k.y, k.z}); } if (box0 && box0->ok) { m.set("uLo0", {box0->lo.x, box0->lo.y, box0->lo.z}); m.set("uHi0", {box0->hi.x, box0->hi.y, box0->hi.z}); } else { m.set("uLo0", {1, 1, 1}); m.set("uHi0", {0, 0, 0}); } if (box && box->ok) { m.set("uLo", {box->lo.x, box->lo.y, box->lo.z}); m.set("uHi", {box->hi.x, box->hi.y, box->hi.z}); } else { m.set("uLo", {1, 1, 1}); m.set("uHi", {0, 0, 0}); } o->on = true;
 }
 
+// the thumb: beside the hand, or laid over the fingers of a fist
+static void thumbOver(Mat& m, float k, float s) { V3 d = norm({-.32f * s, -.8f, -.5f}), Y = -norm(V3{s, 0, 0} - d * (d.x * s)), Z = -d; Q4 over = Q4::basis(cross(Y, Z), Y, Z), o = slerp(yxz(0, FY[4] * s, -FR[4] * s), over, k); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++) fm[36 + c * 3 + i] = r.m[c * 4 + i]; }
+
 // ------------------------------------------------------------------ starting
 bool Game::load() {
-  proto.layout(); w.more = [this](World& w, std::vector<uint8_t>& geo) { proto.put(w, geo); }; if (!w.load()) return false; auto clone = [&](const char* tag) { for (size_t i = 0; i < w.objs.size(); i++) if (w.objs[i].tag == tag) { Mat m = w.mats[w.objs[i].mat]; w.mats.push_back(m); Obj o = w.objs[i]; o.mat = w.mats.size() - 1; w.objs.push_back(o); return; } }; for (int i = 0; i < 19; i++) clone("web"); clone("aim");
+  proto.layout(); w.more = [this](World& w, std::vector<uint8_t>& geo) { proto.put(w, geo); Suit::put(w, geo); }; if (!w.load()) return false; auto clone = [&](const char* tag) { for (size_t i = 0; i < w.objs.size(); i++) if (w.objs[i].tag == tag) { Mat m = w.mats[w.objs[i].mat]; w.mats.push_back(m); Obj o = w.objs[i]; o.mat = w.mats.size() - 1; w.objs.push_back(o); return; } }; for (int i = 0; i < 19; i++) clone("web"); clone("aim");
   proto.start(w, city); glove = w.tagged("glove"); web = w.tagged("web"); aim = w.tagged("aim"); for (auto* v : {&glove, &web, &aim}) for (auto o : *v) o->whole = true;
-  props(); me.start(w); for (int& i : strungId) i = -1; snd.load(); goTo(0); return true;
+  props(); me.start(w); { static Figure still; still.doll(w, {2, .3f, 20.5f}, -.35f); still0 = w.tagged("doll"); auto o = w.tagged("doll"); if (o.size() > 3) for (int h = 0; h < 2; h++) { Mat& m = w.mats[o[2 + h]->mat]; float s = h ? 1 : -1; m.get("uCurl")->v = {TIGHT, TIGHT, TIGHT, TIGHT, THUMB}; thumbOver(m, 1, s); } } for (int& i : strungId) i = -1; snd.load(); goTo(0); return true;
 }
 bool Game::warm() { if (!w.ready()) w.compile(w.compiled++); return w.ready(); }
 void Game::goTo(int n) {
@@ -112,6 +116,7 @@ void Game::after(float dt) {
 }
 // your own body under your head, and each glove bent at the wrist so its cuff runs on down the sleeve
 void Game::dress(float dt) {
+  { bool near = len(head() - V3{2, 1, 20.5f}) < 70; for (auto* o : still0) o->on = near; }
   Figure::HandAt H[2]; for (int h = 0; h < 2; h++) if (in.h[h].ok) H[h] = {true, hs[h].at + hs[h].rot * V3{0, .001f, .062f}, hs[h].rot}; V3 root = rigP + q * V3{in.p.x, 0, in.p.z}; root.y += p.step; me.update(w, dt, p, city, root, head(), q * in.q, wallQ, len(spin), turn, H, time, inside);
   for (int h = 0; h < 2; h++) if (in.h[h].ok) { V3 a = norm(hs[h].rot.inv() * (me.cuffOf(h) - hs[h].at) - V3{0, .001f, .062f}); if (a.z < -.25f) { a.z = -.25f; a = norm(a); } Q4 Q = Q4::between(Z1, a); Mat& m = w.mats[glove[h]->mat]; m.set("uWrist", {Q.x, Q.y, Q.z, Q.w}); hs[h].wrist = Q; }
 }
@@ -134,8 +139,10 @@ void Game::pose(int h, float dt) {
   F = Q * FWD; V3 sdv = Q * X1; for (int f = 0; f < 4; f++) { Hit c = city.ray(T + sdv * ((f - 1.5f) * .02f * s) + F * .035f, F, .115f); float k = c ? 1 - c.t / .115f : 0; H.fold[f] += (k - H.fold[f]) * std::min(1.f, dt * 26); if (!H.climb && !grab && !H.hold && !H.fix) u[f] = std::max(u[f] * (1 - flat * .85f), H.fold[f] * .95f); }
   if (!H.climb && !tc && !l.on && !grab && !H.hold && !H.fix) { if (--H.preT < 0) { H.preT = 4; bool was = H.pre; H.pre = false; Grip k; if (Body* b = bodyBy(h, .2f, T, nullptr)) { Dist D = surface(*b, T); H.pre = true; H.preN = D.n; H.wide = b->r > .2f ? .16f : .4f; H.preD = clamp(1 - (D.d - .03f) / .17f, 0, 1); } else k = gripAt(T, eye, .2f); if (k.k > Grip::flat) { float D = len(k.p - T); if (D < .2f) { H.pre = true; H.preN = k.n; H.wide = k.k == Grip::bar ? .55f : .3f; H.preD = clamp(1 - (D - .03f) / .17f, 0, 1); } } if (H.pre && !was) hap(h, .1f, 14); } } else H.pre = false; H.ready += ((H.pre ? H.preD : 0) - H.ready) * std::min(1.f, dt * 9); Q4 Qd = Q; if (H.pre && H.ready > .02f) { for (int f = 0; f < 4; f++) u[f] += (H.wide + f * .03f - u[f]) * H.ready * .8f; V3 Y = Q * Y1; if (dot(Y, H.preN) > -.2f) Qd = slerp({}, Q4::between(Y, H.preN), .4f * H.ready) * Q; }
   if (H.climb || H.hold || H.fix) { if (--H.fitT < 0) { H.fitT = 5; const float lo[5] = {-.12f, -.12f, -.12f, -.12f, 0}; for (int f = 0; f < 5; f++) { float k = lo[f]; bool met = false; for (; k < 1.02f && !met; k += .07f) for (float U : {1.f, .72f, .45f}) { V3 v = T + Q * fingerPoint(f, U, k, s); bool in1; const Grip& gk = H.fix ? fk : H.k; if (H.hold) in1 = surface(*H.hold, v).d < 0; else if (gk.k == Grip::bar) { V3 d = v - gk.p; in1 = len(d - gk.dir * dot(d, gk.dir)) < (gk.rad ? gk.rad : .016f); } else in1 = !city.clear(v.x - .003f, v.y - .003f, v.z - .003f, v.x + .003f, v.y + .003f, v.z + .003f); if (in1) { met = true; break; } } H.fit[f] = met ? std::max(lo[f], k - .12f) : f == 4 ? .3f : .42f; } } for (int f = 0; f < 5; f++) { H.cur[f] += (std::min(1.f, H.fit[f] + .04f) - H.cur[f]) * std::min(1.f, dt * 18); u[f] = H.cur[f]; } if (H.fix) for (int f = 0; f < 5; f++) { u[f] = std::max(u[f], f == 4 ? .42f : .74f); H.cur[f] = u[f]; } } else for (int f = 0; f < 5; f++) H.cur[f] = u[f];
-  if (flat > .4f) u[4] = .05f; bool fist = H.haul >= 0 || H.own; if (fist) { H.bite = std::min(1.f, H.bite + dt * 11); for (int f = 0; f < 5; f++) u[f] += ((f == 4 ? THUMB : .98f) - u[f]) * H.bite; } else if (!H.climb && !H.hold && !H.fix && (l.on || H.kick > .05f)) { float k = std::min(1.f, H.kick * 1.7f), c = l.on ? .5f + .4f * std::min(1.f, l.tension / 40) : u[1]; for (int f = 0; f < 4; f++) u[f] = (c + f * .03f) * (1 - k) + .02f * k; u[4] = std::min(u[4], .35f) * (1 - k); }
-  { float want1 = fist ? 1 : H.climb || H.hold || H.fix || l.on || tc ? 0 : std::min(tr, gr) > .6f ? 1 : 0; H.over += (want1 - H.over) * std::min(1.f, dt * 14); Q4 o = slerp(yxz(0, FY[4] * s, -FR[4] * s), yxz(-1.24f, -.98f * s, -2.11f * s), H.over); M4 r = M4::trs({}, o); auto& fm = m.get("fM")->v; for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) fm[36 + c * 3 + k] = r.m[c * 4 + k]; if (!fist) u[4] += (THUMB - u[4]) * H.over; } m.dirty = true;
+  if (flat > .4f) u[4] = .05f; bool fist = H.haul >= 0 || H.own; if (fist) { H.bite = std::min(1.f, H.bite + dt * 11); for (int f = 0; f < 5; f++) u[f] += ((f == 4 ? THUMB : .98f) - u[f]) * H.bite; } else if (!H.climb && !H.hold && !H.fix && l.on) { float c = .5f + .4f * std::min(1.f, l.tension / 40); for (int f = 0; f < 4; f++) u[f] = c + f * .03f; u[4] = std::min(u[4], .35f); }
+  { // the hand that shoots: first and little finger out, thumb out, the middle two pressed to the palm. Held for a moment, then the hand closes on the line
+    bool shoot = !fist && !H.climb && !H.hold && !H.fix && !tc && (H.kick > .05f || (l.on && lineAge[h] < .55f)); H.pose += ((shoot ? 1 : 0) - H.pose) * std::min(1.f, dt * (shoot ? 40 : 9)); if (fist || H.climb || H.hold || H.fix) H.pose = 0; static const float P[5] = {.03f, 1.04f, 1.08f, .06f, .0f}; if (H.pose > .01f) for (int f = 0; f < 5; f++) u[f] += (P[f] - u[f]) * H.pose; }
+  { float want1 = fist ? 1 : H.pose > .3f || H.climb || H.hold || H.fix || l.on || tc ? 0 : std::min(tr, gr) > .6f ? 1 : 0; H.over += (want1 - H.over) * std::min(1.f, dt * 14); thumbOver(m, H.over, s); if (!fist) { for (int f = 0; f < 5; f++) u[f] += ((f == 4 ? THUMB : TIGHT) - u[f]) * H.over; } } m.dirty = true;
   if (tc && !H.touched) { float v = std::min(1.f, len(H.w) / 3); hap(h, .15f + v * .6f, 25); if (v > .25f) snd.play("grab", .26f); } H.touched = tc; H.tp = T; H.tn = touch; knock(h, T, u.data()); glove[h]->on = true; glove[h]->model = M4::trs(T, Qd);
 }
 

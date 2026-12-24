@@ -35,6 +35,7 @@ void Proto::yard() {
   add(-62, -61, 0, 14, -30, 30, SAND); add(-55, -54, 0, 14, -30, 30, SAND);                                                                               // two walls to run along, and to jump between
   for (float x : {44.f, 54.f}) for (float z : {20.f, 23.f}) add(x - .06f, x + .06f, 0, 2.5f, z - .06f, z + .06f, ORANGE); for (float z : {20.f, 23.f}) add(43.94f, 54.06f, 2.5f, 2.6f, z - .05f, z + .05f, ORANGE); for (int k = 0; k < 9; k++) { float x = 45 + k; add(x - .03f, x + .03f, 2.52f, 2.58f, 20.05f, 22.95f, PALE); }   // bars to hang from
   add(60, 78, 5.6f, 6, 16, 34, GREY); for (float x : {60.f, 77.f}) for (float z : {16.f, 33.f}) add(x, x + 1, 0, 5.6f, z, z + 1, GREY);                              // a deck: tie webs under it, throw things on it
+  add(1.55f, 2.45f, 0, .3f, 20.05f, 20.95f, DARK);   // what the figure in the yard stands on
   auto thing = [&](int k, float x, float z, float y = 0) { for (float v : {(float)k, x, z, y, rnd() * .6f}) loose.push_back(v); };
   for (int k = 0; k < 4; k++) thing(0, 10 + k * 1.6f, 6); thing(0, 11, 8.4f); thing(0, 13.5f, 8.4f); for (int k = 0; k < 3; k++) { thing(1, 18 + k * 1.4f, 6); thing(2, 18 + k * 1.4f, 9); thing(3, 10 + k * 1.2f, 11); thing(4, 14 + k * .8f, 11); thing(5, 18 + k * 1.2f, 12); }
 }
@@ -44,12 +45,12 @@ void Proto::layout() {
 }
 
 // ------------------------------------------------------------------ how it looks
-static const char* HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\n#define SHADER_TYPE\n";
+const char* const HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\n#define SHADER_TYPE\n";
 static const char* BOXV = R"(in vec3 position;in vec3 normal;in vec3 iPos;in vec3 iSize;in vec3 iCol;in vec2 iSty;uniform float uTime;uniform mat4 uLight;
 out vec3 vS;out vec3 vP;out vec3 vL;flat out vec3 vN;flat out vec3 vC;flat out vec3 vZ;flat out float vK;
 void main(){vP=iPos+position*iSize;vL=position*iSize;vN=normal;vC=iCol;vZ=iSize*.5;vK=iSty.x;vS=(uLight*vec4(vP+normal*.35,1.)).xyz*.5+.5;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 // the colours that come out are the ones the hands and webs use too: same light, same tone, same shadow map
-static const char* LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce;uniform float uTime;out vec4 frag;
+const char* const LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce;uniform float uTime;out vec4 frag;
 vec4 sRGBTransferOETF(vec4 v){return vec4(mix(pow(v.rgb,vec3(.41666))*1.055-.055,v.rgb*12.92,vec3(lessThanEqual(v.rgb,vec3(.0031308)))),v.a);}
 vec4 outc(vec4 v){return sRGBTransferOETF(v);}
 vec3 tone(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}

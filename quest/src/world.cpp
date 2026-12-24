@@ -23,7 +23,7 @@ static string adapt(string s, bool vs, bool mv, bool srgb) {
   if (!vs && !srgb) { size_t p = s.find("return sRGBTransferOETF("); if (p != string::npos) s.replace(p, 24, "return ("); }
   return s;
 }
-static const std::pair<const char*, int> LOCS[] = {{"position", 0}, {"normal", 1}, {"slot", 2}, {"uv", 3}, {"instanceMatrix", 4}, {"instanceColor", 8}, {"iPos", 9}, {"iSize", 10}, {"iCol", 11}, {"iSty", 12}, {"iA", 9}, {"iB", 10}, {"bone", 11}, {"bind", 9}, {"ao", 10}, {"fing", 9}, {"col", 9}, {"knd", 10}, {"iR", 9}, {"iK", 9}, {"rest", 9}, {"size", 9}, {"dim", 9}, {"aP", 9}, {"aV", 10}, {"aK", 11}};
+static const std::pair<const char*, int> LOCS[] = {{"position", 0}, {"normal", 1}, {"slot", 2}, {"uv", 3}, {"instanceMatrix", 4}, {"instanceColor", 8}, {"iPos", 9}, {"iSize", 10}, {"iCol", 11}, {"iSty", 12}, {"iA", 9}, {"iB", 10}, {"bone", 11}, {"bind", 9}, {"ao", 10}, {"fing", 9}, {"col", 9}, {"knd", 10}, {"iR", 9}, {"iK", 9}, {"rest", 9}, {"size", 9}, {"dim", 9}, {"aP", 9}, {"aV", 10}, {"aK", 11}, {"fpos", 5}, {"fnor", 6}, {"w4", 7}, {"i4", 8}, {"paint", 10}};
 static bool hasWord(const string& s, const char* w) { size_t n = strlen(w); for (size_t p = 0; (p = s.find(w, p)) != string::npos; p += n) { auto id = [](char c) { return isalnum((unsigned char)c) || c == '_'; }; if ((!p || !id(s[p - 1])) && !id(s[p + n])) return true; } return false; }
 bool World::compile(int i) {
   Prog& p = progs[i];

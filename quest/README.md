@@ -1,6 +1,6 @@
 # Longline for Quest, native
 
-C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype: plain boxes laid out by `src/proto.cpp`. The gloves, the body, the webs, the loose things and the sounds still come from the web game in the folder above: `tools/bake.py` runs it once and writes them down.
+C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype: plain boxes laid out by `src/proto.cpp`. The hero (body, mask, hands and suit) is sculpted by `tools/sculpt.py` (needs numpy, scipy, scikit-image and fast-simplification) into `model/gannet.bin` and painted by `src/suit.cpp`. The webs, the loose things and the sounds still come from the web game in the folder above: `tools/bake.py` runs it once and writes them down.
 
 - `src/xr.cpp` the headset: picture, controllers, buzz, sound out
 - `src/game.cpp` hands and webs
