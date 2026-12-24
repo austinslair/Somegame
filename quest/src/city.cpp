@@ -15,3 +15,11 @@ Hit City::ray(V3 O, V3 d, float max) {
   Hit h; if (ax < 0) return h; h.ok = true; h.t = best; h.p = O + d * best; h.n[ax] = sg; h.top = bo < 0 ? 0 : cb[bo + 4]; h.o = bo; return h;
 }
 bool City::canvas(V3 p, float e, float& y, float& side) { if (p.y > 5 || p.y < 1.4f) return false; for (int i = 0; i < nAwn; i++) { const float* a = awn + i * 4; if (std::fabs(p.x - a[0]) > 20 || std::fabs(p.z - a[1]) > 3) continue; float o = (p.z - a[1]) * a[2]; if (o > -.1f && o < 1.32f + e && std::fabs(p.x - a[0]) < a[3] / 2 + e) { float t = clamp((o - .02f) / 1.28f, 0, 1); y = 3.34f - .66f * t - .05f * std::sin(t * PI); side = a[2]; return true; } } return false; }
+// the pole nearest to where you point, no further off than wide (an angle), with nothing in the way
+Hit City::pole(V3 O, V3 d, float wide, float max) {
+  Hit r; float best = wide; for (auto& q : poles) { V3 c = q.a - O; float n = dot(c, d); if (n < -5 || dot(c, c) > (max + 5) * (max + 5)) continue; V3 u = q.d - d * dot(q.d, d), z = c - d * n; float t = clamp(-dot(z, u) / std::max(dot(u, u), 1e-6f), .35f, q.L - .15f); V3 x = c + q.d * t; float D = len(x); if (D < 1.2f || D > max) continue; float w = std::acos(clamp(dot(x, d) / D, -1, 1)) - .06f / D; if (w >= best) continue; if (Hit b = ray(O, x / D, D); b && b.t < D - .1f) continue;
+    V3 m = x * -1.f; m -= q.d * dot(m, q.d); m = len(m) > .01f ? norm(m) : V3{0, -1, 0}; best = w; r = {}; r.ok = true; r.p = O + x + m * .025f; r.t = len(r.p - O); r.n = m; r.top = cb[q.o + 4]; r.o = q.o; } return r;
+}
+float City::poleTop(V3 p, float up, float dn, V3* off) const {
+  float best = -1e9f; for (auto& q : poles) { V3 c = p - q.a; if (std::fabs(c.x) > 9 || std::fabs(c.z) > 9) continue; const float* b = cb + q.o; float t = b[4] - p.y; if (t > up || t < -dn || p.x < b[0] - .3f || p.x > b[3] + .3f || p.z < b[2] - .3f || p.z > b[5] + .3f || b[4] <= best) continue; best = b[4]; if (off) *off = {clamp(p.x, b[0] + .025f, b[3] - .025f) - p.x, 0, clamp(p.z, b[2] + .025f, b[5] - .025f) - p.z}; } return best;
+}

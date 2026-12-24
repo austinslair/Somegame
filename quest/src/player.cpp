@@ -142,7 +142,7 @@ void Player::onWall(float dt, In& i) {
 }
 void Player::cast(int i, const Hit& h, V3 hand) { float d = len(pos + hand - h.p); Line l; l.on = true; l.a = l.p = h.p; l.n = h.n; l.top = h.top; l.wall = h.n.y == 0; l.len = l.max = d; lines[i] = l; emit("line", 0, i); }
 bool Player::letGo(int i) { Line& l = lines[i]; if (!l.on || fl.on) return false; if (sl.on && sl.c > .1f && (grounded || stuck)) { if (l.going) return false; l.going = true; sl.wait = .3f; return true; } l.on = l.going = false; l.by = -1; emit("release", 0, i); return true; }
-Hit Player::aim(V3 o, V3 d, float assist, float max) { Hit h = city.ray(o, d, max); if (h && h.t > 1.2f) return h; if (assist > 0) return nearMiss(o, d, assist, max); return {}; }
+Hit Player::aim(V3 o, V3 d, float assist, float max) { Hit h = city.ray(o, d, max); if (Hit q = city.pole(o, d, h ? .018f : .05f * assist, max); q && (!h || q.t < h.t + 6)) return q; if (h && h.t > 1.2f) return h; if (assist > 0) return nearMiss(o, d, assist, max); return {}; }
 Hit Player::nearMiss(V3 o, V3 d, float assist, float max) {
   float h = std::max(std::hypot(d.x, d.z), 1e-3f); V3 r{-d.z / h, 0, d.x / h}, u = cross(r, d); float s = u.y < 0 ? -1 : 1; max = std::min(max, 105.f); static const float K[][2] = {{.07f, 6}, {.15f, 8}, {.25f, 10}, {.36f, 12}};
   for (auto& [a, n] : K) { if (a > .1f + assist * .3f) break; Hit best; for (int k = 0; k < n; k++) { float t = k / n * 6.283f, x = std::cos(t) * a, y = std::sin(t) * a * s; Hit q = city.ray(o, norm({d.x + r.x * x + u.x * y, d.y + u.y * y, d.z + r.z * x + u.z * y}), max); if (q && q.t > 4 && q.p.y > o.y + 2 && (!best || q.t < best.t)) best = q; } if (best) return best; } return {};
@@ -151,6 +151,7 @@ Hit Player::nearMiss(V3 o, V3 d, float assist, float max) {
 Perch Player::perch(V3 o, V3 d, const Perch& was) {
   Perch best; float bw = .11f; auto off = [&](V3 q) { V3 x = q - o; float L = len(x); return std::acos(clamp(dot(x, d) / std::max(L, .01f), -1, 1)) - .15f / std::max(L, 1.f); };
   auto offer = [&](Perch q, float bonus) { V3 x = q.lip + q.n * .08f + V3{0, .12f, 0} - o; float L = len(x); if (L < 4 || L > 95 || len(q.p - pos) < 3) return; float w = off(q.lip) - bonus; if (w >= bw) return; if (Hit b = city.ray(o, x / L, L); b && b.t < L - .05f) return; bw = w; best = q; best.on = true; };
+  for (auto& q : city.poles) { V3 c = q.a - o; if (dot(c, c) > 98 * 98 || dot(c, d) < 0) continue; V3 u = q.d - d * dot(q.d, d), z = c - d * dot(c, d); bool flat = q.d.y < .5f; Perch t; t.thin = true; t.p = flat ? q.a + q.d * clamp(-dot(z, u) / std::max(dot(u, u), 1e-6f), 1, q.L - .5f) : q.a + q.d * q.L; t.p.y = city.cb[q.o + 4]; t.lip = t.p; if (off(t.lip) - .02f < bw && city.clear(t.p.x - .2f, t.p.y + .1f, t.p.z - .2f, t.p.x + .2f, t.p.y + 1.8f, t.p.z + .2f)) offer(t, .02f); }
   if (was.on && !was.c) offer(was, .035f);     // the one you had stays yours until you clearly point elsewhere
   float h = std::max(std::hypot(d.x, d.z), 1e-3f); V3 f{d.x / h, 0, d.z / h}; float a0 = std::atan2(d.y, h);
   for (float k : {0.f, -.03f, .03f, -.07f, .07f, .11f}) { float a = clamp(a0 + k, -1.5f, 1.5f); Hit q = city.ray(o, f * std::cos(a) + V3{0, std::sin(a), 0}, 95); if (!q || q.o < 0) continue; Perch c; const float* b = city.cb + q.o; V3 e = q.p;
@@ -176,7 +177,7 @@ bool Player::zipping(float dt, In& i) {
   for (auto& o : lines) if (o.on) o.t += dt, o.len = o.max = 999; move(dt); { V3 x = l.a - pos - i.hands[zip.hand].o; l.len = l.max = len(x); l.tension = 14 + 30 * std::min(1.f, D / 20); l.stretch = 0; }
   to = q.p - pos; D = len(to); side = std::hypot(to.x, to.z); if (D < zip.best - .01f) zip.still = 0; else if (zip.t > 1.2f || speed() < 3) zip.still += dt;     // turning you round first is not being stuck
   zip.best = D; if (speed() < 4 && D > 2) zip.lift = std::min(8.f, zip.lift + dt * 16); else zip.lift = std::max(0.f, zip.lift - dt * 3);     // something in the way: up and over it
-  if (side < .3f && to.y < .12f && to.y > -.7f) { V3 h{vel.x, 0, vel.z}; float a = len(h); V3 f = a > 1 ? h / a : dot(q.n, q.n) > 0 ? -q.n : V3{i.look3.x, 0, i.look3.z}; if (zip.jump > 0) { float k = std::min(30.f, zip.top * .55f + 4); f = norm(f + V3{i.look3.x, 0, i.look3.z}); vel = {f.x * k, 11, f.z * k}; grounded = false; zipEnd(); emit("jump"); return true; } vel = q.c ? V3{0, -.8f, 0} : V3{f.x * 1.2f, -1.5f, f.z * 1.2f}; zipEnd(); emit("perch", zip.top); return true; }
+  if (side < .3f && to.y < .12f && to.y > -.7f) { V3 h{vel.x, 0, vel.z}; float a = len(h); V3 f = a > 1 ? h / a : dot(q.n, q.n) > 0 ? -q.n : V3{i.look3.x, 0, i.look3.z}; if (zip.jump > 0) { float k = std::min(30.f, zip.top * .55f + 4); f = norm(f + V3{i.look3.x, 0, i.look3.z}); vel = {f.x * k, 11, f.z * k}; grounded = false; zipEnd(); emit("jump"); return true; } vel = q.c || q.thin ? V3{0, -.8f, 0} : V3{f.x * 1.2f, -1.5f, f.z * 1.2f}; zipEnd(); emit("perch", zip.top); return true; }
   if (zip.still > .4f || zip.t > 6) { zipEnd(); vel *= .6f; } return true;
 }
 void Player::update(float dt, In& i) {
@@ -257,6 +258,8 @@ void Player::collide(bool was) {
       if (v.y <= .5f && (up <= (was || grounded ? STEP : .4f) || up < m)) { if (was && up > .02f) { step = std::min(.3f, step + up); if (up > .12f && std::hypot(p.x - trod.x, p.z - trod.z) < .75f) stair = .3f; trod = p; } p.y = b[o + 4]; if (v.y < 0) v.y = 0; grounded = true; return; }
       if (dn < m && dn < .8f && b[o + 1] - H > city.floorBelow(p.x, p.y + .3f, p.z) - .02f) { p.y = b[o + 1] - H - .001f; if (v.y > 0) v.y = 0; return; }
       if (mx < mz) { float w = l < r ? -1 : 1; p.x += w * (mx + 1e-4f); if (v.x * w < 0) v.x = 0; } else { float w = f < k ? -1 : 1; p.z += w * (mz + 1e-4f); if (v.z * w < 0) v.z = 0; } if (up > 1.2f) wallT = .12f; }); if (!hit) break; }
+  if (!stuck && !tilted() && !climbing && v.y <= .5f && !(swinging() && !was) && (was || std::hypot(v.x, v.z) < 11)) if (V3 off; true) if (float t = city.poleTop(p, was ? .15f : .3f, was ? .1f : .0f, &off); t > -1e8f) { p.y = t; if (std::hypot(v.x, v.z) < 1.6f) p += off * (1 - std::exp(-subH * 9));      // your feet find the middle
+      if (v.y < 0) v.y = 0; grounded = true; }
   stand(was); line(); if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
 }
 

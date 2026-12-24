@@ -18,6 +18,6 @@ void Game::comboStep(float dt) {
   if (p.running()) { float t = runT; runT += dt; if (t < .35f && runT >= .35f) did("WALL RUN"); } else runT = 0;
   if (std::strcmp(p.state, "slide") == 0 && p.speed() > 3) { float t = slipT; slipT += dt; if (t < .35f && slipT >= .35f) did("SLIDE"); } else slipT = 0;
   if (p.swinging() && !p.grounded && !p.stuck) { float t = airT; airT += dt; if (t < .5f && airT >= .5f && p.speed() > 6) did("SWING"); } else airT = 0;
-  bool hang = hs[0].climb || hs[1].climb; if (flung && !hang && !p.grounded && !p.stuck && p.speed() > 5) did("FLING"); flung = hang;
+  bool hang = hs[0].climb || hs[1].climb; if (flung && !hang && !p.grounded && !p.stuck && p.speed() > 5) did(bar.flew ? "POLE SWING" : "FLING"); flung = hang; bar.flew = false;
   if (flip && !p.grounded && !p.stuck) { float a = len(spin) * dt, b = spun; spun += a; if (b < 5.6f && spun >= 5.6f) { did("FLIP"); spun = 0; } } else if (!turnover.on && !p.pk.on) spun = 0;
 }
