@@ -1,0 +1,1 @@
+The clicks of the web shooters. Cut and laid over each other from real recordings of switches and latches by [Kenney](https://kenney.nl) (packs "UI Audio" and "RPG Audio"), given to the public domain (CC0 1.0). Mono, 48 kHz.
