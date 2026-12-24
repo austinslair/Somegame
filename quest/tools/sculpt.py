@@ -49,12 +49,12 @@ def torso(p):
     d = stack(.085, blob(p, (0, 1.290, -.010), (.140, .175, .108), rot('x', -.13)), blob(p, (0, 1.095, .014), (.108, .150, .076)), blob(p, (0, .968, .000), (.120, .095, .086)), cone(p, (.02, 1.395, -.026), (.150, 1.405, -.020), .060, .046))
     d = melt(d, cone(p, (.128, 1.350, -.044), (.080, 1.085, -.022), .046, .030), .06)                                                        # the back muscles that make the V, armpit to waist
     d = melt(d, blob(p, (.078, 1.350, -.084), (.056, .070, .028), rot('z', .22)), .040)                                                      # shoulder blades
-    d = melt(d, cone(p, (.014, 1.470, -.058), (.008, 1.250, -.092), .034, .020), .055); d = melt(d, cone(p, (.032, 1.190, -.074), (.034, 1.000, -.064), .024, .022), .050)
+    d = melt(d, cone(p, (.014, 1.470, -.058), (.008, 1.250, -.092), .034, .020), .055); d = melt(d, cone(p, (.034, 1.260, -.066), (.034, .985, -.060), .030, .029), .070)
     d = melt(d, cone(p, (.020, 1.488, -.036), (.172, 1.440, -.018), .036, .036), .045); neck = cone(p, (0, 1.40, -.026), (0, 1.60, -.012), .056, .050); neck = melt(neck, cone(p, (.012, 1.430, .020), (.040, 1.590, -.022), .010, .013), .03); d = melt(d, neck, .04)
     d = melt(d, blob(p, (.092, 1.045, .016), (.030, .066, .058)), .040)                                                                      # the sides of the waist
-    for y, w, h, z in ((1.216, .034, .0285, .0885), (1.156, .035, .0285, .0835), (1.096, .034, .0290, .0775), (1.012, .032, .052, .0720)): d = melt(d, blob(p, (.0345, y, z), (w * 1.05, h * 1.08, .0145), rot('z', .06)), .017)
+    for y, w, h, z in ((1.216, .034, .0285, .0885), (1.156, .035, .0285, .0835), (1.096, .034, .0290, .0775), (1.012, .032, .052, .0720)): d = melt(d, blob(p, (.0345, y, z), (w * .96, h * 1.10, .0130), rot('z', .06)), .024)
     pec = melt(blob(p, (.070, 1.336, .062), (.086, .060, .029), rot('z', .14) @ rot('x', -.16)), blob(p, (.126, 1.366, .036), (.060, .040, .034), rot('z', .5)), .050); d = melt(d, pec, .022)
-    spine = np.minimum(cone(p, (0, 1.43, -.124), (0, 1.28, -.145), .003, .003), cone(p, (0, 1.28, -.145), (0, 1.04, -.109), .003, .003)); d = carve(d, spine, .034); return carve(d, cone(p, (0, 1.37, .119), (0, 1.03, .1045), .003, .003), .020)
+    spine = np.minimum(cone(p, (0, 1.43, -.124), (0, 1.28, -.145), .003, .003), cone(p, (0, 1.28, -.147), (0, 1.02, -.122), .003, .003)); d = carve(d, spine, .046); return carve(d, cone(p, (0, 1.37, .119), (0, 1.03, .1045), .003, .003), .020)
 def leg(p):
     q = into(Mleg, p); g = np.interp(-q[..., 1], [0, .2, .41, .50, .56, .66, .80], [1.05, 1.08, 1.05, 1.09, 1.16, 1.12, 1.06]).astype(np.float32); q = np.stack([q[..., 0] / g, q[..., 1], q[..., 2] / g], -1); d = stack(.045, cone(q, (-.008, .0, -.004), (0, -.41, 0), .066, .043), blob(q, (-.026, .008, -.044), (.066, .078, .062)), blob(q, (-.002, -.03, .0), (.056, .10, .060)))
     d = stack(.040, d, blob(q, (.026, -.215, .014), (.036, .160, .046), rot('z', .03)), blob(q, (.004, -.190, .042), (.034, .160, .032)), blob(q, (-.026, -.340, .022), (.026, .058, .030), rot('z', -.2)), blob(q, (.016, -.215, -.038), (.033, .155, .036)), blob(q, (-.022, -.215, -.034), (.031, .150, .036)), blob(q, (-.030, -.095, .004), (.040, .110, .050)))
@@ -95,10 +95,10 @@ def outline(p, P=LENS):
     return np.where(ins, -d, d)
 def lens(p): return np.maximum(np.maximum(carve(side(head)(p) - .0032, -outline(p), .0035), -p[..., 2] - .03), -side(head)(p) - .004)
 def rim(p): h = side(head)(p); return np.maximum(np.maximum(carve(h - .0013, -outline(p, BROW), .0025), -p[..., 2] - .03), -h - .004)          # the black round each eye, heaviest above
-BOOT = .435
+BOOT = 0.395
 def boot_v(p): return np.where(p[..., 1] < .6, np.clip((p[..., 2] + .02) * 12, -1, 1), 0)                                   # the boots stand a little higher in front
 def body(p):
-    d = melt(torso(p), leg(p), .035); a = melt(arm(p), fore(p), .02); d = melt(d, a, .035); d = melt(d, foot(p), .02) - .0022 * sm(BOOT + .003, BOOT - .001, p[..., 1] - .022 * boot_v(p)); return melt(d, head(p), .012)
+    d = melt(torso(p), leg(p), .035); a = melt(arm(p), fore(p), .02); d = melt(d, a, .035); d = melt(d, foot(p), .02) - .0012 * sm(BOOT + .003, BOOT - .001, p[..., 1] - .022 * boot_v(p)); return melt(d, head(p), .012)
 # ---------------------------------------------------------------- the hand, in its own space
 def finger(p, f):
     q = into(fingers[f], p); z = [0, -FL[f][0], -FL[f][0] - FL[f][1], -FL[f].sum()]; r = FR[f]; tip = z[3] + r[3]
@@ -160,7 +160,7 @@ def smooth(t, W, n, k=.5):                                                      
 def armchart(p): q = into(Marm, np.concatenate([np.abs(p[:, :1]), p[:, 1:]], -1)); return q, -q[:, 1], np.hypot(q[:, 0], q[:, 2])
 def suit(p, n):
     ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]; q, t, rr = armchart(p); inarm = sm(-.05, .06, t) * sm(.135, .085, rr); inarm = np.where(t > .20, 1, inarm) * (y > .8) ; inarm = np.where((t > .2) & (rr > .13), 0, inarm)
-    ang = np.abs(np.arctan2(q[:, 2], q[:, 0])); red_arm = (np.interp(t, [-.1, .03, .08, .17, .32, .355, .375], [4, 2.0, 1.30, 1.02, .95, 1.3, 4]) - ang) * .045
+    ang = np.abs(np.arctan2(q[:, 2], q[:, 0])); red_arm = (np.interp(t, [-.1, .03, .08, .17, .32, .355, .375], [4, 2.0, 1.30, 1.02, .95, .97, .98]) - ang) * .045; red_arm = -melt(-red_arm, -(t - .366), .016)          # the stripe down the arm runs into the glove, whose edge goes straight round
     half = np.interp(y, [1.00, 1.05, 1.14, 1.22, 1.30, 1.365, 1.41], [.052, .055, .067, .086, .108, .134, .34]); mid = 1.022 - .040 * np.clip(1 - ax / .13, 0, 1) * sm(-.02, .05, z); belt = .022 - np.abs(y - mid); tors = np.where(y > mid, half - ax, -.05); tors = np.maximum(tors, belt); boot = BOOT + .022 * boot_v(p) - y; tors = np.maximum(tors, boot)
     red = np.clip(tors * (1 - inarm) + red_arm * inarm, -.05, .05); tau = 2 * np.pi; sx = np.where(p[:, 0] < 0, -1, 1)
     U = np.zeros((4, len(p))); W = np.zeros((4, len(p))); N = np.array([16, 8, 8, 14])
@@ -174,7 +174,7 @@ CAP = .40                                                                       
 def bones(p, t):                                                                    # 0 hips 1 chest 2,3 arms 4,5 forearms (wrist end) 6,7 thighs 8,9 shins 10,11 feet 12 head 13,14 elbow end 15,16 middle of the forearm
     B = np.zeros((len(p), 23)); y, z = p[:, 1], p[:, 2]; q, a, rr = armchart(p); R = p[:, 0] > 0; under = sm(.015, -.045, q[:, 0]); arm_ = np.where((a > .14) & (rr < .11), 1, np.clip((a + .105 - .060 * under) / (.205 - .040 * under), 0, 1) * sm(.190 - .042 * under, .070 - .010 * under, rr)) * (y > .8); fo = sm(L1 - .035, L1 + .035, a); f = np.clip((a - L1) / L2, 0, 1); mid = np.clip(1 - np.where(f > .5, (f - .5) / .25, (.5 - f) / .42), 0, 1); end = np.clip((f - .5) / .25, 0, 1); el = np.clip(1 - mid - end, 0, 1)
     g = np.clip((a - .05) / (L1 - .07), 0, 1); half = np.clip(1 - np.abs(g - .5) / .5, 0, 1); tip = np.clip((g - .5) / .5, 0, 1); root = 1 - half - tip                    # the upper arm: 2,3 its shoulder end, 17,18 the middle, 19,20 the elbow end, 21,22 the shoulder cap
-    hd = np.maximum(sm(1.478, 1.575, y), sm(.015, .04, z) * sm(1.51, 1.535, y)); ch = sm(1.0, 1.17, y); lg = sm(.975, .835, y + .25 * np.maximum(-z - .03, 0)); kn = sm(.485 + .05, .485 - .05, y); an = np.maximum(sm(.115, .055, y), sm(.045, .07, z) * (y < .12)); r = sm(-.022, .022, p[:, 0])
+    hd = np.maximum(sm(1.478, 1.575, y), sm(.015, .04, z) * sm(1.51, 1.535, y)); ch = sm(1.0, 1.17, y); lg = sm(1.000, .800, y + .25 * np.maximum(-z - .03, 0)); kn = sm(.485 + .05, .485 - .05, y); an = np.maximum(sm(.115, .055, y), sm(.045, .07, z) * (y < .12)); r = sm(-.022, .022, p[:, 0])
     core = CAP * np.maximum(1 - 2 * arm_, 0) + (1 - CAP) * (1 - arm_); B[:, 12] = core * hd; B[:, 1] = core * (1 - hd) * ch; low = core * (1 - hd) * (1 - ch); B[:, 0] = low * (1 - lg)
     for i, m in ((0, 1 - r), (1, r)): B[:, 6 + i] = low * lg * m * (1 - kn); B[:, 8 + i] = low * lg * m * kn * (1 - an); B[:, 10 + i] = low * lg * m * kn * an
     for i, m in ((0, ~R), (1, R)): up = (1 - fo) * m; cap = CAP * np.clip(1 - np.abs(2 * arm_ - 1), 0, 1); whole = CAP * np.maximum(2 * arm_ - 1, 0) + (1 - CAP) * arm_; B[:, 21 + i] = up * cap; B[:, 2 + i] = up * whole * root; B[:, 17 + i] = up * whole * half; B[:, 19 + i] = up * whole * tip; B[:, 13 + i] = arm_ * m * fo * el; B[:, 15 + i] = arm_ * m * fo * mid; B[:, 4 + i] = arm_ * m * fo * end
