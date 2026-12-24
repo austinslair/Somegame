@@ -11,6 +11,9 @@
 | Hit and push things | your hands, open or as a fist |
 | Slide along a wall | in the air, lay a hand on it without grip; you keep all your speed, push off to leave |
 | Slide on the floor | run, then crouch and put a hand on the ground; you keep your speed until you lift it |
+| Get measured | when the game starts, hold your arms straight out, level with your shoulders. A or X skips it; hold Y and B together for a second to do it again |
+| Flip on a ledge | grip it, click the right stick, then turn with the right stick; your hand stays where it is |
+| Stand on things | jump on a crate, barrel, bin or tyre; your legs push and kick loose things |
 | Launch from a strung web | stand on it, hang from it or grip it from the ground, pull the left stick back to stretch it, let the stick go; you fly where you look |
 | Launch with a web you shot | on the ground, pull the left stick back, then let go of the trigger |
 | Pull an object to you | web it, then right stick up |

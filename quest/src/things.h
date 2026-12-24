@@ -16,8 +16,9 @@ struct Cable { bool live = false; int id = 0; End a, b; float len = 0, sag = 0, 
 struct Dist { float d; V3 n; };
 Dist surface(const Body& b, V3 p); float reachOf(const Body& b, V3 d); V3 spotOn(Body& b, V3 from); V3 where(const Body& b, V3 l);
 float span(const Cable& c); V3 restAt(const Cable& c, float u); V3 along(const Cable& c, float u); struct Near { V3 p; float u, d; }; Near nearest(const Cable& c, V3 p); float dip(const Cable& c, float u); float pullOf(const Cable& c); Load* put(Cable& c, float u, V3 d, V3 v, const void* who);
+float topOf(const std::vector<Body*>& near, V3 p, float up, float down, Body** which);   // how high the top of a loose thing is at a spot, or -1e9
 struct Contact { V3 r, n; float d; Body* a; float bounce = 0, j = 0, k = 0; V3 ra, T; };
-struct Who { V3 pos, vel; float speed; bool stuck; V3* move; V3* go; };                    // you, as far as things are concerned
+struct Who { V3 pos, vel; float speed; bool stuck; V3* move; V3* go; Body* on = nullptr; };                    // you, as far as things are concerned
 struct Things {
   City* city = nullptr; std::deque<Body> all; std::vector<Body*> near; Cable cables[12]; int nid = 0; float t = 0;
   std::function<void(Body&, float)> onHit; std::function<void(const char*, Cable&, float, Body&)> onLine; std::function<void(Cable&)> onGone; std::function<void(V3, float)> onCanvas;

@@ -139,7 +139,7 @@ void Player::glide(float dt, In& i, bool W) {
   s += (-12.5f * std::sin(g) - s * s * (.0026f + .0016f * o) - 120 / std::max(49.f, s * s) - std::fabs(tb) * .9f) * dt; s = clamp(s, 3, 60); v = {std::sin(a) * std::cos(g) * s, std::sin(g) * s, std::cos(a) * std::cos(g) * s};
 }
 void Player::move(float dt) {
-  loop(dt); V3 &v = vel, &p = pos; float dist = speed() * dt; int n = std::max(1, (int)std::ceil(dist / (tilted() ? .13f : .3f))); float h = dt / n; bool was = grounded; rad = tilted() || climbing ? BR : std::min(R0, rad + dt * .9f); grounded = false; onG = was && v.y <= 1.2f; float fall = v.y; stair = std::max(0.f, stair - dt);
+  loop(dt); V3 &v = vel, &p = pos; float dist = speed() * dt; int n = std::max(1, (int)std::ceil(dist / (tilted() ? .13f : .3f))); float h = dt / n; bool was = grounded; if (on) { if (on->alive && !on->held && grounded && !stuck && len(on->vel) < 25) { V3 c = on->vel * dt; p.x += c.x; p.z += c.z; if (c.y < 0) p.y += c.y; } on = nullptr; } rad = tilted() || climbing ? BR : std::min(R0, rad + dt * .9f); grounded = false; onG = was && v.y <= 1.2f; float fall = v.y; stair = std::max(0.f, stair - dt);
   for (int k = 0; k < n; k++) { V3 c0 = mid(), at = p; p += v * h; for (int q = 0; q < 2; q++) if (lines[q].on && lines[q].bond && !fl.on) spring(lines[q], q, h); canvas(h, at.y); fall = std::min(fall, v.y); collide(was); whole(c0, &at); }
   if (was && !grounded && tilted() && v.y <= .1f && !swinging()) { V3 c = mid(), at = p; p.y -= .06f; collide(was); whole(c, &at); if (!grounded) p.y = at.y; }
   if (was && !grounded && !tilted() && v.y <= .1f && (!swinging() || onG)) if (Hit g = city.ray({p.x, p.y + .5f, p.z}, {0, -1, 0}, 1.1f)) { float d = p.y - g.p.y; if (d > .02f) step = std::max(-.3f, step - d); p.y = g.p.y; grounded = true; v.y = 0; }
@@ -148,13 +148,18 @@ void Player::move(float dt) {
 void Player::whole(V3 a, const V3* at) { V3 b = mid(), d = b - a; float L = len(d); if (L < 1e-4f) return; Hit h = city.ray(a, d / L, L); if (!h || h.t >= L - 1e-4f || h.t < 1e-4f) return; if (at) pos = *at; else pos += a - b; float r = dot(vel, h.n); if (r < 0) vel -= h.n * r; if (h.n.y > .6f) grounded = true; }
 void Player::nudge(V3 d) { int n = (int)std::ceil(len(d) / .1f); bool was = grounded; for (int k = 0; k < n; k++) { V3 c = mid(), at = pos; pos += d / (float)n; collide(was); whole(c, &at); } grounded = grounded || was; }
 void Player::canvas(float h, float y0) { float y, sd; V3 &p = pos, &v = vel; if ((v.y >= 0 && !sag.on) || stuck || !city.canvas(p, .25f, y, sd)) { sag.on = false; return; } float deep = y - p.y; if (!sag.on) { if (v.y >= 0 || y0 < y - .06f || deep <= 0) return; sag = {true, -v.y, 0}; emit("canvas", -v.y); } if (deep <= 0 && v.y > 0) { v.y = std::min(31.f, std::max(sag.v * .9f, 9.f) * (hop ? 1.3f : 1)); v.z += sd * 2.2f; sag.on = grounded = false; air = .3f; return; } if (deep > 0) { v.y += (330 * deep * (1 + 5 * deep * deep) + 18.5f) * h; if (deep > .85f && v.y < 0) v.y *= .5f; } grounded = false; if (climbing) sag.on = false; }
+// Crates, barrels, bins and tyres carry you. You come down on them, ride along if they move, and they stay put under your feet
+void Player::stand(bool was) {
+  if (!solids || stuck || tilted() || climbing || vel.y > .5f) return; Body* o = nullptr; float top = -1e9f, up = was || grounded ? .27f : .4f, dn = (was || on) && vel.y <= .1f ? .1f : .0f; for (int k = 0; k < 5; k++) { Body* w = nullptr; float a = k * PI / 2, h = topOf(*solids, pos + (k < 4 ? V3{std::cos(a) * .15f, 0, std::sin(a) * .15f} : V3{}), up, dn + .001f, &w); if (w && h > top) { top = h; o = w; } }
+  if (!o || city.floorBelow(pos.x, pos.y + .3f, pos.z) > top) return; if (was && top - pos.y > .02f) step = std::min(.3f, step + top - pos.y); pos.y = top; if (vel.y < 0) vel.y = 0; grounded = true; on = o;
+}
 void Player::collide(bool was) {
   V3 &p = pos, &v = vel; const float* b = city.cb; float R = rad, H = bodyL; if (tilted()) limbs(); else for (int it = 0; it < 3; it++) { bool hit = false; city.query(p.x - R, p.y, p.z - R, p.x + R, p.y + H, p.z + R, [&](int o) {
       float l = p.x + R - b[o], r = b[o + 3] - p.x + R, f = p.z + R - b[o + 2], k = b[o + 5] - p.z + R, up = b[o + 4] - p.y, dn = p.y + H - b[o + 1]; if (l <= 0 || r <= 0 || f <= 0 || k <= 0 || up <= 0 || dn <= 0) return; hit = true; float mx = std::min(l, r), mz = std::min(f, k), m = std::min(mx, mz);
       if (v.y <= .5f && (up <= (was || grounded ? STEP : .4f) || up < m)) { if (was && up > .02f) { step = std::min(.3f, step + up); if (up > .12f && std::hypot(p.x - trod.x, p.z - trod.z) < .75f) stair = .3f; trod = p; } p.y = b[o + 4]; if (v.y < 0) v.y = 0; grounded = true; return; }
       if (dn < m && dn < .8f && b[o + 1] - H > city.floorBelow(p.x, p.y + .3f, p.z) - .02f) { p.y = b[o + 1] - H - .001f; if (v.y > 0) v.y = 0; return; }
       if (mx < mz) { float w = l < r ? -1 : 1; p.x += w * (mx + 1e-4f); if (v.x * w < 0) v.x = 0; } else { float w = f < k ? -1 : 1; p.z += w * (mz + 1e-4f); if (v.z * w < 0) v.z = 0; } if (up > 1.2f) wallT = .12f; }); if (!hit) break; }
-  line(); if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
+  stand(was); line(); if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
 }
 
 // ---- webs strung between things: under your feet, or in your hands
