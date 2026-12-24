@@ -3,6 +3,6 @@
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="32"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="Phone test" android:hasCode="true" android:debuggable="true">
-    <activity android:name="io.github.austinslair.longline.Test" android:exported="true"/>
+    <activity android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment" android:name="io.github.austinslair.longline.Test" android:exported="true"/>
   </application>
 </manifest>
