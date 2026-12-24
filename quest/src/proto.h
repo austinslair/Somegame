@@ -16,6 +16,6 @@ struct Proto {
 private:
   void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce(); void settle(World& w, bool wait); void noise(World& w);
   uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
-  std::vector<float> tall, shade; std::vector<uint8_t> seen, fresh, all5; std::thread job; std::atomic<bool> ready{false}; bool busy = false; GLuint depthT = 0, shadeT = 0, openT = 0, rayT = 0, rayFb = 0, rayP = 0, rayV = 0; M4 sunM; static constexpr int GN = 160, GY = 9;
+  std::vector<float> tall, shade; std::vector<uint8_t> seen, fresh, all5; std::thread job; std::atomic<bool> ready{false}; bool busy = false; GLuint depthT = 0, shadeT = 0, openT = 0, rayT[2] = {}, rayFb[2] = {}, rayP = 0, rayV = 0; struct Beam { float R[9]; V3 C; float tx, ty; } beam[2] = {}; int rayB = 0, rayHalf = 0, rayDay = -1; M4 sunM; static constexpr int GN = 160, GY = 9;
   Obj *boxes = nullptr, *dome = nullptr; V3 sorted{1e9f, 0, 0};
 };

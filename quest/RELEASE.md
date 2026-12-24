@@ -36,7 +36,12 @@
 | Walk, turn | left stick, right stick |
 | Jump, glide (hold) | A |
 | Walk on a wall | tap A next to it, then the left stick; A again jumps off |
-| Parkour | hold A and look along a row of poles, bars, ledges or roof edges: you hop from one to the next by yourself, without the stick. Push the left stick to steer. Let go of A and you stop on the one you land on. There is a course in the yard and rows along many streets |
+| Parkour hop | tap A with a pole, bar, ledge or roof edge in front of you: one tap, one hop, the way you push the left stick, or the way you look. Tap again just before you land and you keep your speed. There is a course in the yard and rows along many streets |
+| Parkour leap | keep A held: the hop grows into a leap over the next one to the one after |
+| Somersault | press the right stick in the middle of a hop. Push it to a side first for a side flip, down for a back flip |
+| Change your mind | pull the left stick back, shoot a web or grab something in the middle of a hop |
+| Combos | string any moves together: hops, leaps, flips, wall hops, wall runs, swings, zips, slides, vaults, launches, flings. Your display counts them; the longer and the more mixed, the faster your hops. Standing still ends it. Settings, Play switches the counter or the whole of the parkour off |
+| Screen speed | Settings, Display: 120, 90 or 72 Hz. It starts at 120 |
 | Wall hop | with a wall close behind your back, in the air or on the ground, tap A: you kick off it the way you look. Turn round and do it again on the next wall to go up an alley. Facing the wall, A walks on it as before |
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
