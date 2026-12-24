@@ -29,11 +29,12 @@ def stack(k, *s):
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 # ---------------------------------------------------------------- the skeleton as body.cpp has it, arms swung out
 L1, L2, LA, LB = .29, .255, .43, .42; SHO, HIP = V(.188, 1.415, -.012), V(.09, .915, 0); TH = np.radians(48)
-FL = np.array([[.044, .027, .022], [.048, .031, .023], [.045, .029, .022], [.036, .022, .020], [.037, .032, .025]]); FB = np.array([[-.0306, -.0054, -.038], [-.0108, -.0038, -.042], [.0108, -.0045, -.040], [.0310, -.0066, -.033], [-.0290, -.0152, .016]])
+FL = np.array([[.044, .027, .022], [.048, .031, .023], [.045, .029, .022], [.036, .022, .020], [.037, .032, .025]]); FB = np.array([[-.0296, -.0062, -.024], [-.0105, -.0047, -.028], [.0104, -.0053, -.026], [.0296, -.0073, -.019], [-.0285, -.0152, .024]])
 FR = np.array([[.0100, .0091, .0082, .0070], [.0102, .0093, .0084, .0072], [.0099, .0090, .0081, .0069], [.0088, .0080, .0072, .0062], [.0132, .0113, .0106, .0084]]); FAN = [.085, .02, -.045, -.13, .52]; ROLL = -.85
 Marm = frame(rot('z', TH), SHO); Mfore = Marm @ frame(np.eye(3), (0, -L1, 0)); Mcuff = Mfore @ frame(rot('x', -np.pi / 2) @ rot('z', -1.35), (0, -L2, 0)); Mhand = Mcuff @ frame(np.eye(3), (0, -.001, -.062))   # left arm of the model, x > 0. The hand: fingers along -z, palm down -y
 Mleg = frame(np.eye(3), HIP); Mshin = Mleg @ frame(np.eye(3), (0, -LA, 0)); Mfoot = Mshin @ frame(np.eye(3), (0, -LB, 0))
 fingers = [frame(rot('y', FAN[f]) @ rot('z', -ROLL if f == 4 else 0), FB[f]) for f in range(5)]   # in the space of the hand; every joint straight
+WEB = .0070                                                                             # the joints of the fingers sit this deep in the hand: the skin between them reaches out past the joint, as on a real hand
 # ---------------------------------------------------------------- the body
 def arm(p):
     q = into(Marm, p) / V(1.08, 1, 1.09); d = stack(.035, cone(q, (0, -.01, 0), (0, -.27, 0), .040, .034), blob(q, (-.003, -.165, .021), (.035, .078, .035)), blob(q, (.010, -.135, -.022), (.031, .090, .031)), blob(q, (-.014, -.150, -.020), (.028, .092, .029)))
@@ -108,14 +109,14 @@ def finger(p, f):
     for k, w in ((0, .8), (1, .9)): d = melt(d, blob(q, (0, -r[k] * .42, (z[k] * (.35 if k == 0 else .5) + z[k + 1] * (.65 if k == 0 else .5))), (r[k] * w * .9, r[k] * .70, FL[f][k] * .36)), .002)
     for k in (1, 2): d = carve(d, cone(q, (-.012, -r[k] * 1.24, z[k]), (.012, -r[k] * 1.24, z[k]), .0022, .0022), .003)                        # the creases underneath
     return d
-def palm(p):                                                                        # a thick palm: a smooth back with four knuckles, the big muscle of the thumb, the heel under the little finger, a hollow between
-    d = stack(.016, blob(p, (.001, -.002, -.004), (.0355, .0112, .042)), blob(p, (.000, -.001, .026), (.0250, .0116, .034)), cone(p, (.0235, -.0035, -.020), (.0145, -.0050, .040), .0098, .0105))
+def palm(p, FB=FB - V(0, 0, WEB)):                                                                        # a thick palm: a smooth back with four knuckles, the big muscle of the thumb, the heel under the little finger, a hollow between
+    d = stack(.016, blob(p, (.001, -.002, .000), (.0350, .0112, .039)), blob(p, (.000, -.001, .026), (.0250, .0116, .034)), cone(p, (.0235, -.0035, -.020), (.0145, -.0050, .040), .0098, .0105))
     for f in range(4): b = FB[f]; r = FR[f][0]; d = melt(d, cone(p, (b[0] * (.93 if f == 0 else .62), -.0022 if f == 0 else -.0010, .010), (b[0] * (1.0 if f == 0 else .97), b[1] - .0002, b[2] + .010), .0108 if f == 0 else .0098, r * (.95 if f == 0 else .86)), .007)      # each finger runs on into the palm as thick as it is: no neck behind it and no ball at its root
     for f in range(4): b = FB[f]; d = melt(d, cone(p, (b[0] * .95, b[1] + .0076, b[2] + .018), (b[0] + np.sin(FAN[f]) * -.016, b[1] + .0042, b[2] - .016), .0060, .0052), .003); d = melt(d, cone(p, (b[0] * .62, .0100, .014), (b[0] * .95, b[1] + .0086, b[2] + .014), .0010, .0012), .012)      # long knuckles, so the back of the hand slopes down into the finger in one line, and a hint of the tendons behind them
     for f in range(3): b, c = FB[f], FB[f + 1]; m = (b + c) / 2; d = melt(d, cone(p, (m[0] * .92, .0012, .004), (m[0], m[1] + .0042, m[2] + .0085), .0092, .0068), .010)      # the skin between the knuckles, filled up to where the fingers part: a deep groove there cuts the fingers loose from the hand
-    d = melt(d, blob(p, (0, -.0060, -.026), (.0300, .0058, .0140)), .010)                                                                       # the pads under the fingers
-    d = melt(d, cone(p, (-.009, -.005, .042), (-.0280, -.0125, .017), .0102, .0112), .012); d = melt(d, blob(p, (-.0215, -.0115, .020), (.0140, .0102, .026), rot('y', .45)), .012)      # the ball of the thumb
-    d = melt(d, cone(p, (-.0312, -.0049, -.022), (-.034, -.0090, .000), .0066, .0076), .018); d = carve(d, blob(p, (.003, -.0262, .000), (.016, .0115, .028)), .012)                         # skin between thumb and finger; the hollow
+    d = melt(d, blob(p, (0, -.0066, -.020), (.0290, .0058, .0135)), .010)                                                                       # the pads under the fingers
+    d = melt(d, cone(p, (-.009, -.005, .042), (-.0275, -.0125, .024), .0102, .0112), .012); d = melt(d, blob(p, (-.0212, -.0115, .025), (.0140, .0102, .025), rot('y', .45)), .012)      # the ball of the thumb
+    d = melt(d, cone(p, (-.0302, -.0055, -.013), (-.0335, -.0092, .008), .0066, .0076), .018); d = carve(d, blob(p, (.003, -.0262, .000), (.016, .0115, .028)), .012)                         # skin between thumb and finger; the hollow
     w = melt(cone(p, (0, .001, .034), (0, .001, .068), .0202, .0205, (1.20, .86, 1)), cone(p, (0, .001, .066), (0, .001, .135), .0205, .0232, (1.17, .90, 1)), .006); w = melt(w, blob(p, (.0190, .0078, .074), (.0075, .0075, .010)), .010); return melt(d, w, .016)
 def hand(p):
     fs = [finger(p, f) for f in range(5)]; g = fs[0]
@@ -192,7 +193,7 @@ def split(v, t, n, d, X=None):                                                  
             i = ({0, 1, 2} - set(hit)).pop(); T = (a, b, c); p, q, o = T[i], T[(i + 1) % 3], T[(i + 2) % 3]; x, y = m[(i + 1) % 3], m[(i + 2) % 3]; out += [(p, q, x), (p, x, y), (y, x, o)]
     return np.vstack([v, v[e[:, 0]] * (1 - k) + v[e[:, 1]] * k]).astype(np.float32), np.array(out, np.int32), norm(np.vstack([n, n[e[:, 0]] * (1 - k) + n[e[:, 1]] * k])).astype(np.float32), np.concatenate([d, np.zeros(len(e))]), *([] if X is None else [np.vstack([X, X[e[:, 0]] * (1 - k) + X[e[:, 1]] * k])])
 def finer(v, t, n, X, o, most):                                                       # halves every edge between thumb and hand that is pulled longer than this when the hand closes
-    e = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); e = e[(L(o) > most) & (L(o) > 1.4 * L(v)) & (np.linalg.norm(v[e[:, 0]] - V(-.036, -.006, -.018), axis=1) < .054)]; at = {(a, b): len(v) + i for i, (a, b) in enumerate(e.tolist())}; mid = lambda a, b: at.get((min(a, b), max(a, b))); out = []
+    e = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); e = e[(L(o) > most) & (L(o) > 1.4 * L(v)) & (np.linalg.norm(v[e[:, 0]] - V(-.036, -.006, -.010), axis=1) < .054)]; at = {(a, b): len(v) + i for i, (a, b) in enumerate(e.tolist())}; mid = lambda a, b: at.get((min(a, b), max(a, b))); out = []
     for T in t.tolist():
         m = [mid(T[0], T[1]), mid(T[1], T[2]), mid(T[2], T[0])]; hit = [i for i in range(3) if m[i] is not None]
         if not hit: out.append(tuple(T))
@@ -227,7 +228,7 @@ def make_body():
 def roots(v, o, w4, turn):                                                                       # how far past the root of its finger each spot is: at nought a ring of web runs round the finger, and the lines of finger and palm end on it
     M, a = turn; q = (o - FB[4]) @ M; c, n = np.cos(a), np.sin(a); along, side = -(n * q[:, 1] + c * q[:, 2]), np.hypot(q[:, 0], c * q[:, 1] - n * q[:, 2]); q = into(fingers[4], v)          # the thumb's ring is laid out on the closed fist, where a crooked one would show; with the hand open the skin there is bunched up small
     thumb = melt(-melt(-melt(along - .0270, .0208 - side, .012), -melt(-q[:, 2] - .040, .0185 - np.hypot(q[:, 0], q[:, 1]), .006), .008), (w4 - .5) * .05, .008)
-    L = [into(fingers[f], v) for f in range(5)]; ring = lambda f, z, r, k: melt(-L[f][:, 2] - z, r - np.hypot(L[f][:, 0], L[f][:, 1]), k); near = sm(.030, .012, np.hypot(q[:, 0], q[:, 1])); thumb = thumb + (ring(4, .0215, .0215, .006) - thumb) * .5 * near; return np.stack([ring(f, .0125, FR[f][0] * 1.7, .002) for f in range(4)] + [thumb]).max(0)      # past the part that stretches when the finger bends
+    L = [into(fingers[f], v) for f in range(5)]; ring = lambda f, z, r, k: melt(-L[f][:, 2] - z, r - np.hypot(L[f][:, 0], L[f][:, 1]), k); near = sm(.030, .012, np.hypot(q[:, 0], q[:, 1])); thumb = thumb + (ring(4, .0215, .0215, .006) - thumb) * .5 * near; return np.stack([ring(f, .0125 + WEB, FR[f][0] * 1.7, .002) for f in range(4)] + [thumb]).max(0)      # past the part that stretches when the finger bends
 def hang(own):                                                                      # the two fingers each spot of skin hangs on, and how much: the thumb always comes first, for only it can turn at its root
     k = np.arange(len(own)); g = np.where(own[:, 4] > .004, 4, own.argmax(1)); r = own.copy(); r[:, 4] = 0; r[k, g] = 0; g2 = r[:, :4].argmax(1); w, w2 = own[k, g], r[k, g2]; s = np.maximum(w + w2, 1); return g, w / s, g2, w2 / s
 def closed(v, own):                                                                  # where the skin is when the hand is a fist: the same bends as the shader's
@@ -241,7 +242,7 @@ def closed(v, own):                                                             
         o += (p @ M.T + FB[f]) * (w * (g == f) + w2 * ((g2 == f) & (w2 > 0)))[:, None]
     return o, (over, .45 * thumb)
 def spread(v, t, o, vi, tt, tc, U):                                                    # in a fist the skin between thumb and hand is pulled long: how far its web lines must slide so they stay evenly spaced there
-    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); k = L(o) / np.maximum(L(v), .0004); m = np.ones(len(v)); np.maximum.at(m, e[:, 0], k); np.maximum.at(m, e[:, 1], k); m = sm(1.6, 2.4, m) * sm(.052, .036, np.linalg.norm(v - V(-.036, -.006, -.018), axis=1)); m = smooth(t, m[:, None], 25)[:, 0] > .02
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); L = lambda P: np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1); k = L(o) / np.maximum(L(v), .0004); m = np.ones(len(v)); np.maximum.at(m, e[:, 0], k); np.maximum.at(m, e[:, 1], k); m = sm(1.6, 2.4, m) * sm(.052, .036, np.linalg.norm(v - V(-.036, -.006, -.010), axis=1)); m = smooth(t, m[:, None], 25)[:, 0] > .02
     key = tc.astype(np.int64)[:, None] * len(v) + vi[tt]; ids, k = np.unique(key, return_inverse=True); k = k.reshape(-1, 3); free = m[ids % len(v)]; A = []; b = np.zeros((len(ids), 2)); P = o[vi[tt]]
     for a, c, d in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
         x, y = P[:, a] - P[:, d], P[:, c] - P[:, d]; q = np.clip((x * y).sum(1) / np.maximum(np.linalg.norm(np.cross(x, y), axis=1), 1e-12), .05, 8); i, j = k[:, a], k[:, c]; D = (U[tt[:, a]] - U[tt[:, c]]) * q[:, None]
@@ -255,12 +256,12 @@ def make_hand():
     own = W5 / np.maximum(W5.sum(1, keepdims=True), 1);         # the skin between thumb and hand is handed over bit by bit, so it never tears
     o, turn = closed(v, own)
     for most in (.0045, .0030, .0024):          # the skin that stretches gets smaller triangles, and its weights run smoothly over them
-        v, t, n, own = finer(v, t, n, own, o, most); far = np.linalg.norm(v - V(-.036, -.006, -.018), axis=1); k = sm(.054, .042, far)[:, None]; own += (smooth(t, own, 6) - own) * k; o, turn = closed(v, own)
+        v, t, n, own = finer(v, t, n, own, o, most); far = np.linalg.norm(v - V(-.036, -.006, -.010), axis=1); k = sm(.054, .042, far)[:, None]; own += (smooth(t, own, 6) - own) * k; o, turn = closed(v, own)
     rd = roots(v, o, own[:, 4], turn); v, t, n, rd, own = split(v, t, n, rd, own); g, w, g2, w2 = hang(own); a = shade(hand, v, n, .3); F = np.stack([finger(v, f) for f in range(5)], 1); L = [into(fingers[f], v) for f in range(5)]
    
     q = np.stack(L)[g, np.arange(len(v))]; nq = np.stack([n @ fingers[f][:3, :3] for f in range(5)])[g, np.arange(len(v))]
     U = np.zeros((6, len(v))); W = np.zeros((6, len(v))); N = np.array([8] + [4] * 5); U[0] = np.arctan2(v[:, 0], v[:, 1] - .001) / 2 / np.pi * 8 + .281; W[0] = (.308 - v[:, 2]) / .050 + .45 + np.maximum(.062 - v[:, 2], 0) / .111
-    for f in range(5): U[1 + f] = np.arctan2(L[f][:, 0], L[f][:, 1]) / 2 / np.pi * 4; W[1 + f] = (L[f][:, 2] + (.0125 if f < 4 else .0270)) / (FL[f].sum() - (.0145 if f < 4 else .0290)) * [3.6, 4.6, 3.6, 2.6, 2.6][f]          # a whole number and a half of rings, so none lands on the tip
+    for f in range(5): U[1 + f] = np.arctan2(L[f][:, 0], L[f][:, 1]) / 2 / np.pi * 4; W[1 + f] = (L[f][:, 2] + (.0125 + WEB if f < 4 else .0270)) / (FL[f].sum() - (.0145 + WEB if f < 4 else .0290)) * [3.6, 4.6, 3.6, 2.6, 2.6][f]          # a whole number and a half of rings, so none lands on the tip
     G = F.argmin(1); m = rd[t].sum(1) > 0; ct = np.where(m, 1 + np.sort(G[t], 1)[:, 1], 0); vi, tt, u, vv = cut(t, None, U, W, N, ct); hem = np.clip(np.minimum(np.abs(rd), np.maximum(.1160 - v[:, 2], 0)) * 1.3, 0, .05); out = []
     pull = np.zeros((len(vi), 4), np.int8); sl = spread(v, t, closed(v, own)[0], vi, tt, ct, np.stack([u, vv], 1)); pull[:, 1:3] = np.clip(np.round(sl * 60), -127, 127)
     for s in (-1, 1):
