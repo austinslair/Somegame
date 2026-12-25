@@ -1,5 +1,6 @@
-// Playing together on one Wi-Fi: headsets find each other and send straight to one another, with no server between them (lan.cpp). What the others look like and hold is in pals.cpp
+// Playing together: headsets on one Wi-Fi find each other; friends in other houses are called with a code (door.h finds the way out). They send straight to one another, with no server between them (lan.cpp). What the others look like and hold is in pals.cpp
 #pragma once
+#include "door.h"
 #include "math.h"
 #include <cstdint>
 #include <cstring>
@@ -12,12 +13,15 @@ struct Snap {
   struct Web { bool on = false, stuck = false; V3 n, pt[PTS]; } web[2]; int cabs = 0; V3 cab[CABS][3]; int rods = 0, rod[2] = {}; V3 rodQ[2];
 };
 struct Moved { int id = 0; uint16_t cnt = 0; bool asleep = false, pinned = false; int hand = -1; V3 p, v, n; Q4 q; };      // a loose thing; hand: held in that glove, and p and q are seen from it
-struct Pal { bool on = false, wrong = false; uint32_t id = 0, ip = 0; uint16_t port = 0; int name = 0; float heard = 0, off = 1e9f; std::deque<Snap> snaps; std::deque<std::pair<float, std::vector<Moved>>> moved; };
+struct Pal { bool on = false, wrong = false; uint32_t id = 0, ip = 0; uint16_t port = 0; Door::At pub; uint32_t key = 0; int name = 0; float heard = 0, off = 1e9f; std::deque<Snap> snaps; std::deque<std::pair<float, std::vector<Moved>>> moved; };
 struct Lan {
   static constexpr int MOST = 3, PORT = 47811, NAMES = 16; static const char* const NAME[NAMES];
   Pal pals[MOST]; uint32_t id = 0, world = 0; int name = 0, port = PORT; bool on = false; std::vector<std::pair<uint32_t, uint16_t>> seeds;      // seeds: tests only, where to look
   void start(); void stop(); void pump(float now); void send(const Snap& s); void send(const std::vector<Moved>& m, float t); int count() const { int n = 0; for (auto& p : pals) n += p.on && !p.wrong; return n; }
+  // friends in other houses. A code is an address, a key and a check: 15 letters, none that look alike
+  static constexpr int CODE = 15; static const char* const LETTERS; enum Way { SHUT, ASKING, OPEN, HARD, NOWAY }; Way way = SHUT; std::string code; int calls = 0; bool failed = false; void online(bool yes); bool call(const std::string& code); bool typo(const std::string& code) const; bool away(const Pal& p) const { return !homely(p.ip); }
   bool wifi() const { return mine != 0; } bool full = false, other = false; std::vector<int> came, went; ~Lan() { stop(); }      // other: somebody is there with another version of the game
 private:
-  int fd = -1; uint32_t mine = 0, cast = 0; float helloT = -9, sweepT = -9, homeT = -99, otherT = -99; int sweepAt = 255, sweeps = 0; void hello(uint32_t ip, uint16_t port, int kind); void home(); void toAll(const uint8_t* b, int n); void read(const uint8_t* b, int n, uint32_t ip, uint16_t port, float now);
+  struct Call { Door::At to; uint32_t key; float until, next; bool typed; }; std::vector<Call> dial; std::shared_ptr<Door> door; Door::At pub, ask[2], told[2]; uint32_t key = 0; float now0 = 0, doorT = 0, askT = -99; uint8_t tx[12] = {}; void setPub(Door::At a); bool answer(const uint8_t* b, int n, Door::At from); void add(Door::At to, uint32_t key, float secs, bool typed); static bool parse(const std::string& c, Door::At& a, uint32_t& key);
+  int fd = -1; uint32_t mine = 0, cast = 0; float helloT = -9, sweepT = -9, homeT = -99, otherT = -99; int sweepAt = 255, sweeps = 0; void hello(uint32_t ip, uint16_t port, int kind, uint32_t key = 0); void home(); void toAll(const uint8_t* b, int n); void read(const uint8_t* b, int n, uint32_t ip, uint16_t port, float now);
 };
