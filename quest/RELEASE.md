@@ -50,7 +50,8 @@
 | Wall run | in the air next to a wall, hold A: you keep your speed. Let go to jump off |
 | Flip | press the right stick |
 | Next place | X |
-| Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, god rays, places to go, your height, numbers. The menu button or the X shuts it |
+| Clouds | they have an inside: the low ones drift between the towers, from about 70 m up. Swing straight through; buildings, webs and things fade as they go in. Settings, WORLD, Low clouds turns them off |
+| Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, low clouds, god rays, places to go, your height, numbers. The menu button or the X shuts it |
 | Hide or show the blue display in your mask | press the left stick |
 
 **In it:** swinging, webs that wrap, wall running, gliding, flipping, climbing, your own body and hands, sound, objects you can carry, throw, web and reel in, web balls, tightropes and zip lines.
