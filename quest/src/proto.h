@@ -23,5 +23,6 @@ private:
   uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
   std::vector<float> tall, shade; std::vector<uint8_t> seen, fresh, all5; std::thread job; std::atomic<bool> ready{false}; bool busy = false; GLuint depthT = 0, shadeT = 0, openT = 0, rayT[2] = {}, rayFb[2] = {}, rayP = 0, rayV = 0; struct Beam { float R[9]; V3 C; float tx, ty; } beam[2] = {}; std::vector<int> misty; int rayB = 0, rayPart = 0, rayParts = 2, rayDay = -1; V3 rayC, rayF; float rayGo = 0, rayWhen = 0; M4 sunM; static constexpr int GN = 160, GY = 9;
   std::vector<Box> near; void hide(World& w); void whole(World& w);      // near: all boxes, the nearest first. hide: only those in sight go to the chip; whole: all of them do, for the shadows
-  Obj *boxes = nullptr, *dome = nullptr; V3 sorted{1e9f, 0, 0};
+  Obj *boxes = nullptr, *street[2] = {}, *sea = nullptr;      // street: seen from below the clouds, and from among them
+  V3 sorted{1e9f, 0, 0};
 };

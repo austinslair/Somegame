@@ -107,7 +107,7 @@ void World::use(Obj& o, int eye) {
 }
 void World::draw(int eye, V3 at) {
   sight.look(eyes, eye); if (hide) hide(); auto sees = [&](const Obj& o) { if (o.spots) { for (V3 c : *o.spots) if (sight.ball(c, o.r)) return true; return false; } V3 r{o.r, o.r, o.r}; return sight.ball(o.c, o.r) && !sight.behind(o.c - r, o.c + r); };
-  list.clear(); for (auto& o : objs) { if (!o.on) continue; if (!o.cpu.empty() && o.dyn) trim(o); if (o.inst && o.count == 0) continue; if (!o.whole && !sees(o)) continue; const Mat& m = mats[o.mat]; float d = std::max(0.f, len(o.c - at) - o.r); if (o.whole) d = o.tag == "box" ? 60 : 0;      /* the street and the towers after whatever is close by, so what a wall or a pavement hides of them is never painted */ float key = o.order * 1e6f + (m.transp ? 5e8f - d : d); list.push_back({key, &o}); }
+  list.clear(); for (auto& o : objs) { if (!o.on) continue; if (!o.cpu.empty() && o.dyn) trim(o); if (o.inst && o.count == 0) continue; if (!o.whole && !sees(o)) continue; const Mat& m = mats[o.mat]; float d = std::max(0.f, len(o.c - at) - o.r); if (o.whole) d = o.tag == "box" ? 60 : o.tag == "street" ? 61 : o.tag == "sea" ? 62 : 0;      /* the street and the towers after whatever is close by, so what a wall or a pavement hides of them is never painted */ float key = o.order * 1e6f + (m.transp ? 5e8f - d : d); list.push_back({key, &o}); }
   std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; }); drawn = tris = 0; curProg = -1;
   for (auto& [k, o] : list) use(*o, eye);
   // the first time something is drawn the chip has to get it ready, and a picture comes late. So all of it once, onto one dot in a corner, while the loading screen still covers everything
