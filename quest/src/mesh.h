@@ -9,6 +9,7 @@ using std::string; using std::vector;
 enum { BR, ST, PA, WD, RF, WK, SG };      // the surfaces, as walls.py packs them
 extern const char *const HEAD, *const LOOK, *const RAYS, *const CLOUDS, *const THROUGH, *const NEARF, *const WALLV, *const WALLF, *const PANEV, *const PANEF, *const FACEV, *const FACEF;
 // The shadow map of one building, everything between lo and hi, three centimetres to a spot or so. others: draws the plain boxes, mine: whatever has a shape
+bool surfaces(const char* name, GLuint& colour, GLuint& bumps);
 bool stick(GLuint from, GLuint to, GLuint face, int layer, int W, int H);
 M4 sunlit(V3 sun, V3 lo, V3 hi, GLuint& map, const std::function<void(GLint)>& others, const std::function<void(GLint)>& mine);
 void setMat(Mat& m, const char* name, const M4& v);

@@ -8,6 +8,7 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 - `src/proto.cpp` the prototype city: where the boxes go, how they look, light and shadow
 - `src/house.cpp` the Halloran, the first real building: its shape, what is solid for hands (`City::HAND`) and for a body that runs along it (`City::WALL`), its brick, its glass and what it mirrors
 - `src/kin.cpp` its four neighbours: a stepped stone tower, a glass office tower, a cast-iron loft and a row of brownstones, each drawn for real close by and from its photograph further off
+- `src/loose.cpp` how the things you can pick up look; `tools/things/things.py` paints them into `model/things.bin` (photographs Wood048, PaintedWood009C, Metal032, Plastic007 and Rubber004 by [ambientCG](https://ambientcg.com), CC0 1.0)
 - `src/mesh.h` the tools and materials all of them are built with
 - `src/play.cpp`, `things.cpp`, `body.cpp` what your hands can do, loose things and strung webs, your own body
 - `src/world.cpp`, `city.cpp`, `sound.cpp` drawing, what is solid, mixing
