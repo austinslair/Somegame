@@ -118,8 +118,8 @@ def style(i, part):
             for b in (0, 1):
                 x = b * 3.2; t.sash(x + .30, x + 2.90, y + .55, y + 3.05, DARK * 1.4, .06, .035, 1, 2); t.put(x + .30, x + 2.90, y, y + .55, .10); t.put(x + .45, x + 2.75, y + .10, y + .45, .115, None, geo=False); t.put(x + .30, x + 2.90, y + 3.05, y + F, .10)
                 for k, q in enumerate((.52, .34, .20, .09)): [t.put(a, c, y + 2.73 + k * .08, y + 3.06, .10) for a, c in ((x + .30, x + .30 + .55 - q if k else x + .36), (x + 2.90 - .55 + q if k else x + 2.84, x + 2.90))]
-        for x in (0, 3.2): t.put(x - .30, x + .30, 0, H, D * .7); t.put(x - .15, x + .15, 0, H, D + .05); t.put(x - .08, x + .08, 0, H, D + .08); [(t.put(x - .24, x + .24, s * F + .55, s * F + .78, D + .10), t.put(x - .24, x + .24, s * F + 2.62, s * F + 2.82, D + .10)) for s in range(2)]
-        for s in range(2): t.put(0, W, s * F + 3.18, s * F + 3.34, D + .12); t.put(0, W, s * F + 3.34, s * F + 3.44, D + .22)
+        for x in (0, 3.2): lo = 3.5 if base and x else 0; t.put(x - .30, x + .30, lo, H, D * .7); t.put(x - .15, x + .15, lo, H, D + .05); t.put(x - .08, x + .08, lo, H, D + .08); [(t.put(x - .24, x + .24, s * F + .55, s * F + .78, D + .10), t.put(x - .24, x + .24, s * F + 2.62, s * F + 2.82, D + .10)) for s in range(1 if base and x else 0, 2)]
+        for s in range(1 if base else 0, 2): t.put(0, W, s * F + 3.18, s * F + 3.34, D + .12); t.put(0, W, s * F + 3.34, s * F + 3.44, D + .22)
         if base: shop(t, .20, C(.20, .19, .165), C(.045, .06, .085), C(.10, .11, .125)); t.put(0, W, 3.5, 3.80, .42, C(.20, .19, .165)); SIGN[i] = (.42, 5.98, 2.76, 3.32)
         if crown: t.put(0, W, 6.45, H, D, None); t.cornice(6.35, H, .78, C(.26, .245, .21), 12)
     return t

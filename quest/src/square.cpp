@@ -3,8 +3,8 @@
 using S = Street; constexpr float BW = 33, BD = 28.5f, SX = -135, SZ = 337.5f;      // the middle of the square
 
 // a screen or a billboard on a wall. p: the spot of the wall its middle covers
-void Proto::screen(V3 p, V3 n, float w, float h, int k, bool lit) {
-  const float D = lit ? .42f : .24f, O = .16f; const V3 c = p + n * (O + D / 2), s{std::fabs(n.x) > .5f ? D : w, h, std::fabs(n.x) > .5f ? w : D}; static int turn = 0; const int N = k == Ads::TALL ? 6 : 10; ads_.all.push_back({c, n, w, h, D, k, (turn++ % N + some() * .98f) / N, lit}); town_.casts.push_back({c, s}); fronts.resize(solid.size() / 6, 0); fronts.push_back(lit ? -4 : -1); const V3 a = c - s * .5f, b = c + s * .5f; for (float v : {a.x, a.y, a.z, b.x, b.y, b.z}) solid.push_back(v);
+void Proto::screen(V3 p, V3 n, float w, float h, int k, bool lit, float in) {      // in: how far its back reaches into the front of the house, whose windows lie deeper than its pillars
+  const float D = (lit ? .58f : .40f) + in, O = -in; const V3 c = p + n * (O + D / 2), s{std::fabs(n.x) > .5f ? D : w, h, std::fabs(n.x) > .5f ? w : D}; static int turn = 0; const int N = k == Ads::TALL ? 6 : 10; ads_.all.push_back({c, n, w, h, D, k, (turn++ % N + some() * .98f) / N, lit}); town_.casts.push_back({c, s}); fronts.resize(solid.size() / 6, 0); fronts.push_back(lit ? -4 : -1); const V3 a = c - s * .5f, b = c + s * .5f; for (float v : {a.x, a.y, a.z, b.x, b.y, b.z}) solid.push_back(v);
 }
 // Two tall narrow houses look at one another over an open place, with towers down both sides; all of them wear screens
 void Proto::square() {
@@ -22,7 +22,7 @@ void Proto::square() {
   // red steps to sit on, up towards the south, with a counter under them
   const int N = 15; const float z0 = 341, dz = .78f, dy = .29f, W = 8; for (int k = 0; k < N; k++) { const float a = z0 + k * dz, h = (k + 1) * dy; const bool last = k == N - 1; const V3 c{SX, h - dy / 2, a + dz / 2}; ads_.all.push_back({c, {0, 0, -1}, W * 2, dy, dz, Ads::TREAD, 0, true}); fronts.resize(solid.size() / 6, 0); fronts.push_back(-4); for (float v : {SX - W, 0.f, a, SX + W, h, last ? a + dz + .2f : a + dz}) solid.push_back(v); town_.casts.push_back({V3{SX, h / 2, a + dz / 2}, V3{W * 2, h, dz}}); }
   set({{SX, 0, z0}, S::STEPS, 0});
-  { const float z = z0 + N * dz, h = N * dy; add(SX - W - .3f, SX + W + .3f, 0, h + .02f, z, z + .3f, {.30f, .30f, .31f}); for (float x : {-5.4f, 0.f, 5.4f}) screen({SX + x, 2.45f, z + .3f}, {0, 0, 1}, 4.9f, 2.75f, Ads::SCREEN); add(SX - W, SX + W, h + 1.02f, h + 1.08f, z + .1f, z + .16f, {.05f, .05f, .055f}); for (int k = 0; k <= 8; k++) add(SX - W + k * 2 - .03f + (k ? 0 : .03f) - (k == 8 ? .03f : 0), SX - W + k * 2 + .03f + (k ? 0 : .03f) - (k == 8 ? .03f : 0), h + .02f, h + 1.02f, z + .1f, z + .16f, {.05f, .05f, .055f}); }
+  { const float z = z0 + N * dz, h = N * dy; add(SX - W - .3f, SX + W + .3f, 0, h + .02f, z, z + .3f, {.30f, .30f, .31f}); for (float x : {-5.4f, 0.f, 5.4f}) screen({SX + x, 2.45f, z + .3f}, {0, 0, 1}, 4.9f, 2.75f, Ads::SCREEN, true, .02f); add(SX - W, SX + W, h + 1.02f, h + 1.08f, z + .1f, z + .16f, {.05f, .05f, .055f}); for (int k = 0; k <= 8; k++) add(SX - W + k * 2 - .03f + (k ? 0 : .03f) - (k == 8 ? .03f : 0), SX - W + k * 2 + .03f + (k ? 0 : .03f) - (k == 8 ? .03f : 0), h + .02f, h + 1.02f, z + .1f, z + .16f, {.05f, .05f, .055f}); }
   // tables and chairs, planters along the edge
   for (int i = 0; i < 6; i++) for (int j = 0; j < 4; j++) { const V3 p{SX - 21 + i * 8.4f + (some() - .5f) * 2.4f, 0, 312.5f + j * 6.1f + (some() - .5f) * 2}; if (some() < .78f) { set({p, S::TABLE, (int)(some() * 3.99f) * PI / 2, some() < .5f ? V3{.62f, .035f, .028f} : some() < .5f ? V3{.05f, .22f, .42f} : V3{.62f, .035f, .028f}}); } }
   for (float x : {-30.f, 30.f}) for (int k = 0; k < 13; k++) if (k % 3) set({{SX + x, 0, 312 + k * 4.2f}, S::HEDGE, PI / 2}); for (float z : {306.8f}) for (int k = -6; k <= 6; k++) if (k % 3) set({{SX + k * 3.6f, 0, z}, S::HEDGE, 0});

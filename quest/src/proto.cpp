@@ -191,7 +191,7 @@ void Proto::layout() {
   map.build(); ground(); all.push_back({{800, -5, 700}, {16000, 2, 16000}, {.05f, .13f, .17f}, 2, 0});   // the ground and the sea
   halloran.layout(); home = solid.size() / 6; solid.insert(solid.end(), halloran.box.begin(), halloran.box.end()); for (auto& k : halloran.kin) solid.insert(solid.end(), k.box.begin(), k.box.end()); yard(); auto lay = [&](int i, int j) { if ((i == 0 || i == -1) && (j == 0 || j == -1)) return; if (i == 0 && j == -2) return; if (halloran.owns(i, j) || Map::park(i, j)) return; seed = 7 + (i + 9) * 7919 + (j + 9) * 104729; for (int k = 0; k < 4; k++) rnd(); { size_t from = all.size(); float cx = (i + .5f) * AVE, cz = (j + .5f) * STR; const bool works = (i == -2 && j == 0) || (i == 2 && j == -3) || (i == -4 && j == 2) || (i == 3 && j == 2); if (works) site(cx, cz); else if (inSquare(i, j)) { if (i == -3 && j == 3) square(); return; } else if (!quarter(cx, cz, i, j)) if (i < -6 || j < -7 || j > 6) uptown(cx, cz, i, j); else block(cx, cz, i, j); odd = seed ^ 0x5bd1e995; hoist(cx - BW, cx + BW, cz - BD, cz + BD, from); } if ((i == 0 && j == 2) || ((i * 7 + j * 3) & 3) == 0) if (Map::first(i, j)) row((i + .5f) * AVE + BW + 2, (j + .5f) * STR + 26, .7f, 7, false); };
   for (int j = -10; j < 10; j++) for (int i = -9; i < 6; i++) lay(i, j); for (int j = -17; j < 34; j++) for (int i = -10; i < 15; i++) if (!Map::first(i, j) && Map::city(i, j)) lay(i, j);
-  for (V3 p : sites) crane(p); for (auto& b : Map::spans()) bridge(b); festoons(); kerbs(); queens(); shores(); boards();
+  for (V3 p : sites) crane(p); for (auto& b : Map::spans()) bridge(b); festoons(); kerbs(); queens(); shores(); tidy(); boards(); escapes();
 }
 
 // ------------------------------------------------------------------ how it looks
