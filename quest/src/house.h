@@ -6,7 +6,7 @@
 #include "kin.h"
 #include "world.h"
 struct House {
-  enum Stuff { NONE, GLASS, BRICK, STONE, IRON, WALK };
+  enum Stuff { NONE, GLASS, BRICK, STONE, IRON, WALK, PLATE };      // IRON: bars, rails, ladders, machines. PLATE: a whole wall of metal
   static constexpr float CX = 45, CZ = -112.5f, HX = 27.3f, HZ = 20.7f, TOP = 46.f, KERB = .15f;      // where it stands, half its size, how high the roof is
   struct Steps { V3 a, u, s, n; float L; }; std::vector<Steps> climbs;      // the ladders: foot, way up, to the right, how long. First the four from the street
   std::vector<float> box, awn; std::vector<uint8_t> kind; bool shown = false; int step = 0, rest = 0; GLuint fbo[2] = {}, rbo[2] = {}; bool prepare(World& w); int left() const; bool wait = false, plain = false; std::vector<Kin> kin;      // plain: no photographs, for tests that look at nothing. box: low and high corner of each solid; kind: who it is solid for (City::HAND, WALL, WALK)

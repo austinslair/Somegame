@@ -16,8 +16,8 @@ struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; std::vector<int> cut; };
 struct Obj {
   std::string tag; int mat, geo; bool points; int order, inst, n, im, ic; M4 model; V3 c; float r; std::vector<float> num;
-  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; float roof = 1e9f; const std::vector<V3>* spots = nullptr; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
-  // spots: middles of balls of radius r that hold all of it, for what has no one middle
+  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; float roof = 1e9f; const std::vector<V3>* spots = nullptr; std::vector<int> ends; V3 lo{1, 1, 1}, hi{0, 0, 0}; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
+  // spots: middles of balls of radius r that hold all of it, for what has no one middle. ends: where the balls of each part (Geo.cut) stop, for what is drawn part by part. lo, hi: the box it fits in, when known: closer than the ball
   // dyn: a buffer of instances we fill ourselves. whole: do not test it against the view
 };
 struct Data { int off, n, w; char t; };
