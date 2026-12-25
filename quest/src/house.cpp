@@ -231,7 +231,7 @@ else if(TARRED){float g=texture(uWall,vec3(vU/1.37,1.)).g;c*=.33+g*1.9;}else if(
 if(MASON){float s=smoothstep(.52,.95,m.g)*.42+smoothstep(.55,.95,m.a)*.16;c*=1.-s*vec3(.92,.96,1.);if(L>.5){c*=vec3(.62,.62,.64)*mix(.78,1.14,m.b);if(COURSE){c*=.90+.18*ch;}}c*=mix(.66,1.,smoothstep(.0,1.6,vK.z+m.a*.8));}
 if(PAINT){float r=smoothstep(.60,.80,ro);if(vF>3.5){ao=vK.x;c=vec3(.52)*mix(.80,1.08,texture(uWall,vec3(vU*vec2(.55,.045),5.)).r)*mix(.90,1.06,texture(uWall,vec3(vU*.21+.3,5.)).g);ro=vF>4.5?.88:.46;r=0.;}else if(vF>2.5){c=mix(c,vec3(.52,.50,.47),r);ro=min(ro,.5);r=0.;}c=mix(c*vC.rgb*1.9,c,r);}else if(!(PAINT))c*=vC.rgb;c*=1.-.62*j;ao*=1.-.5*j;
 vec2 bb=b.xy*2.-1.;vec3 n=!(ROUGH)?N:normalize(T*(bb.x+bend.x)+B*(bb.y+bend.y)+N*sqrt(max(.05,1.-dot(bb,bb))));
-float nl=max(dot(n,S),0.)*smoothstep(0.,.08,dot(N,S)),sh=nl>0.?sunny(vS)*nl:0.;vec2 w=texture(uOpen,vG).rg;float o=w.x;vec3 SC=uSunCol,s=mix(bou,amb,n.y*.5+.5);
+float nl=max(dot(n,S),0.)*smoothstep(0.,.08,dot(N,S)),sh=nl>0.?sunny(vS)*nl:0.;vec2 w=texture(uOpen,vG).rg;float o=w.x;vec3 SC=uSunCol,s=hemi(n);
 vec3 r=reflect(v,n);float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;vec3 gl=mix(bou*.6,sky(vec3(r.x,abs(r.y),r.z)),smoothstep(-.1,.3,r.y))*(o*ao*(1.-ro)*(.05+.7*fr));
 c=c*(s*((.24+1.22*o)*ao)+SC*(vec3(1.,.93,.84)*(w.y*.80*ao)+sh))+gl;
 if(sh>0.){vec3 h=normalize(S-v),e=h-n;highp float x=dot(e,e)*.5;float g=exp2(10.-9.*ro),F=1.-max(-dot(h,v),0.),F2=F*F;c+=SC*((g+8.)*.04*pow(max(1.-x,0.),g)*(.04+.5*F2*F2*F)*sh);}

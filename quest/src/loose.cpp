@@ -72,7 +72,7 @@ mediump vec3 around(mediump vec3 r,mediump float ro){float a=atan(r.z,r.x)*4.1,i
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,N=normalize(vN),T=normalize(vT.xyz),S=uSun,SC=uSunCol;highp float ly=floor(vU.z+.5),pt=floor(ly/8.);highp vec3 at=vec3(vU.xy,ly-pt*8.);mediump vec4 t=texture(uThing,at),b=texture(uThingB,at);if(pt>.5){mediump float l=dot(t.rgb,vec3(.3,.5,.2));if(pt<1.5){t.rgb=mix(t.rgb,vec3(.60,.27,.018)*(.55+3.2*t.b),smoothstep(-.02,.06,t.b-t.r));t.a=max(t.a,.42);b.a*=.2;}else if(pt<2.5){t=vec4(vec3(.42,.41,.38)*(.75+l),.9);b=vec4(.5,.5,b.z,0.);}else{t=vec4(.02,.025,.028,.10);b=vec4(.5,.5,1.,0.);}}mediump vec2 q=b.xy*2.-1.;
 mediump vec3 n=normalize(T*q.x+cross(N,T)*(q.y*vT.w)+N*sqrt(max(1.-dot(q,q),.05)));mediump float ao=vU.w*b.z,ro=clamp(t.a,.08,1.),me=b.a,o=texture(uOpen,vG).r;mediump vec3 c=t.rgb*mix(.60,.92,me);
 const highp float a=1./5120.;mediump float nl=max(dot(n,S),0.)*step(0.,dot(N,S)+.15),sh=.5*(texture(uDepth,vS+vec3(a,a*.667,0.))+texture(uDepth,vS+vec3(-a,-a*.667,0.)));
-mediump vec3 r=reflect(v,n),H=normalize(S-v),amb=mix(uBounce,uAmb,n.y*.5+.5)*(.26+1.25*o);mediump float nv=clamp(-dot(v,n),0.,1.),nh=max(dot(n,H),0.),fr=1.-nv;fr=fr*fr;fr=fr*fr*(1.-nv);
+mediump vec3 r=reflect(v,n),H=normalize(S-v),amb=hemi(n)*(.26+1.25*o);mediump float nv=clamp(-dot(v,n),0.,1.),nh=max(dot(n,H),0.),fr=1.-nv;fr=fr*fr;fr=fr*fr*(1.-nv);
 highp float A=ro*ro,A2=A*A,d=nh*nh*(A2-1.)+1.;mediump float sp=min(A2/(3.14*d*d)*.25/mix(.25+.75*max(nl,nv),1.,A),14.);mediump vec3 F0=mix(vec3(.04),c,me),F=F0+(max(vec3(1.-ro),F0)-F0)*fr;
 c=c*(1.-me)*(amb*ao+SC*(nl*sh)+lamps(vP,n)*ao)+around(r,A)*F*((.35+.65*o)*ao)+SC*F*(sp*nl*sh*3.14);
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
