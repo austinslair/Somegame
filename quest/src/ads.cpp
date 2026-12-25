@@ -22,7 +22,7 @@ highp vec2 d=q/.045;mediump float m=1.-smoothstep(.22,.6,f/.045);t*=mix(1.,2.3*s
 else{highp float t=uTime/9.+fract(vZ.w*37.),i=floor(t),g=t-i;highp vec2 u=q/z;bool lit=vI.w<.5&&k<2;if(lit){mediump float w=smoothstep(0.,.09,g)*1.04;int h=int(mod(i,3.));if((h==0?u.x:h==1?1.-u.y:abs(u.x-.5)*2.)>w)i-=1.,g=1.;u=(u-.5)*(1.-.035*g)+.5;}else i=0.;
 mediump vec3 p=texture(uAds,vec3(u,vI.x+mod(i*(k==1?1.:3.)+floor(vZ.w*vI.y),vI.y))).rgb;
 if(lit){highp vec2 d=q/.020;mediump float m=1.-smoothstep(.22,.6,f/.020);p*=mix(1.,2.4*smoothstep(.5,.26,length(fract(d)-.5)),m);highp vec2 j=abs(fract(q/.96+.5)-.5)*.96;p*=1.-.10*(1.-smoothstep(.004,.004+f,min(j.x,j.y)))*min(1.,.02/f);c=mix(c,c*.35+p*mix(mix(1.45,1.25,dusk),.78,dark),in_);}
-else{mediump float x=abs(fract(q.x/z.x*4.)-.5)*2.,y=q.y/z.y,l=max(dark,dusk)*(.42+.75*exp(-x*x*(2.6-1.8*y))*(1.-.55*y));p*=.80;c=mix(c,p*(day+vec3(1.,.90,.74)*l),in_);}}}
+else{mediump float x=abs(fract(q.x/z.x*4.)-.5)*2.,y=q.y/z.y,l=max(dark,dusk)*(.42+.75*exp(-x*x*(2.6-1.8*y))*(1.-.55*y));p=mix(vec3(dot(p,vec3(.3,.6,.1))),p,.84)*.54;c=mix(c,p*(day+vec3(1.,.90,.74)*l),in_);}}}
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 }
 void Ads::put(World& w, std::vector<uint8_t>& geo) {
