@@ -6,6 +6,7 @@
 #include <array>
 #include "mesh.h"
 #include "shape.h"
+#include "street.h"
 namespace {
 enum { WOOD, STENCIL, DRUM, ZINC_, CONEP, TYREP, LIDS, BALLP };
 float roll(int a, int b = 0) { return dice(a, b, 91); }
@@ -65,7 +66,7 @@ Shape_ ball(bool fine) { Shape_ s; s.lay = BALLP; const int m = fine ? 28 : 10; 
 const char* const OBJV = R"(in vec3 position;in vec3 normal;in vec4 iA;in vec4 iB;in mat4 instanceMatrix;uniform mat4 uLight[2];uniform mat3 uRV;uniform vec3 uRC;
 out highp vec3 vS;out highp vec3 vP;out highp vec3 vA;out highp vec3 vG;out vec3 vN;out vec4 vT;out highp vec4 vU;
 void main(){mat3 R=mat3(instanceMatrix);vP=(instanceMatrix*vec4(position,1.)).xyz;vN=R*normal;vT=vec4(R*iA.xyz,iA.w);vU=iB;vS=(uLight[instanceMatrix[3].x>660.?1:0]*vec4(vP+vN*.12,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 g=instanceMatrix[3].xyz;g.y+=1.;vG=vec3(g.x/1280.+.5,g.z/1280.+.5,(clamp((g.y-1.5)/16.,0.,8.)+36.5)/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
-const char* const OBJF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;uniform mediump sampler2DArray uThing,uThingB;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in highp vec3 vG;in vec3 vN;in vec4 vT;in highp vec4 vU;
+const char* const OBJF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;uniform mediump sampler2DArray uThing,uThingB;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in highp vec3 vG;in vec3 vN;in vec4 vT;in highp vec4 vU;)" LAMPS R"(
 // what it gives back: the sky, the street, and the houses in between, the more run together the duller it is
 mediump vec3 around(mediump vec3 r,mediump float ro){float a=atan(r.z,r.x)*4.1,i=floor(a),j=fract(a),h=.10+.30*fract(sin(i*12.99+.7)*43758.5),h2=.10+.30*fract(sin((i+1.)*12.99+.7)*43758.5);h=mix(mix(h,h2,smoothstep(.93,1.,j)),.22,min(1.,ro*2.5));vec3 s=sky(vec3(r.x,max(r.y,0.),r.z)),b=mix(uBounce*.75+uAmb*.12,s*.30+uBounce*.3,.45),g=uBounce*.62+uAmb*.08;return mix(mix(g,b,smoothstep(-.12-ro*.6,.02+ro*.4,r.y)),s,smoothstep(h-.02-ro*.7,h+.02+ro*.7,r.y));}
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,N=normalize(vN),T=normalize(vT.xyz),S=uSun,SC=uSunCol;highp float ly=floor(vU.z+.5),pt=floor(ly/8.);highp vec3 at=vec3(vU.xy,ly-pt*8.);mediump vec4 t=texture(uThing,at),b=texture(uThingB,at);if(pt>.5){mediump float l=dot(t.rgb,vec3(.3,.5,.2));if(pt<1.5){t.rgb=mix(t.rgb,vec3(.60,.27,.018)*(.55+3.2*t.b),smoothstep(-.02,.06,t.b-t.r));t.a=max(t.a,.42);b.a*=.2;}else if(pt<2.5){t=vec4(vec3(.42,.41,.38)*(.75+l),.9);b=vec4(.5,.5,b.z,0.);}else{t=vec4(.02,.025,.028,.10);b=vec4(.5,.5,1.,0.);}}mediump vec2 q=b.xy*2.-1.;
@@ -73,7 +74,7 @@ mediump vec3 n=normalize(T*q.x+cross(N,T)*(q.y*vT.w)+N*sqrt(max(1.-dot(q,q),.05)
 const highp float a=1./4096.;mediump float nl=max(dot(n,S),0.)*step(0.,dot(N,S)+.15),sh=.5*(texture(uDepth,vS+vec3(a,a*.667,0.))+texture(uDepth,vS+vec3(-a,-a*.667,0.)));
 mediump vec3 r=reflect(v,n),H=normalize(S-v),amb=mix(uBounce,uAmb,n.y*.5+.5)*(.26+1.25*o);mediump float nv=clamp(-dot(v,n),0.,1.),nh=max(dot(n,H),0.),fr=1.-nv;fr=fr*fr;fr=fr*fr*(1.-nv);
 highp float A=ro*ro,A2=A*A,d=nh*nh*(A2-1.)+1.;mediump float sp=min(A2/(3.14*d*d)*.25/mix(.25+.75*max(nl,nv),1.,A),14.);mediump vec3 F0=mix(vec3(.04),c,me),F=F0+(max(vec3(1.-ro),F0)-F0)*fr;
-c=c*(1.-me)*(amb*ao+SC*(nl*sh))+around(r,A)*F*((.35+.65*o)*ao)+SC*F*(sp*nl*sh*3.14);
+c=c*(1.-me)*(amb*ao+SC*(nl*sh)+lamps(vP,n)*ao)+around(r,A)*F*((.35+.65*o)*ao)+SC*F*(sp*nl*sh*3.14);
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // the dark under a thing that stands or hovers over something: instanceMatrix holds two half sizes, how dark, where
 const char* const SHV = R"(in vec3 position;in mat4 instanceMatrix;out mediump vec4 vQ;void main(){vQ=vec4(position.xz*2.,instanceMatrix[0].w,instanceMatrix[1].w);gl_Position=projectionMatrix*viewMatrix*vec4(mat3(instanceMatrix)*position+instanceMatrix[3].xyz,1.);gl_Position.z-=.0006*gl_Position.w;})";

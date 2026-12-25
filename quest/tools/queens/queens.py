@@ -33,8 +33,12 @@ C = lambda *v: np.array(v, np.float32); mixc = lambda a, b, t: a * (1 - t[..., N
 F = '/usr/share/fonts/truetype/'; font = lambda n, h: ImageFont.truetype(F + n, int(h))
 SERIF, SERIFB, SANS, SANSB = ('liberation/LiberationSerif-Regular.ttf', 'liberation/LiberationSerif-Bold.ttf', 'liberation/LiberationSans-Regular.ttf', 'liberation/LiberationSans-Bold.ttf')
 
-# 0 brick, a photograph with its colour taken down to one mean, so that every house can have its own. 1.4 m
-b = lin(pic('Bricks060', 'Color')); b = b / b.mean((0, 1)); g = lum(b)[..., None]; put(np.clip((b * .5 + g * .5) * .42 * (.86 + .28 * fbm(4, 4))[..., None], 0, 1), .88, nor(pic('Bricks060', 'NormalGL'), .9), .85 + .15 * st(.5, .9, g[..., 0]))
+# 0 brick, as it is laid here: 20 cm by 7, every sixth course heads out. The bricks are grey (0.42), so that every house can have its own; the last number says where the mortar is, which keeps its colour. 1.4 m
+ph = lum(lin(pic('Bricks060', 'Color'))); ph = ph / blur(ph, 24); wob = (fbm(34, 4) - .5) * 5; wo2 = (fbm(31, 4) - .5) * 5; px = X * N + wob; py = V * N + wo2; H20 = N / 20; row = np.floor(py / H20) % 20; fy = (py / H20 % 1) * H20; tone = np.zeros((N, N), np.float32); warm = np.zeros((N, N), np.float32); edge = np.full((N, N), 99., np.float32)
+for r in range(20):
+    m = row == r; head = r % 6 == 2; n = 14 if head else 7; W = N / n; q = (px + (.25 if head else (.5 if r % 2 else 0.)) * W) / W; i = np.floor(q).astype(int) % n; fx = (q % 1) * W; A = rng.normal(0, .10, n); A[rng.random(n) < .10] -= .30; A[rng.random(n) < .06] += .22; Bw = rng.normal(0, .028, n); tone[m] = A[i][m]; warm[m] = Bw[i][m]; edge[m] = np.minimum(np.minimum(fx, W - fx), np.minimum(fy, H20 - fy))[m]
+face = st(3.0, 5.6, edge + 1.6 * (fbm(120, 3) - .5)); grain = fbm(200, 2); pit = st(.70, .80, fbm(110, 3)); br = .43 * (1 + tone) * (.82 + .30 * grain) * np.clip(.55 + .45 * ph, .6, 1.4) * (1 - .35 * pit) * (.90 + .2 * fbm(5, 4)); bc = np.stack([br * (1 + warm), br, br * (1 - .8 * warm)], -1); mo = (C(.40, .385, .355) * (.72 + .35 * grain + .3 * (fbm(9, 5) - .5))[..., None])
+put(mixc(mo, bc, face), .90, bumps(blur(face * 1.0 + .10 * grain - .3 * pit * face + tone * .25 * face, .9), 2.6), .62 + .38 * face, 1 - face)
 
 # 1 clapboard: nine boards to a metre, each over the one below, painted white a good while ago
 f1, f2, f3 = fbm(4, 6), fbm(40, 4), fbm(3, 5, fy=180); v9 = (V * 9) % 1; row = np.floor(V * 9); joint = np.zeros((N, N), np.float32)
@@ -56,17 +60,17 @@ put(c, .93, bumps(blur(grit * .12 + tone * .9 * (v7 > .06), .8) - gap * .7, 1.1)
 c3 = lin(pic('Concrete034', 'Color')); c3 = c3 / c3.mean(); st3 = fbm(5, 6); put(np.clip(c3 * .37 * C(1.04, 1., .93) * (.80 + .4 * st3)[..., None], 0, 1), .88, nor(pic('Concrete034', 'NormalGL'), .8), 1)
 
 # 4 grass
-g4 = lin(pic('leafy_grass', 'Color')); y4 = fbm(4, 5); g4 = g4 * C(.52, .82, .50) * (.85 + .4 * y4)[..., None]; put(np.clip(g4, 0, 1), .92, nor(pic('leafy_grass', 'NormalGL'), .8), .75 + .25 * st(.02, .12, lum(g4)))
+g4 = lin(pic('leafy_grass', 'Color')); y4 = fbm(4, 5); g4 = g4 * C(.44, .62, .36) * (.85 + .4 * y4)[..., None]; put(np.clip(g4, 0, 1), .92, nor(pic('leafy_grass', 'NormalGL'), .8), .75 + .25 * st(.02, .12, lum(g4)))
 
 # 5 bark: deep furrows that run up and part round long plates
-w = fbm(5, 4, fy=2); u = (X * 13 + (w - .5) * 3.0) ; r = np.abs(((u + .35 * np.sin(V * 2 * np.pi * 3 + np.floor(u) * 2.1)) % 1) - .5) * 2; r2 = fbm(30, 4, fy=9); r3 = fbm(90, 3, fy=30); plate = st(.10, .55, r) * (.6 + .4 * r2); cr = st(.60, .70, fbm(14, 3, fy=26)) * .5
-h5 = plate * (1 - cr) + .25 * r3; c = mixc(np.broadcast_to(C(.055, .045, .036), (N, N, 3)), C(.215, .185, .150) * (.7 + .5 * r3)[..., None], np.clip(h5, 0, 1)); c = mixc(c, C(.13, .16, .085) * (.7 + .5 * r3)[..., None], .45 * st(.60, .80, fbm(4, 5))); put(c, .94, bumps(blur(h5, 1.), 5), .45 + .55 * st(.05, .6, h5))
+w = fbm(5, 4, fy=2); u = (X * 15 + (w - .5) * 1.3 + (fbm(24, 4, fy=8) - .5) * .9) ; r = np.abs(((u + .10 * np.sin(V * 2 * np.pi * 3 + np.floor(u) * 2.1)) % 1) - .5) * 2; r2 = fbm(30, 4, fy=9); r3 = fbm(90, 3, fy=30); plate = st(.10, .55, r) * (.6 + .4 * r2); cr = st(.60, .74, fbm(30, 3, fy=22)) * .55
+h5 = plate * (1 - cr) + .25 * r3; c = mixc(np.broadcast_to(C(.055, .045, .036), (N, N, 3)), C(.215, .185, .150) * (.7 + .5 * r3)[..., None], np.clip(h5, 0, 1)); c = mixc(c, C(.13, .16, .085) * (.7 + .5 * r3)[..., None], .45 * st(.60, .80, fbm(4, 5))); put(c, .94, bumps(blur(h5, 1.2), 2.8), .45 + .55 * st(.05, .6, h5))
 
 # 6 paint on steel or wood, brushed on more than once: small runs, chips on the high spots, rust that ran. White, so that anything can be painted with it
 p1, p2, p3, p4 = fbm(5, 6), fbm(30, 5), fbm(120, 3), fbm(110, 3, fy=3); chip = .75 * st(.765, .80, p2 * .50 + p3 * .25 + p1 * .30); halo = np.clip(blur(chip, 5) * 1.8, 0, 1); run = np.zeros((N, N), np.float32); acc = np.zeros(N, np.float32)
 for y in range(-N, N): acc = np.maximum(acc * .985, chip[y % N]); run[y % N] = acc
 run = blur(run * st(.4, .7, p4), 1); c = np.ones((N, N, 3), np.float32) * (.76 + .16 * p1 + .06 * p4)[..., None]; c = mixc(c, C(.52, .33, .20), .38 * np.clip(run + halo, 0, 1)); c = mixc(c, C(.24, .095, .045) * (.55 + .8 * p3)[..., None], chip)
-put(c, .42 + .16 * p1 + .38 * chip + .2 * run, bumps(blur(p3 * .10 - chip * .35, .8), 1.4) + bumps(blur(p2, 5), 2.2), 1 - .25 * chip)
+put(c, .42 + .16 * p1 + .38 * chip + .2 * run, bumps(blur(p3 * .10 - chip * .35, .8), 1.4) + bumps(blur(p2, 5), 2.2), 1 - .25 * chip, chip)
 
 # 7 what blows about: the front of a newspaper, a page from inside it, a flyer, a menu. A quarter each
 def greek(d, x, y, w, h, s=9, lead=12, ink=52):
@@ -141,6 +145,50 @@ d.ellipse([890, 1530, 950, 1590], fill=(170, 130, 60)); d.ellipse([904, 1450, 93
 for k in range(17): d.rectangle([1090, 1100 + k * 40, 1720, 1100 + k * 40 + 20], fill=(52, 50, 47)); dh.rectangle([1090, 1100 + k * 40, 1720, 1100 + k * 40 + 20], fill=70)
 d.rectangle([1770, 1100, 1980, 1400], fill=(60, 58, 56)); d.ellipse([1820, 1460, 1930, 1570], fill=(70, 68, 64)); d.rectangle([1090, 1850, 1980, 1960], fill=(150, 147, 138))
 c9 = lin(np.asarray(im.resize((N, N), Image.LANCZOS), np.float32) / 255); h9 = np.asarray(hh.resize((N, N), Image.LANCZOS), np.float32) / 255; dt = fbm(6, 6); c9 *= (.86 + .2 * dt)[..., None]; put(c9, .45 + .15 * dt, bumps(blur(h9, .9), 5), 1)
+
+# 10 woodwork, painted often and well: the brush, a little dirt in the corners, nothing that rusts
+w1, w2, w3 = fbm(4, 6), fbm(150, 3, fy=5), fbm(26, 4); c = np.ones((N, N, 3), np.float32) * (.80 + .05 * w1 + .04 * w2 - .03 * w3)[..., None]; c = mixc(c, C(.50, .47, .40), .22 * st(.62, .85, w1 * .7 + w3 * .3)); put(c, .46 + .12 * w1, bumps(blur(w2, .8), .9) + bumps(blur(w3, 4), 1.4), 1)
+
+# 11 small things. Upper left an oak door with a long pane; upper right a garage door with a row of windows; lower left four squares: the lens of a traffic light, the diodes of a street lamp, the hand, the walker; lower right: a shutter, a leaded window, a sign that says ONE WAY and the weave of a wire basket's bag
+im = Image.new('RGB', (2048, 2048), (128, 128, 128)); d = ImageDraw.Draw(im); hh = Image.new('L', (2048, 2048), 128); dh = ImageDraw.Draw(hh)
+def panel(x0, y0, x1, y1, c, w=16): e = lambda k: tuple(int(v * k) for v in c); d.rectangle([x0, y0, x1, y1], fill=e(.55)); d.polygon([(x0, y1), (x1, y1), (x1 - w, y1 - w), (x0 + w, y1 - w)], fill=e(1.12)); d.rectangle([x0 + w, y0 + w, x1 - w, y1 - w], fill=c); dh.rectangle([x0, y0, x1, y1], fill=70); dh.rectangle([x0 + w, y0 + w, x1 - w, y1 - w], fill=140)
+oak = (146, 92, 50); d.rectangle([0, 0, 1024, 1024], fill=oak); dh.rectangle([0, 0, 1024, 1024], fill=128)
+for x in (90, 770): panel(x, 70, x + 164, 560, oak); panel(x, 620, x + 164, 950, oak)
+panel(300, 620, 724, 950, oak); d.rounded_rectangle([296, 60, 728, 570], 200, fill=(84, 50, 26)); d.rounded_rectangle([322, 86, 702, 544], 180, fill=(196, 176, 130)); dh.rounded_rectangle([296, 60, 728, 570], 200, fill=170); dh.rounded_rectangle([322, 86, 702, 544], 180, fill=70)
+for k in range(1, 4): d.line([322 + k * 95, 92, 322 + k * 95, 538], fill=(60, 50, 38), width=7)
+for k in range(1, 4): d.line([328, 86 + k * 114, 696, 86 + k * 114], fill=(60, 50, 38), width=7)
+d.ellipse([480, 280, 544, 344], fill=(150, 60, 40)); d.ellipse([950, 560, 1000, 610], fill=(196, 156, 74)); d.ellipse([962, 480, 988, 506], fill=(190, 150, 70)); dh.ellipse([950, 560, 1000, 610], fill=230)
+W_ = (214, 212, 205); d.rectangle([1024, 0, 2048, 1024], fill=W_)
+for r in range(4):
+    for k in range(4):
+        x0, y0 = 1024 + k * 256 + 22, r * 256 + 26
+        if r == 0: d.rectangle([x0, y0 + 20, x0 + 212, y0 + 196], fill=(120, 118, 112)); d.rounded_rectangle([x0 + 12, y0 + 32, x0 + 200, y0 + 184], 60 if k else 60, fill=(34, 38, 44)); d.line([x0 + 106, y0 + 32, x0 + 106, y0 + 184], fill=W_, width=9); d.line([x0 + 12, y0 + 110, x0 + 200, y0 + 110], fill=W_, width=9); dh.rectangle([x0, y0 + 20, x0 + 212, y0 + 196], fill=84)
+        else:
+            d.rectangle([x0, y0, x0 + 212, y0 + 204], fill=(196, 194, 187)); dh.rectangle([x0, y0, x0 + 212, y0 + 204], fill=104)
+            for q in range(1, 6): d.line([x0 + q * 35, y0, x0 + q * 35, y0 + 204], fill=(150, 148, 142), width=4); dh.line([x0 + q * 35, y0, x0 + q * 35, y0 + 204], fill=70, width=5)
+    d.rectangle([1024, r * 256, 2048, r * 256 + 6], fill=(80, 78, 72)); dh.rectangle([1024, r * 256, 2048, r * 256 + 6], fill=30)
+for x in (1240, 1780): d.rectangle([x, 560, x + 14, 640], fill=(30, 30, 30)); d.rectangle([x - 30, 700, x + 44, 716], fill=(30, 30, 30))
+yy, xx = np.mgrid[0:512, 0:512].astype(np.float32); r_ = np.hypot(xx - 256, yy - 256) / 256; g1 = (.62 + .38 * np.cos(xx * 2 * np.pi / 34)) * (.62 + .38 * np.cos((yy + 9 * np.cos(xx * 2 * np.pi / 34)) * 2 * np.pi / 26)); lens = np.clip((.42 + .75 * g1) * (1.12 - .45 * r_ ** 2), 0, 1); im.paste(Image.fromarray(np.uint8(np.dstack([lens] * 3) * 255)), (0, 1024))
+u_, v_ = (xx % 64) - 32, (yy % 64) - 32; led = np.exp(-(u_ ** 2 + v_ ** 2) / 150.) + .10 + .05 * (np.maximum(np.abs(u_), np.abs(v_)) < 28); im.paste(Image.fromarray(np.uint8(np.clip(np.dstack([led] * 3), 0, 1) * 255)), (512, 1024))
+def dots(draw, col): m = Image.new('L', (512, 512)); draw(ImageDraw.Draw(m)); a = np.asarray(m, np.float32) / 255; q = np.exp(-(((xx % 20) - 10) ** 2 + ((yy % 20) - 10) ** 2) / 34.); return Image.fromarray(np.uint8(np.clip((a * (.22 + .9 * q))[..., None] * np.array(col), 0, 1) * 255))
+def hand(m):
+    for x, y0, w in ((150, 130, 48), (208, 76, 50), (268, 66, 50), (328, 100, 46)): m.rounded_rectangle([x, y0, x + w, 330], 24, fill=255)
+    m.rounded_rectangle([150, 240, 374, 450], 60, fill=255); m.line([(160, 400), (76, 290)], fill=255, width=50); m.ellipse([52, 262, 104, 314], fill=255)
+def walker(m): m.ellipse([236, 44, 306, 114], fill=255); m.line([(262, 130), (246, 290)], fill=255, width=74); m.line([(250, 280), (330, 370), (340, 462)], fill=255, width=42, joint='curve'); m.line([(246, 280), (200, 380), (128, 452)], fill=255, width=42, joint='curve'); m.line([(262, 148), (340, 220), (384, 270)], fill=255, width=32, joint='curve'); m.line([(252, 148), (176, 210), (160, 290)], fill=255, width=32, joint='curve')
+im.paste(dots(hand, (1., .36, .05)), (0, 1536)); im.paste(dots(walker, (.95, .97, 1.)), (512, 1536)); dh.rectangle([0, 1024, 1024, 2048], fill=128)
+d.rectangle([1024, 1024, 1280, 2048], fill=(205, 205, 205)); dh.rectangle([1024, 1024, 1280, 2048], fill=150)      # the shutter
+for y0, y1 in ((1064, 1510), (1560, 2008)):
+    for y in range(y0, y1, 30): d.rectangle([1064, y, 1240, y + 21], fill=(188, 188, 188)); d.rectangle([1064, y + 21, 1240, y + 30], fill=(74, 74, 74)); [dh.line([1064, y + q, 1240, y + q], fill=60 + q * 5) for q in range(30)]
+d.rectangle([1280, 1024, 1792, 2048], fill=(58, 62, 66)); g2 = np.linspace(1.25, .7, 1024)      # leaded glass
+gl = Image.new('RGB', (512, 1024), (74, 80, 84)); gd = ImageDraw.Draw(gl)
+for y in range(-800, 1100, 74): gd.line([0, y, 512, y + 760], fill=(22, 22, 24), width=9); gd.line([0, y + 760, 512, y], fill=(22, 22, 24), width=9)
+im.paste(gl, (1280, 1024))
+d.rectangle([1280, 1024, 1300, 2048], fill=(40, 26, 18)); d.rectangle([1772, 1024, 1792, 2048], fill=(40, 26, 18)); d.rectangle([1280, 1024, 1792, 1044], fill=(40, 26, 18)); d.rectangle([1280, 2028, 1792, 2048], fill=(40, 26, 18))
+d.rectangle([1792, 1024, 2048, 2048], fill=(20, 20, 22)); sg = Image.new('RGB', (1024, 256), (14, 14, 15)); sd = ImageDraw.Draw(sg); sd.polygon([(40, 128), (190, 30), (190, 78), (984, 78), (984, 178), (190, 178), (190, 226)], fill=(226, 226, 220)); sd.text((270, 74), 'ONE WAY', font=font(SANSB, 96), fill=(14, 14, 15)); im.paste(sg.rotate(90, expand=True), (1792, 1024)); dh.rectangle([1792, 1024, 2048, 2048], fill=128)
+big = np.asarray(im, np.float32) / 255; wood = np.asarray(Image.fromarray(np.uint8(fbm(3, 5, fy=90) * 255)).rotate(90).resize((512, 512)), np.float32) / 255; cx = lin(np.asarray(im.resize((N, N), Image.LANCZOS), np.float32) / 255); cx[:512, :512] *= (.55 + .8 * wood)[..., None]; hx = np.asarray(hh.resize((N, N), Image.LANCZOS), np.float32) / 255; put(cx, .42, bumps(blur(hx, .8), 5), 1)
+
+# 12 boards of a garden fence, grey from the weather: seven to a metre
+u = X * 7; i = np.floor(u).astype(int) % 7; f = u % 1; tn = rng.uniform(.72, 1.15, 7)[i]; ws = np.arange(7)[i]; z1 = fbm(60, 4, fy=3); z2 = fbm(4, 5); gapb = st(.035, .015, np.minimum(f, 1 - f)); knot = .6 * st(.90, .95, fbm(26, 2, fy=15)); c = C(.30, .245, .185) * (tn * (.62 + .62 * z1) * (.8 + .4 * z2))[..., None]; c = mixc(c, C(.26, .25, .235), .45 * z2); c *= (1 - .5 * knot)[..., None] * (1 - .88 * gapb)[..., None]; put(c, .93, bumps(blur(z1 * .5 - gapb * 1.2, .8), 2.4), 1 - .6 * gapb)
 
 if show:
     for i, (a, b) in enumerate(L): x = a[..., :3] * (a[..., 3:] if i == 8 else 1); Image.fromarray((np.hstack([x, b[..., :3]]) * 255).astype(np.uint8)).save(f'{show}/queens{i}.png')
