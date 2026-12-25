@@ -106,7 +106,7 @@ void World::use(Obj& o, int eye, int part, int low) {
   if (G.it == '-') { if (o.inst) glDrawArraysInstanced(mode, 0, c, n); else glDrawArrays(mode, 0, c); } else { GLenum t = G.it == 'I' ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT; if (o.inst) glDrawElementsInstanced(mode, c, t, (void*)(intptr_t)from, n); else glDrawElements(mode, c, t, (void*)(intptr_t)from); }
 }
 int World::sort(const Obj& o) const {
-  const string& t = o.tag; if (t == "sky" || t == "stars") return 0; if (t == "street" || t == "sea") return 1; if (t == "box" || t == "town" || t == "townpart" || t == "yard" || t == "leaf" || t == "ads") return 2; if (t == "hflat" || t == "kflat") return 5; if (const Prog& p = progs[mats[o.mat].prog]; !p.alt.empty()) return (int)p.alt.size() > p.steps ? 3 : 4;
+  const string& t = o.tag; if (t == "sky" || t == "stars") return 0; if (t == "street" || t == "sea") return 1; if (t == "box" || t == "town" || t == "townfar" || t == "townpart" || t == "yard" || t == "leaf" || t == "ads") return 2; if (t == "hflat" || t == "kflat") return 5; if (const Prog& p = progs[mats[o.mat].prog]; !p.alt.empty()) return (int)p.alt.size() > p.steps ? 3 : 4;
   for (const char* q : {"skin", "wing", "glove", "mask"}) if (t == q) return 6; return 7;
 }
 void World::draw(int eye, V3 at) {

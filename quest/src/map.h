@@ -18,5 +18,6 @@ struct Map {
   static bool shore(int land, float z, float& w, float& e); static bool first(int i, int j) { return i >= -9 && i < 6 && j >= -10 && j < 10; }      // first: the blocks the city began with
   static bool city(int i, int j), boro(int m, int k); static bool park(int i, int j) { return i >= -5 && i <= -3 && j >= -12 && j <= -3; }      // blocks of 90 by 75 m, and of 120 by 68
   static bool wide(int k) { return k == 0 || k == 21; }      // the streets with shops, where the bridges come down
+  enum { HARLEM, UPPERWEST, UPPEREAST, HELLS, MIDTOWN, CHELSEA, EASTVILLAGE, SOHO, CHINATOWN, FINANCIAL, ASTORIA, JACKSON, LONGISLAND, MASPETH, GREENPOINT, RIDGEWOOD, WILLIAMSBURG, BUSHWICK, DOWNTOWN, BAYRIDGE, SHEEPSHEAD, CONEY_, PARK_, RANDALLS_, ROOSEVELT_, NOWHERE }; static int area(float x, float z); static const char* name(int area);      // the parts of town
   static float path(float x, float z);      // how far it is to a path across the grass (as in STREET)
 };

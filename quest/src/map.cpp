@@ -40,3 +40,11 @@ void Map::build() {
 int Map::at(float x, float z) const {
   for (auto& L : lands) { if (x < L.x0 || x > L.x1 || L.bands.empty() || z < L.bands[0].za || z > L.bands.back().zb) continue; auto b = std::upper_bound(L.bands.begin(), L.bands.end(), z, [](float v, const Band& q) { return v < q.zb; }); if (b == L.bands.end()) b--; const float t = clamp((z - b->za) / (b->zb - b->za), 0, 1), w = mix(b->wa, b->wb, t), e = mix(b->ea, b->eb, t); if (x < w || x > e) continue; if (b->runs.empty() || x < w + b->lip || x > e - b->lip) return b->edge; for (auto& r : b->runs) if (x < r.x1) return r.type; return b->runs.back().type; } return -1;
 }
+int Map::area(float x, float z) {
+  auto in = [&](int land) { float w, e; return shore(land, z, w, e) && x > w && x < e; };
+  if (in(RANDALLS)) return RANDALLS_; if (in(ROOSEVELT)) return ROOSEVELT_; if (in(CONEY)) return CONEY_;
+  if (in(MANHATTAN)) { if (z < -900) return HARLEM; if (z < -150 && x > -450 && x < -180) return PARK_; if (z < -150 && x < -450) return UPPERWEST; if (z < -525) return UPPEREAST; if (z < 750) return x < -540 ? HELLS : MIDTOWN; if (z < 1125) return x < 180 ? CHELSEA : EASTVILLAGE; if (z < 1650) return x < 180 ? SOHO : CHINATOWN; return FINANCIAL; }
+  if (!in(BROOKLYN)) return NOWHERE; const int k = (int)std::floor(z / ST2), m = (int)std::floor((x - BX) / AV2); if (k < 9) { if (k < -4) return m < 4 ? ASTORIA : JACKSON; if (m >= 4 && k < 1) return JACKSON; return m < 3 ? LONGISLAND : MASPETH; }
+  if (x < BX && z > 1560) return DOWNTOWN; if (k < 15) return m < 4 ? GREENPOINT : RIDGEWOOD; if (k < 21) return m < 4 ? WILLIAMSBURG : k < 18 ? RIDGEWOOD : BUSHWICK; if (k < 28) return m < 4 ? DOWNTOWN : BUSHWICK; return m < 3 ? BAYRIDGE : SHEEPSHEAD;
+}
+const char* Map::name(int a) { static const char* const N[] = {"HARLEM", "UPPER WEST SIDE", "UPPER EAST SIDE", "HELL'S KITCHEN", "MIDTOWN", "CHELSEA", "EAST VILLAGE", "SOHO", "CHINATOWN", "FINANCIAL DISTRICT", "ASTORIA", "JACKSON HEIGHTS", "LONG ISLAND CITY", "MASPETH", "GREENPOINT", "RIDGEWOOD", "WILLIAMSBURG", "BUSHWICK", "DOWNTOWN BROOKLYN", "BAY RIDGE", "SHEEPSHEAD BAY", "CONEY ISLAND", "CENTRAL PARK", "RANDALLS ISLAND", "ROOSEVELT ISLAND"}; return a >= 0 && a < NOWHERE ? N[a] : ""; }
