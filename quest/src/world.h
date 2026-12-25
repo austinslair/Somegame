@@ -10,7 +10,7 @@
 #include <vector>
 struct Uni { std::string name; int comp = 1, n = 1; std::vector<float> v; int tex = -1; int loc = -1; int unit = -1; };
 struct Prog { int vo, vl, fo, fl; GLuint id = 0; GLint uModel = -1, uEye = -1; int lastMat = -1; bool single = false; float lastModel[16]; std::unordered_map<std::string, GLint> locs; GLint loc(const std::string& n); };
-struct Mat { int prog, side, transp, depthW, depthT, blend; std::vector<Uni> u; bool dirty = true; Uni* get(const char* n); void set(const char* n, std::initializer_list<float> v); };
+struct Mat { int prog, side, transp, depthW, depthT, blend; std::vector<Uni> u; bool dirty = true; std::map<std::string, GLuint> own; Uni* get(const char* n); void set(const char* n, std::initializer_list<float> v); };
 struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; };
 struct Obj {
@@ -50,7 +50,7 @@ struct World {
   void draw(int eye, V3 at);                                         // eye: 0 or 1, or -1 for both at once
   void use(Obj& o, int eye); void vao(Obj& o); void build(Obj& o);
 private:
-  std::vector<std::pair<float, Obj*>> list; bool state = false; int curProg = -1; GLuint curVao = 0; int sSide = -1, sBlend = -1, sDW = -1, sDT = -1; void setState(const Mat& m); void bindTex(int unit, GLenum t, GLuint id); GLuint units[16] = {}; GLenum unitT[16] = {};
+  std::vector<std::pair<float, Obj*>> list; bool state = false, owned = false; int curProg = -1, curMat = -1; GLuint curVao = 0; int sSide = -1, sBlend = -1, sDW = -1, sDT = -1; void setState(const Mat& m); void bindTex(int unit, GLenum t, GLuint id); GLuint units[16] = {}; GLenum unitT[16] = {};
 public:
   void trim(Obj& o);
   void forget() { curProg = -1; curVao = 0; sSide = sBlend = sDW = sDT = -1; for (auto& u : units) u = 0; }   // somebody else has been using OpenGL

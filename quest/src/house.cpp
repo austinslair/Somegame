@@ -8,52 +8,8 @@
 using std::string; using std::string_view; using std::vector;
 constexpr float BAY = 3.3f, END = .9f, OW = 1.35f, OH = 1.95f, IN = .15f, ESX = 2.6f, ESZ = 1.15f, KW = 33, KD = 28.5f; constexpr int MIR = 512, SH = 3072;
 constexpr float FY0 = 9.2f, FYM = 27, FY1 = 44.7f, FARX = 9.5f; constexpr int FW = 2048, FH = 1376, FT = 32;      // the photographs of the walls: from where to where up them, where they are cut, how big. The lowest FT lines hold how each pane hangs
-enum { BR, ST, PA, WD, RF, WK, SG };      // the surfaces, as walls.py packs them
-extern const char *const RAYS, *const CLOUDS;
-// ------------------------------------------------------------------ the shape
+#include "mesh.h"
 namespace {
-struct V { V3 p, n; float u, v, c[4], k[4]; };
-struct M { V3 c{1, 1, 1}; int l = ST; float flag = 0, ao = 1; };
-const M CLAY{{1, 1, 1}, BR, 2}, LIME{{1, 1, 1}, ST, 0}, BLOCK{{1, 1, 1}, ST, 1}, SASH{{.62f, .59f, .51f}, PA, 3}, BLACK{{.036f, .039f, .041f}, PA, 0}, GREEN{{.040f, .085f, .060f}, PA, 3}, BRONZE{{.20f, .125f, .06f}, PA, 3}, ZINC{{.42f, .44f, .45f}, PA, 0}, CREAM{{.56f, .54f, .49f}, PA, 3}, TAR{{1, 1, 1}, RF, 0};
-struct Mesh {
-  vector<V> v; vector<uint32_t> ix; vector<float>* B = nullptr; vector<uint8_t>* K = nullptr; V3 O, X{1, 0, 0}, Z{0, 0, 1};      // O, X, Z: where the piece being made stands, which way is right and which way is out
-  bool round = false;      // it stands where it is made, so each piece can say which way it looks: round things have no seam where one side of the light meets the next
-  V3 to(V3 p) const { return O + X * p.x + Z * p.z + V3{0, p.y, 0}; } V3 way(V3 n) const { return X * n.x + Z * n.z + V3{0, n.y, 0}; }
-  void face(const V3* P, const V3* N, int k, const M& m, const float* ao = nullptr, const V3* uv = nullptr, const float* edge = nullptr) {      // three or four corners, any way round
-    V3 q[4], nn{}; for (int i = 0; i < k; i++) { q[i] = to(P[i]); nn += way(N[i]); } nn = norm(nn); V3 g = cross(q[1] - q[0], q[2] - q[0]); if (dot(g, g) < 1e-12f) return; V3 T = std::fabs(nn.y) > .9f ? V3{1, 0, 0} : norm(cross({0, 1, 0}, nn)), Q = cross(nn, T); int o = v.size(); V3 w{std::fabs(nn.x), std::fabs(nn.y), std::fabs(nn.z)}; float sd = w.y > std::max(w.x, w.z) ? 4 : w.x > w.z ? (nn.x > 0 ? 0 : 1) : nn.z > 0 ? 2 : 3;
-    for (int i = 0; i < k; i++) { V a{q[i], way(N[i]), dot(q[i], T), dot(q[i], Q), {m.c.x, m.c.y, m.c.z, (float)m.l}, {ao ? ao[i] : m.ao, edge ? edge[i] : 9, m.flag, round ? 100 + sd : q[i].y}}; if (uv) { a.u = uv[i].x; a.v = uv[i].y; } v.push_back(a); }
-    bool f = dot(g, nn) > 0; for (int i = 2; i < k; i++) { ix.push_back(o); ix.push_back(o + (f ? i - 1 : i)); ix.push_back(o + (f ? i : i - 1)); }
-  }
-  void flat(V3 a, V3 b, V3 c, V3 d, V3 n, const M& m, float a0 = 1, float a1 = 1) { V3 P[4] = {a, b, c, d}, N[4] = {n, n, n, n}; float A[4] = {a0, a0, a1, a1}; face(P, N, 4, m, A); }      // a0: how open a and b are, a1: c and d
-  void box(V3 lo, V3 hi, const M& m, float b = 0, int skip = 0) {      // b: how much its edges are worn off; skip: sides nobody sees, two bits an axis
-    V3 L[2] = {lo, hi}; auto at = [&](int a, float x, int b1, float y, int c, float z) { V3 q; q[a] = x; q[b1] = y; q[c] = z; return q; };
-    for (int a = 0; a < 3; a++) for (int s = 0; s < 2; s++) { if (skip >> (a * 2 + s) & 1) continue; int j = (a + 1) % 3, k = (a + 2) % 3; V3 n; n[a] = s ? 1 : -1; float x = L[s][a]; flat(at(a, x, j, lo[j] + b, k, lo[k] + b), at(a, x, j, hi[j] - b, k, lo[k] + b), at(a, x, j, hi[j] - b, k, hi[k] - b), at(a, x, j, lo[j] + b, k, hi[k] - b), n, m);
-    }
-    if (b > 0) for (int a = 0; a < 3; a++) for (int s = 0; s < 4; s++) { int j = (a + 1) % 3, k = (a + 2) % 3; int sj = s & 1, sk = s >> 1; float J = L[sj][j], Kk = L[sk][k], dj = sj ? -b : b, dk = sk ? -b : b; V3 n; n[j] = sj ? .7071f : -.7071f; n[k] = sk ? .7071f : -.7071f; if ((skip >> (j * 2 + sj) & 1) || (skip >> (k * 2 + sk) & 1)) continue; flat(at(a, lo[a] + b, j, J, k, Kk + dk), at(a, hi[a] - b, j, J, k, Kk + dk), at(a, hi[a] - b, j, J + dj, k, Kk), at(a, lo[a] + b, j, J + dj, k, Kk), n, m); }
-    if (b > 0 && !skip) for (int s = 0; s < 8; s++) { V3 c{L[s & 1].x, L[s >> 1 & 1].y, L[s >> 2].z}, d{s & 1 ? -b : b, s & 2 ? -b : b, s & 4 ? -b : b}, n = norm(d) * -1.f, P[3] = {c + V3{0, d.y, d.z}, c + V3{d.x, 0, d.z}, c + V3{d.x, d.y, 0}}, N[3] = {n, n, n}; face(P, N, 3, m); }
-  }
-  typedef vector<std::pair<float, float>> Line;
-  static void normals(const Line& P, vector<V3>& n) { int m = P.size() - 1; n.resize(m * 2); auto f = [&](int i) { return norm(V3{P[i].second - P[i + 1].second, P[i + 1].first - P[i].first, 0}); }; for (int i = 0; i < m; i++) { V3 q = f(i); n[i * 2] = i && dot(f(i - 1), q) > .72f ? norm(q + f(i - 1)) : q; n[i * 2 + 1] = i + 1 < m && dot(f(i + 1), q) > .72f ? norm(q + f(i + 1)) : q; } }
-  void frame(float x0, float x1, float y0, float y1, const Line& P, const M& m, float ao0 = 1, float ao1 = 1) {      // a moulding round a hole, mitred. P: how far in from the edge, how far out from the wall
-    vector<V3> n; normals(P, n); int c = P.size() - 1; for (int i = 0; i < c; i++) for (int s = 0; s < 4; s++) { auto cor = [&](int k, float o, float d) { return V3{k == 0 || k == 3 ? x0 + o : x1 - o, k < 2 ? y0 + o : y1 - o, d}; }; static const V3 inw[4] = {{0, 1, 0}, {-1, 0, 0}, {0, -1, 0}, {1, 0, 0}}; V3 I = inw[s], a = I * n[i * 2].x + V3{0, 0, n[i * 2].y}, b = I * n[i * 2 + 1].x + V3{0, 0, n[i * 2 + 1].y}; int t = (s + 1) % 4; auto [o0, d0] = P[i]; auto [o1, d1] = P[i + 1];
-      V3 Q[4] = {cor(s, o0, d0), cor(t, o0, d0), cor(t, o1, d1), cor(s, o1, d1)}, N[4] = {a, a, b, b}; float k0 = mix(ao0, ao1, (float)i / c), k1 = mix(ao0, ao1, (i + 1.f) / c), A[4] = {k0, k0, k1, k1}; face(Q, N, 4, m, A); }
-  }
-  void band(const Line& P, float x0, float x1, const M& m, bool mitre, bool caps, const vector<float>* ao = nullptr) {      // the same along a wall. P: how far out, how high, from the bottom up
-    vector<V3> n; Line q; for (auto [d, y] : P) q.push_back({y, d}); int c = P.size() - 1; auto nn = [&](int i) { return norm(V3{0, P[i].first - P[i + 1].first, P[i + 1].second - P[i].second}); };
-    for (int i = 0; i < c; i++) { V3 f = nn(i), a = i && dot(nn(i - 1), f) > .72f ? norm(f + nn(i - 1)) : f, b = i + 1 < c && dot(nn(i + 1), f) > .72f ? norm(f + nn(i + 1)) : f; auto [d0, h0] = P[i]; auto [d1, h1] = P[i + 1]; float e0 = mitre ? d0 : 0, e1 = mitre ? d1 : 0; V3 Q[4] = {{x0 - e0, h0, d0}, {x1 + e0, h0, d0}, {x1 + e1, h1, d1}, {x0 - e1, h1, d1}}, N[4] = {a, a, b, b}; float A[4]; for (int k = 0; k < 4; k++) A[k] = ao ? (*ao)[i + (k > 1)] : m.ao; face(Q, N, 4, m, A); }
-    if (caps) for (float x : {x0, x1}) for (int i = 1; i + 1 < (int)P.size(); i++) { V3 Q[3] = {{x, P[0].second, P[0].first}, {x, P[i].second, P[i].first}, {x, P[i + 1].second, P[i + 1].first}}, s{x == x0 ? -1.f : 1.f, 0, 0}, N[3] = {s, s, s}; face(Q, N, 3, m); }
-  }
-  void tube(V3 a, V3 b, float r, int k, const M& m, float r2 = -1, bool lid = false) { if (r2 < 0) r2 = r; V3 d = norm(b - a), s = norm(cross(d, std::fabs(d.y) > .9f ? V3{1, 0, 0} : V3{0, 1, 0})), t = cross(d, s); float L = len(b - a), sl = (r - r2) / std::max(L, 1e-4f); for (int i = 0; i < k; i++) { float p = i * 2 * PI / k + PI / k, q = p + 2 * PI / k; V3 A = s * std::cos(p) + t * std::sin(p), C = s * std::cos(q) + t * std::sin(q); bool rnd = k > 5; V3 f = norm(A + C), P[4] = {a + A * r, a + C * r, b + C * r2, b + A * r2}, N[4] = {norm((rnd ? A : f) + d * sl), norm((rnd ? C : f) + d * sl), norm((rnd ? C : f) + d * sl), norm((rnd ? A : f) + d * sl)}, uv[4] = {{p * r, 0, 0}, {q * r, 0, 0}, {q * r, L, 0}, {p * r, L, 0}}; face(P, N, 4, m, nullptr, uv); if (lid) for (int e = 0; e < 2; e++) { V3 c = e ? b : a, T[3] = {c, c + A * (e ? r2 : r), c + C * (e ? r2 : r)}, w = e ? d : d * -1.f, W[3] = {w, w, w}; face(T, W, 3, m); } } }
-  void lathe(V3 c, const Line& P, int N, const M& m, const float* ao = nullptr, float wide = 1) {      // P: how far from the middle, how high, from the bottom up if it is seen from outside. wide: how many metres of the picture go once round
-    vector<V3> n; int k = P.size() - 1; auto f = [&](int i) { return norm(V3{P[i + 1].second - P[i].second, P[i].first - P[i + 1].first, 0}); }; for (int i = 0; i < k; i++) { V3 q = f(i); n.push_back(i && dot(f(i - 1), q) > .6f ? norm(q + f(i - 1)) : q); n.push_back(i + 1 < k && dot(f(i + 1), q) > .6f ? norm(q + f(i + 1)) : q); }
-    float up = 0; for (int i = 0; i < k; i++) { float l = std::hypot(P[i + 1].first - P[i].first, P[i + 1].second - P[i].second); for (int j = 0; j < N; j++) { float a = j * 2 * PI / N, b = (j + 1) * 2 * PI / N; V3 A{std::cos(a), 0, std::sin(a)}, C{std::cos(b), 0, std::sin(b)}; auto at = [&](V3 d, int e) { return c + d * P[e].first + V3{0, P[e].second, 0}; }; auto nn = [&](V3 d, V3 q) { return d * q.x + V3{0, q.y, 0}; }; V3 Q[4] = {at(A, i), at(C, i), at(C, i + 1), at(A, i + 1)}, W[4] = {nn(A, n[i * 2]), nn(C, n[i * 2]), nn(C, n[i * 2 + 1]), nn(A, n[i * 2 + 1])}, uv[4] = {{wide * j / N, up, 0}, {wide * (j + 1) / N, up, 0}, {wide * (j + 1) / N, up + l, 0}, {wide * j / N, up + l, 0}}; float o[4] = {ao ? ao[i] : m.ao, ao ? ao[i] : m.ao, ao ? ao[i + 1] : m.ao, ao ? ao[i + 1] : m.ao};
-        if (P[i].first < 1e-4f) { V3 q[3] = {Q[0], Q[2], Q[3]}, w[3] = {W[0], W[2], W[3]}, v[3] = {uv[0], uv[2], uv[3]}; float z[3] = {o[0], o[2], o[3]}; face(q, w, 3, m, z, v); } else if (P[i + 1].first < 1e-4f) { face(Q, W, 3, m, o, uv); } else face(Q, W, 4, m, o, uv); } up += l; }
-  }
-  void pane(float x0, float x1, float y0, float y1, float z, float mid, float bot, float hw, float h, int type, float seed, float rw, float rh, float sill) {      // x and y inside the room are counted from the middle and the foot of its window
-    V3 P[4] = {{x0, y0, z}, {x1, y0, z}, {x1, y1, z}, {x0, y1, z}}, N[4] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}, uv[4]; for (int i = 0; i < 4; i++) uv[i] = {P[i].x - mid, P[i].y - bot, 0}; int o = v.size(); face(P, N, 4, LIME, nullptr, uv); for (int i = o; i < (int)v.size(); i++) { V& a = v[i]; a.c[0] = hw; a.c[1] = h; a.c[2] = rw; a.c[3] = rh; a.k[0] = seed; a.k[1] = type; a.k[2] = sill; a.k[3] = std::fmod(seed * 7.31f + x0 * .77f + y0 * .39f, 1.f); }
-  }
-};
-float dice(int a, int b = 0, int c = 0) { uint32_t n = a * 374761393u + b * 668265263u + c * 2147483647u + 77; n = (n ^ (n >> 13)) * 1274126177u; n ^= n >> 16; return (n & 0xffffff) / 16777216.f; }
 // what one window is made of, its opening OW wide and OH high, seen from close by (0) or across the street (1)
 Mesh window(int lod) {
   Mesh m; const float w = OW / 2, h = OH, mid = h * .5f;
@@ -166,6 +122,7 @@ void House::rungs(V3 a, V3 u, V3 s, V3 n, float L, float first) {
 bool House::ladder(V3 p, V3* out) const { for (auto& q : climbs) { V3 d = p - q.a; float h = dot(d, q.u); if (h > -.1f && h < q.L + .1f && std::fabs(dot(d, q.s)) < .3f && len(d - q.u * h - q.s * dot(d, q.s)) < .12f) { if (out) *out = q.n; return true; } } return false; }
 bool House::over(V3 p, V3& n, float& top) const { for (int f = 0; f < 5 && f < (int)climbs.size(); f++) { V3 d = p - climbs[f].a; if (d.y > climbs[f].L - 1.3f && std::hypot(d.x, d.z) < .4f) { n = f < 4 ? side[f].n : V3{0, 0, 1}; top = f < 4 ? 6.96f : climbs[f].a.y + climbs[f].L - .02f; return true; } } return false; }
 void House::layout() {
+  kin = std::vector<Kin>(4); for (int k = 0; k < 4; k++) kin[k].layout(k);
   side[0] = {{CX - HX, 0, CZ + HZ}, {1, 0, 0}, {0, 0, 1}, HX * 2}; side[1] = {{CX + HX, 0, CZ + HZ}, {0, 0, -1}, {1, 0, 0}, HZ * 2}; side[2] = {{CX + HX, 0, CZ - HZ}, {-1, 0, 0}, {0, 0, -1}, HX * 2}; side[3] = {{CX - HX, 0, CZ - HZ}, {0, 0, 1}, {-1, 0, 0}, HZ * 2};
   auto B = [&](V3 a, V3 b, int k) { for (int i = 0; i < 3; i++) if (a[i] > b[i]) std::swap(a[i], b[i]); for (float v : {a.x, a.y, a.z, b.x, b.y, b.z}) box.push_back(v); kind.push_back(k); }; auto F = [&](int f, float a0, float a1, float y0, float y1, float d0, float d1, int k) { if (a1 - a0 < .01f) return; B(on(f, a0, y0, d0), on(f, a1, y1, d1), k); }; const int H = City::HAND, W = City::WALL, G = City::WALK, A = H | W | G;
   B({CX - KW, 0, CZ - KD}, {CX + KW, KERB, CZ + KD}, A);
@@ -196,14 +153,14 @@ void House::layout() {
   for (int i = 0; i < 2; i++) { V3 c = COOL + V3{i * 3.4f, 0, 0}; B(c + V3{-UNW / 2 - .015f, .20f, -UND / 2 - .015f}, c + V3{UNW / 2 + .015f, UNH, UND / 2 + .015f}, A); iron(); for (float z : {-UND / 2 + .30f, UND / 2 - .30f}) { B(c + V3{-UNW / 2 - .12f, 0, z - .05f}, c + V3{UNW / 2 + .12f, .20f, z + .05f}, A); iron(); } B(c + V3{UNW / 2, .72f, .16f}, c + V3{UNW / 2 + .10f, 1.08f, .40f}, H); iron(); for (int s : {-1, 1}) { round(c + V3{s * (UNW / 2 + .003f) / 2, 0, 0}, FANR + .04f, TOP + UNH, TOP + UNH + .09f, 5, A); iron(); } }
 }
 // ------------------------------------------------------------------ the picture
-static const char* WALLV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec4 col;in vec4 knd;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
+extern const char *const WALLV; const char *const WALLV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec4 col;in vec4 knd;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
 out vec3 vS;out vec3 vP;out vec3 vA;out vec3 vN;out vec3 vT;out vec2 vU;out vec3 vG;out vec3 vK;flat out vec4 vC;flat out float vF;
 void main(){mat3 m=mat3(instanceMatrix);vP=(instanceMatrix*vec4(position,1.)).xyz;vN=normalize(m*normal);vT=m*(abs(normal.y)>.9?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),normal)));vU=uv+fract(instanceMatrix[3].xy*vec2(.37,.61)+instanceMatrix[3].z*.23)*step(.01,abs(instanceMatrix[3].y))*7.;vC=col;vF=knd.z;vK=vec3(knd.x,knd.y,vP.y);
 vS=(uNearM*vec4(vP+vN*.035,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 g=vP+vN*5.,a=abs(vN);float w=a.y>max(a.x,a.z)?4.:a.x>a.z?(vN.x>0.?0.:1.):(vN.z>0.?2.:3.);if(knd.w>.5)w=knd.w-1.;vG=vec3(g.x/1280.+.5,g.z/1280.+.5,(w*9.+.5+clamp((g.y-1.5)/16.,0.,8.))/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
-static const char* NEARF = R"(uniform highp sampler2DShadow uNear;uniform highp sampler3D uOpen;uniform highp sampler2DArray uWall;uniform float uDay;uniform vec4 uKnock;
+extern const char *const NEARF; const char *const NEARF = R"(uniform highp sampler2DShadow uNear;uniform highp sampler3D uOpen;uniform highp sampler2DArray uWall;uniform float uDay;uniform vec4 uKnock,uAt,uGl;      // uAt: middle and half size of the building. uGl: how much its glass gives back seen straight on, how wavy it is, how far it sits back, the height its mirror picture was taken from
 float sunny(vec3 s){const float a=.8/3072.;float h=.5*(texture(uNear,s+vec3(a,a*.4,0.))+texture(uNear,s+vec3(-a,-a*.4,0.)));if(h>.001&&h<.999)h=.5*h+.25*(texture(uNear,s+vec3(-a*.4,a,0.))+texture(uNear,s+vec3(a*.4,-a,0.)));return h;}
 )";
-static const char* WALLF = R"(precision mediump float;uniform highp sampler2DArray uBump;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in vec3 vN;in vec3 vT;in highp vec2 vU;in highp vec3 vG;in highp vec3 vK;flat in vec4 vC;flat in float vF;
+extern const char *const WALLF; const char *const WALLF = R"(precision mediump float;uniform highp sampler2DArray uBump;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in vec3 vN;in vec3 vT;in highp vec2 vU;in highp vec3 vG;in highp vec3 vK;flat in vec4 vC;flat in float vF;
 const highp float SZ[7]=float[7](.95,1.6,1.1,1.25,2.6,9.14,1.);
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);vec3 S=uSun,amb=uAmb,bou=uBounce;
 #ifdef PHOTO
@@ -225,7 +182,7 @@ vec3 r=reflect(v,n);float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;vec3 gl=mix(bou*
 c=c*(s*((.24+1.22*o)*ao)+SC*(vec3(1.,.93,.84)*(w.y*.80*ao)+sh))+gl;
 if(sh>0.){vec3 h=normalize(S-v),e=h-n;highp float x=dot(e,e)*.5;float g=exp2(10.-9.*ro),F=1.-max(-dot(h,v),0.),F2=F*F;c+=SC*((g+8.)*.04*pow(max(1.-x,0.),g)*(.04+.5*F2*F2*F)*sh);}
 if(L>5.5)c+=t.rgb*(uDay>1.5?.55:0.);
-if(uDay>.5&&vP.y<4.6){highp float k=max(abs(vP.x-45.)-27.3,abs(vP.z+112.5)-20.7);c+=t.rgb*vec3(1.,.66,.34)*((uDay>1.5?.55:.35)*exp(-max(k,0.)*.42)*(N.y>.5?1.:.25)*(.6+.4*sin(vP.x*.95+1.6)));}
+if(uDay>.5&&vP.y<4.6){highp float k=max(abs(vP.x-uAt.x)-uAt.z,abs(vP.z-uAt.y)-uAt.w);c+=t.rgb*vec3(1.,.66,.34)*((uDay>1.5?.55:.35)*exp(-max(k,0.)*.42)*(N.y>.5?1.:.25)*(.6+.4*sin(vP.x*.95+1.6)));}
 
 #ifdef PHOTO
 frag=vec4(sqrt(1.02*c/(1.+c)),.75+.25*clamp((dot(V,out1)+.2)/.4,0.,1.));
@@ -233,32 +190,37 @@ frag=vec4(sqrt(1.02*c/(1.+c)),.75+.25*clamp((dot(V,out1)+.2)/.4,0.,1.));
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
 #endif
 })";
-static const char* PANEV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec4 col;in vec4 knd;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
+extern const char *const PANEV; const char *const PANEV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec4 col;in vec4 knd;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
 out vec3 vS;out vec3 vP;out vec3 vA;out vec2 vU;out vec3 vG;flat out vec3 vN;flat out vec4 vC;flat out vec4 vK;flat out float vF;flat out vec4 vH;flat out vec4 vQ;
 vec4 h4(float s){return fract(sin(s*vec4(127.1,311.7,74.7,269.5)+vec4(1.3,2.7,5.1,7.9))*43758.5453);}
 void main(){vH=h4(knd.x);vQ=h4(knd.w+.37);vP=position+instanceMatrix[3].xyz;vN=normal;vU=uv;vC=col;vK=knd;vF=normal.z>.5?0.:normal.x>.5?1.:normal.z<-.5?2.:3.;vS=(uNearM*vec4(vP+vN*.02,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 g=vP+vN*5.;float w=vF<.5?2.:vF<1.5?0.:vF<2.5?3.:1.;vG=vec3(g.x/1280.+.5,g.z/1280.+.5,(w*9.+.5+clamp((g.y-1.5)/16.,0.,8.))/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 // a pane: old glass, not quite flat, that gives back the street and the sky, and behind it a room with its own walls, blinds, curtains and lamps
-static const char* PANEF = R"(uniform highp sampler2DArray uMirror;in vec3 vS;in vec3 vP;in vec3 vA;in vec2 vU;in vec3 vG;flat in vec3 vN;flat in vec4 vC;flat in vec4 vK;flat in float vF;flat in vec4 vH;flat in vec4 vQ;
+extern const char *const PANEF; const char *const PANEF = R"(uniform highp sampler2DArray uMirror;in vec3 vS;in vec3 vP;in vec3 vA;in vec2 vU;in vec3 vG;flat in vec3 vN;flat in vec4 vC;flat in vec4 vK;flat in float vF;flat in vec4 vH;flat in vec4 vQ;
 vec4 h4(float s){return fract(sin(s*vec4(127.1,311.7,74.7,269.5)+vec4(1.3,2.7,5.1,7.9))*43758.5453);}
 float lines(float x,float f,float w){float a=abs(fract(x)-.5),e=max(f,.001);return mix(smoothstep(.5-w-e,.5-w+e,a),2.*w,smoothstep(.3,.9,f));}
 void main(){vec3 V=vP-cameraPosition;float D=length(V);mediump vec3 SC=uSunCol;vec3 v=V/D,N=vN,T=vec3(N.z,0.,-N.x);
 #ifdef PHOTO
 v=-N;
 #endif
-vec4 h=vH,p=vQ;bool shop=vK.y>1.5;
-mediump vec4 wn=texture(uWall,vec3(vP.xy*.31+vP.zy*.29+p.xy,7.));vec2 wq=vec2(vU.x,vP.y)*5.+p.xy*9.;vec2 wob=vec2(sin(wq.x+1.9*sin(wq.y*.61+p.x*6.))+.6*sin(wq.y*1.7+wq.x*.8),sin(wq.y*1.1+1.7*sin(wq.x*.7+p.y*6.))+.5*sin(wq.x*2.3-wq.y*.5))*(shop?.0012:.0042)+(p.zw-.5)*(shop?.006:.026);
+vec4 h=vH,p=vQ;bool office=vK.y>3.5,shop=vK.y>1.5&&!office;
+mediump vec4 wn=texture(uWall,vec3(vP.xy*.31+vP.zy*.29+p.xy,7.));vec2 wq=vec2(vU.x,vP.y)*5.+p.xy*9.;vec2 wob=vec2(sin(wq.x+1.9*sin(wq.y*.61+p.x*6.))+.6*sin(wq.y*1.7+wq.x*.8),sin(wq.y*1.1+1.7*sin(wq.x*.7+p.y*6.))+.5*sin(wq.x*2.3-wq.y*.5))*(shop?.0012:.0042*uGl.y)+(p.zw-.5)*(shop?.006:.026*uGl.y);
 float kd=length(vP-uKnock.xyz),kt=uTime-uKnock.w;if(kt<.7&&kd<1.3)wob+=vec2(sin(kt*170.+kd*9.),cos(kt*143.))*.030*exp(-kt*7.)*(1.-kd/1.3);
-vec3 n=normalize(N+T*wob.x+vec3(0.,wob.y,0.));float c0=max(-dot(v,n),0.),F=1.-c0;F=F*F*F*F*F;F=.11+.89*F;
+vec3 n=normalize(N+T*wob.x+vec3(0.,wob.y,0.));float c0=max(-dot(v,n),0.),F=1.-c0;F=F*F*F*F*F;F=uGl.x+(1.-uGl.x)*F;
 mediump vec2 op=texture(uOpen,vG).rg;mediump float nl=max(dot(N,uSun),0.),sh=nl>0.?sunny(vS):0.;mediump vec3 day=uAmb;day=day*(.2+1.1*op.x)+SC*(op.y*.7);
 // into the room
-vec3 d=vec3(dot(v,T),v.y,-dot(v,N));d.z=max(d.z,.02);float rw=vC.z*.5,rh=vC.w,dep=shop?4.2:3.2+2.*h.z;vec3 o=vec3(vU.x,vU.y+vK.z,0.),t3=vec3((d.x>0.?rw-o.x:rw+o.x)/max(abs(d.x),1e-4),(d.y>0.?rh-o.y:o.y)/max(abs(d.y),1e-4),dep/d.z);float t=min(t3.x,min(t3.y,t3.z));vec3 q=o+d*t;
+vec3 d=vec3(dot(v,T),v.y,-dot(v,N));d.z=max(d.z,.02);float rw=vC.z*.5,rh=vC.w,dep=office?7.5:shop?4.2:3.2+2.*h.z;vec3 o=vec3(vU.x,vU.y+vK.z,0.),t3=vec3((d.x>0.?rw-o.x:rw+o.x)/max(abs(d.x),1e-4),(d.y>0.?rh-o.y:o.y)/max(abs(d.y),1e-4),dep/d.z);float t=min(t3.x,min(t3.y,t3.z));vec3 q=o+d*t;
 bool lit=uDay>1.5?h.w<.46:uDay>.5?h.w<.30:h.w<.08;mediump vec3 lamp=mix(vec3(1.,.60,.27),vec3(1.,.80,.56),h.y)*(uDay>1.5?1.05:.8);
 mediump vec3 wall=mix(mix(vec3(.62,.56,.46),vec3(.50,.55,.52),h.x),vec3(.60,.42,.34),step(.8,h.y)),c;float deepk=1./(1.+q.z*q.z*.55);
 if(t==t3.y){c=d.y>0.?vec3(.66):vec3(.20,.12,.07)*(.8+.4*step(.5,fract(q.x*5.)));if(d.y>0.&&lit)c+=smoothstep(.24,.20,length(q.xz-vec2(0.,dep*.5)))*6.;}
 else if(t==t3.z){c=wall;vec2 a=abs(vec2(q.x-(h.x-.5)*rw,q.y-1.62))-vec2(.30+.2*h.y,.24+.16*h.z);if(max(a.x,a.y)<0.)c=max(a.x,a.y)>-.035?vec3(.05):mix(vec3(.45,.36,.22),vec3(.12,.2,.28),h4(h.x+floor(q.y*7.)).x);if(abs(q.x+rw*.55*sign(h.x-.5))<.42&&q.y<2.05)c*=.45;if(q.y<.85&&abs(q.x-(h.x-.5)*rw)<.95)c=vec3(.13,.09,.07)*(1.+h.z);if(q.y<.12)c=vec3(.6);}
 else c=wall*.86;
 float corner=min(min(rw-abs(q.x),dep-q.z),min(q.y,rh-q.y));if(t==t3.z)corner=min(rw-abs(q.x),min(q.y,rh-q.y));c*=.62+.38*smoothstep(0.,.5,corner+.05);
-if(shop){float z=1.05,tt=z/d.z;vec3 s=o+d*tt;mediump vec3 bright=vec3(1.,.86,.68)*(uDay>1.5?.95:.34);if(vK.y<2.5&&t!=t3.y)c=mix(vec3(.30,.20,.12),c,.35+.3*h.y)*(.6+.4*smoothstep(.0,2.6,q.y));if(tt<t&&vK.y<2.5){float f=fwidth(s.x);int k=int(mod(floor(vK.x),8.));float wd=k==2?.052:k==1?.19:k==5?.20:k==7?.15:k==3?.22:.13+.05*h.z,hm=k==1?.13:k==2?.30:k==7?.52:.30,hv=k==2?.35:k==1?.25:.5;
+if(office){if(vK.y>4.5)c=(day*.5+SC*(nl*sh*.3))*vec3(.030,.038,.046);else{bool on=h.w<(uDay>1.5?.42:uDay>.5?.62:.40);float fl=0.;c=t==t3.z?mix(vec3(.50,.50,.48),vec3(.34,.24,.15),step(.55,h.x)*step(abs(q.x),rw*.3)):t==t3.y?(d.y>0.?vec3(.58):vec3(.15,.16,.18)):vec3(.44,.45,.46);
+if(t==t3.y&&d.y>0.){vec2 l=abs(fract(vec2(q.x/1.5+.5,q.z/2.4))-.5);float w=fwidth(q.x)+fwidth(q.z)*.4;fl=(1.-smoothstep(.16-w*.3,.20+w*.3,l.x))*(1.-smoothstep(.34,.38,l.y))*(1.-smoothstep(20.,44.,D));}
+float de=1.3/d.z;vec3 s=o+d*de;if(de<t&&s.y<1.18&&s.y>.70){float x=fract(s.x/1.5+h.z);if(s.y<.75)c=vec3(.42,.36,.28);else if(x>.28&&x<.62&&s.y>.84)c=on?vec3(.10,.14,.20):vec3(.02);else if(x>.70&&x<.98&&s.y<1.02)c=vec3(.06);}
+c*=day*(.05+.40*deepk*op.x)+(on?vec3(.62,.64,.62)*(uDay>1.5?.75:.55)*(.55+.45*smoothstep(0.,2.8,q.y)):vec3(0.));if(on)c+=fl*vec3(1.5,1.55,1.5)*(uDay>1.5?.8:.9);
+float bl=p.x<.13?.15+p.y*.5:.0;if(rh-o.y-d.y*.1/d.z<bl*rh)c=vec3(.34,.35,.35)*(day*.35+SC*(nl*sh*.30)+(on?vec3(.10):vec3(0.)));}}
+else if(shop){float z=1.05,tt=z/d.z;vec3 s=o+d*tt;mediump vec3 bright=vec3(1.,.86,.68)*(uDay>1.5?.95:.34);if(vK.y<2.5&&t!=t3.y)c=mix(vec3(.30,.20,.12),c,.35+.3*h.y)*(.6+.4*smoothstep(.0,2.6,q.y));if(tt<t&&vK.y<2.5){float f=fwidth(s.x);int k=int(mod(floor(vK.x),8.));float wd=k==2?.052:k==1?.19:k==5?.20:k==7?.15:k==3?.22:.13+.05*h.z,hm=k==1?.13:k==2?.30:k==7?.52:.30,hv=k==2?.35:k==1?.25:.5;
 for(int i=0;i<2;i++){float y0=i==0?.55:1.25,gx=(s.x+h.x*3.+float(i)*.07)/wd,id=floor(gx),x=abs(fract(gx)-.5),fw=clamp(f/wd*.4,0.,1.);mediump vec4 r=h4(id*.137+float(i)*.31+h.y);float tp=y0+hm*(1.-hv*r.x);if(s.y<y0&&s.y>y0-.035)c=vec3(.26,.18,.11);else if(s.y>=y0&&s.y<tp&&x<.41+.06*r.y){float yy=(s.y-y0)/(tp-y0);mediump vec3 g1;
 if(k==2)g1=mix(mix(vec3(.22,.05,.04),vec3(.04,.09,.17),r.y),mix(vec3(.05,.13,.08),vec3(.42,.34,.20),r.z),step(.5,r.w))*(yy>.76&&yy<.82?1.9:1.);
 else if(k==1){if(yy>1.-.55*smoothstep(-.1,.25,fract(gx)-.5))continue;g1=mix(vec3(.16,.07,.035),vec3(.025),step(.5,r.y));}
@@ -268,7 +230,7 @@ else{g1=mix(vec3(.45,.10,.07),vec3(.09,.20,.28),step(.4,r.y));g1=mix(g1,vec3(.50
 c=mix(g1*(.70+.5*(1.-x*2.)),mix(c,g1,.8),fw);}}if(s.y<.5)c=vec3(.16,.10,.06)*(.8+.3*step(.5,fract(s.x*4.)));}
 c*=bright*(vK.y>2.5?vec3(1.05,.80,.52):vec3(1.))+day*.25*deepk;}
 else c*=day*(.05+.42*deepk*op.x)+(lit?lamp*(.55+.45/(1.+.4*dot(q-vec3(0.,rh,dep*.5),q-vec3(0.,rh,dep*.5)))):vec3(0.));
-if(!shop){float tt=.07/d.z;vec3 s=o+d*tt;float y=(s.y-vK.z)/vC.y,x=abs(s.x)/vC.x;float drop=h.y<.34?.05:h.y>.95?1.:.12+.55*fract(h.y*7.3);bool cur=h.x>.66;mediump vec3 a=vec3(-1.);mediump float thr=.30;
+if(!shop&&!office){float tt=.07/d.z;vec3 s=o+d*tt;float y=(s.y-vK.z)/vC.y,x=abs(s.x)/vC.x;float drop=h.y<.34?.05:h.y>.95?1.:.12+.55*fract(h.y*7.3);bool cur=h.x>.66;mediump vec3 a=vec3(-1.);mediump float thr=.30;
 if(cur){float sw=.42+.40*h.z*(.55+.45*y*y);if(x>1.-sw||y>.93){float fo=sin(s.x*62.+sin(s.x*23.)*2.+s.y*1.4);a=mix(vec3(.72,.68,.58),mix(vec3(.45,.20,.16),vec3(.30,.38,.40),step(.5,h.z)),step(.55,fract(h.w*9.1)))*(.72+.28*fo);thr=.42;}}
 if(a.x<0.&&y>1.-drop){if(fract(h.z*5.7)<.5){float sl=s.y/.048,f=fwidth(sl);a=vec3(.70,.67,.60)*(1.-.55*lines(sl,f,.13));if(abs(abs(s.x)-vC.x*.55)<.010)a*=.6;}else a=vec3(.66,.57,.40)*(y<1.-drop+.02?.7:1.);thr=.34;}
 if(a.x>=0.){float ed=smoothstep(0.,.10,1.-x)*.35+.65;c=a*(day*.30+uSunCol*(nl*sh*.34))*ed+(lit?a*lamp*thr:vec3(0.));}}
@@ -277,38 +239,47 @@ if(a.x>=0.){float ed=smoothstep(0.,.10,1.-x)*.35+.65;c=a*(day*.30+uSunCol*(nl*sh
 c=max(c*.88*.89+(day*.6+SC*(nl*sh))*.012,0.);frag=vec4(sqrt(1.02*c/(1.+c)),0.);
 #else
 // and back from the street
-vec3 r=reflect(v,n),rl=normalize(vec3(dot(vP-vec3(45.,24.,-112.5),T),vP.y-24.,0.)+vec3(dot(r,T),r.y,max(dot(r,N),.01))*46.);mediump vec4 mr=texture(uMirror,vec3(rl.xy/(1.+rl.z)*.5+.5,vF),.6);mediump vec2 dk=deck(vec3(r.x,max(r.y,.02),r.z));mediump vec3 sk=misted(sky(vec3(r.x,max(r.y,0.),r.z)),r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y)));mediump vec3 mir=mix(sk,mr.rgb*mr.rgb*4.,mr.a);
+vec3 r=reflect(v,n),rl=normalize(vec3(dot(vP-vec3(uAt.x,uGl.w,uAt.y),T),vP.y-uGl.w,0.)+vec3(dot(r,T),r.y,max(dot(r,N),.01))*46.);mediump vec4 mr=texture(uMirror,vec3(rl.xy/(1.+rl.z)*.5+.5,vF),.6);mediump vec2 dk=deck(vec3(r.x,max(r.y,.02),r.z));mediump vec3 sk=misted(sky(vec3(r.x,max(r.y,0.),r.z)),r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y)));mediump vec3 mir=mix(sk,mr.rgb*mr.rgb*4.,mr.a);
 float sp=max(dot(r,uSun),0.),rec=mix(.55,1.,smoothstep(0.,.22,vC.y-vU.y))*mix(.7,1.,smoothstep(0.,.12,vC.x-abs(vU.x)));mediump vec3 dust=(day*.6+SC*(nl*sh))*(.010+.022*smoothstep(.45,.9,wn.b)+.05*smoothstep(.10,.0,vU.y));
 c=c*(1.-F)*.88+mir*F*rec+dust+uSunCol*(sh*F*(7.*smoothstep(.99950,.99982,sp)+.35*pow(sp,900.)));
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
 #endif
 })";
 // From further off than you can tell: a photograph of the wall, taken from the real one as it stands there in today's light. It remembers how deep every spot lies, so the panes still sit back in the wall and slide behind its edge, and what the glass gives back is worked out afresh
-static const char* FACEV = R"(in vec3 position;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
+extern const char *const FACEV; const char *const FACEV = R"(in vec3 position;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
 out vec3 vS;out vec3 vP;out vec3 vA;out vec2 vU;flat out vec3 vN;flat out float vL;flat out float vW;
 void main(){mat4 m=instanceMatrix;vP=(m*vec4(position,1.)).xyz;vN=m[2].xyz;vL=m[1][3];vW=m[2][3];vU=vec2(m[0][3]+position.x*length(m[0].xyz),vP.y);vS=(uNearM*vec4(vP+vN*.02,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
-static const char* FACEF = R"(uniform highp sampler2DArray uFace,uMirror;in vec3 vS;in vec3 vP;in vec3 vA;in vec2 vU;flat in vec3 vN;flat in float vL;flat in float vW;
-vec3 spot(vec2 u){return vec3(u.x/vW,(32.+(u.y-9.2)*(1344./35.5))/1376.,vL);}
+extern const char *const FACEF; const char *const FACEF = R"(uniform highp sampler2DArray uFace,uMirror;in vec3 vS;in vec3 vP;in vec3 vA;in vec2 vU;flat in vec3 vN;flat in float vL;flat in float vW;
+uniform vec4 uPic,uGrid;      // uPic: from height to place in the photograph, and where it begins and ends. uGrid: where the first pane is and how far apart they are
+vec3 spot(vec2 u){return vec3(u.x/vW,uPic.x+u.y*uPic.y,vL);}
 void main(){vec3 V=vP-cameraPosition;float D=length(V);mediump vec3 v=V/D,N=vN,T=vec3(N.z,0.,-N.x),SC=uSunCol;mediump float z=max(-dot(v,N),.02);
-mediump float a=texture(uFace,spot(vU)).a,dp=a<.6?.142:-(a-.75)*1.6+.2;vec2 u=vU+vec2(dot(v,T),v.y)*(dp/max(z,.25));u=clamp(u,vec2(.02,9.22),vec2(vW-.02,44.68));
+mediump float a=texture(uFace,spot(vU)).a,dp=a<.6?uGl.z:-(a-.75)*1.6+.2;vec2 u=vU+vec2(dot(v,T),v.y)*(dp/max(z,.25));u=clamp(u,vec2(.02,uPic.z),vec2(vW-.02,uPic.w));
 mediump vec4 s=texture(uFace,spot(u),-.4);mediump vec3 q=s.rgb*s.rgb,c=q/(1.02-q);mediump float g=clamp(1.-s.a*1.3333,0.,1.),fr=1.-z;
 {mediump float k=fr*fr;k*=k;mediump vec3 r=reflect(v,N);c+=sky(vec3(r.x,abs(r.y),r.z))*(k*.055*(1.-g));}
-if(g>.02){vec2 cell=vec2(floor((u.x-.9)/3.3),floor((u.y-9.5)/3.5));float y=u.y-(cell.y>8.5?42.15:cell.y*3.5+10.35),h=cell.y>8.5?2.05:1.95,x=abs(u.x-.9-(cell.x+.5)*3.3);bool up=y>h*.5;
+if(g>.02){
+#ifdef GEN
+vec2 cell=floor((u-uGrid.xz)/uGrid.yw);mediump vec4 p=texelFetch(uFace,ivec3(ivec2(cell),int(vL+.5)),0);vec2 wq=vec2(u.x-uGrid.x-(cell.x+.5)*uGrid.y,u.y)*5.+p.xy*9.;mediump vec2 wob=(vec2(sin(wq.x+1.9*sin(wq.y*.61+p.x*6.))+.6*sin(wq.y*1.7+wq.x*.8),sin(wq.y*1.1+1.7*sin(wq.x*.7+p.y*6.))+.5*sin(wq.x*2.3-wq.y*.5))*.0042+(p.zw-.5)*.026)*uGl.y;const mediump float rec=1.;
+#else
+vec2 cell=vec2(floor((u.x-.9)/3.3),floor((u.y-9.5)/3.5));float y=u.y-(cell.y>8.5?42.15:cell.y*3.5+10.35),h=cell.y>8.5?2.05:1.95,x=abs(u.x-.9-(cell.x+.5)*3.3);bool up=y>h*.5;
 mediump vec4 p=texelFetch(uFace,ivec3(int(cell.x),int(cell.y)*2+(up?1:0),int(vL+.5)),0);vec2 wq=vec2(u.x-.9-(cell.x+.5)*3.3,u.y)*5.+p.xy*9.;mediump vec2 wob=vec2(sin(wq.x+1.9*sin(wq.y*.61+p.x*6.))+.6*sin(wq.y*1.7+wq.x*.8),sin(wq.y*1.1+1.7*sin(wq.x*.7+p.y*6.))+.5*sin(wq.x*2.3-wq.y*.5))*.0042+(p.zw-.5)*.026;
-vec3 n=normalize(N+T*wob.x+vec3(0.,wob.y,0.)),r=reflect(v,n);mediump float F=1.-max(-dot(v,n),0.),F2=F*F;F=.11+.89*F2*F2*F;
-vec3 rl=normalize(vec3(dot(vP-vec3(45.,24.,-112.5),T),vP.y-24.,0.)+vec3(dot(r,T),r.y,max(dot(r,N),.01))*46.);mediump vec4 mr=texture(uMirror,vec3(rl.xy/(1.+rl.z)*.5+.5,N.z>.5?0.:N.x>.5?1.:N.z<-.5?2.:3.),.6);mediump vec2 dk=deck(vec3(r.x,max(r.y,.02),r.z));mediump vec3 sk=misted(sky(vec3(r.x,max(r.y,0.),r.z)),r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y))),mir=mix(sk,mr.rgb*mr.rgb*4.,mr.a);
-mediump float rec=mix(.55,1.,smoothstep(0.,.22,h-y))*mix(.7,1.,smoothstep(0.,.12,.675-x));c=mix(c,c*((1.-F)*1.1236)+mir*(F*rec),g);
+
+#endif
+vec3 n=normalize(N+T*wob.x+vec3(0.,wob.y,0.)),r=reflect(v,n);mediump float F=1.-max(-dot(v,n),0.),F2=F*F;F=uGl.x+(1.-uGl.x)*F2*F2*F;
+vec3 rl=normalize(vec3(dot(vP-vec3(uAt.x,uGl.w,uAt.y),T),vP.y-uGl.w,0.)+vec3(dot(r,T),r.y,max(dot(r,N),.01))*46.);mediump vec4 mr=texture(uMirror,vec3(rl.xy/(1.+rl.z)*.5+.5,N.z>.5?0.:N.x>.5?1.:N.z<-.5?2.:3.),.6);mediump vec2 dk=deck(vec3(r.x,max(r.y,.02),r.z));mediump vec3 sk=misted(sky(vec3(r.x,max(r.y,0.),r.z)),r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y))),mir=mix(sk,mr.rgb*mr.rgb*4.,mr.a);
+
+#ifndef GEN
+mediump float rec=mix(.55,1.,smoothstep(0.,.22,h-y))*mix(.7,1.,smoothstep(0.,.12,.675-x));
+#endif
+c=mix(c,c*((1.-F)*1.1236)+mir*(F*rec),g);
 float sp=max(dot(r,uSun),0.);if(sp>.985)c+=SC*(g*sunny(vS)*F*(7.*smoothstep(.99950,.99982,sp)+.35*pow(sp,900.)));}
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // ------------------------------------------------------------------ putting it up
 void House::put(World& w, vector<uint8_t>& geo) {
-  auto keep = [](vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; }; first = w.objs.size(); int mat[2];
+  first = w.objs.size(); int mat[2];
   for (int k = 0; k < 2; k++) { string vs = string(HEAD) + (k ? PANEV : WALLV), fs = string(HEAD) + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF); Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mat[k] = w.mats.size() - 1; mats.push_back(mat[k]); }
   for (int k = 0; k < 3; k++) { const string head = string(HEAD) + (k < 2 ? "#define PHOTO\n" : ""); string vs = head + (k == 0 ? WALLV : k == 1 ? PANEV : FACEV), fs = head + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k == 0 ? WALLF : k == 1 ? PANEF : FACEF); Prog p{}; p.single = k < 2; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mats.push_back(w.mats.size() - 1); if (k < 2) snap[k] = w.mats.size() - 1; }
   // where things are lies apart from how they look: the chip sorts by place first and need not fetch the rest for that. Brick and stone are packed; the panes keep every digit, their rooms are rolled from them
-  auto add = [&](const Mesh& m, const char* tag, int k, float rad) { if (m.v.empty()) return; V3 lo{1e9f, 1e9f, 1e9f}, hi = lo * -1.f; int n = m.v.size(); vector<V3> at(n); struct T { int16_t n[4]; float uv[2]; uint16_t c[4], k[4]; }; vector<T> tight; for (int q = 0; q < n; q++) { const V& a = m.v[q]; at[q] = a.p; for (int i = 0; i < 3; i++) { lo[i] = std::min(lo[i], a.p[i]); hi[i] = std::max(hi[i], a.p[i]); } if (!k) { T t{}; for (int i = 0; i < 3; i++) t.n[i] = (int16_t)std::lround(clamp(a.n[i], -1, 1) * 32767); t.uv[0] = a.u; t.uv[1] = a.v; for (int i = 0; i < 4; i++) { t.c[i] = toHalf(a.c[i]); t.k[i] = toHalf(i == 1 ? std::min(a.k[1], 9.f) : i < 3 ? a.k[i] : a.k[3] >= 100 ? a.k[3] - 99 : 0); } tight.push_back(t); } }
-    int po = keep(geo, at.data(), n * 12), vo = k ? keep(geo, m.v.data(), n * sizeof(V)) : keep(geo, tight.data(), n * sizeof(T)), io = keep(geo, m.ix.data(), m.ix.size() * 4), S = sizeof(V), Z = sizeof(T); Geo g{'I', io, (int)m.ix.size(), n}; if (k) g.a = {{0, 3, 'f', 12, po, 12 * n, 0}, {1, 3, 'f', S, vo + 12, 0, 0}, {3, 2, 'f', S, vo + 24, 0, 0}, {9, 4, 'f', S, vo + 32, 0, 0}, {10, 4, 'f', S, vo + 48, 0, 0}}; else g.a = {{0, 3, 'f', 12, po, 12 * n, 0}, {1, 3, 's', Z, vo, 0, 0}, {3, 2, 'f', Z, vo + 8, 0, 0}, {9, 4, 'h', Z, vo + 16, 0, 0}, {10, 4, 'h', Z, vo + 24, 0, 0}}; w.geos.push_back(g);
-    Obj o{}; o.tag = tag; o.mat = mat[k]; o.geo = w.geos.size() - 1; o.order = 0; o.inst = 2; o.ic = -1; o.n = o.im = 0; o.on = true; o.whole = rad > 0; o.c = (lo + hi) * .5f; o.r = len(hi - lo) * .5f; w.objs.push_back(o); own.push_back({(int)w.objs.size() - 1, (int)(rad * 100)}); };
+  auto add = [&](const Mesh& m, const char* tag, int k, float rad) { int o = pack(w, geo, m, tag, mat[k], k, rad > 0); if (o >= 0) own.push_back({o, (int)(rad * 100)}); };
   // cut into pieces, so that only those in view are sent. side: which wall, or -1; tall: also cut across, with the crown of the wall on its own
   auto chop = [&](const Mesh& m, const char* tag, int k, float wide, int tall, int f) { std::map<std::array<int, 3>, Mesh> to; std::map<std::array<int, 3>, std::unordered_map<uint32_t, uint32_t>> seen; for (size_t i = 0; i < m.ix.size(); i += 3) { V3 c = (m.v[m.ix[i]].p + m.v[m.ix[i + 1]].p + m.v[m.ix[i + 2]].p) / 3; std::array<int, 3> q{(int)std::floor((c.x - CX) / wide + .5f), tall ? (c.y < FY0 ? 0 : c.y < FYM ? 1 : c.y < FY1 ? 2 : 3) : c.y < 5 ? 0 : 1, (int)std::floor((c.z - CZ) / wide + .5f)}; if (tall) { V3 lo{1e9f, 0, 1e9f}, hi{-1e9f, 0, -1e9f}; for (int e = 0; e < 3; e++) { V3 p = m.v[m.ix[i + e]].p; lo.x = std::min(lo.x, p.x); lo.z = std::min(lo.z, p.z); hi.x = std::max(hi.x, p.x); hi.z = std::max(hi.z, p.z); } if (q[1] != 3 && std::max(hi.x - lo.x, hi.z - lo.z) > 19.5f) q[1] = 4; }      // a belt that runs the whole length belongs to no one piece
       Mesh& o = to[q]; auto& s = seen[q]; for (int e = 0; e < 3; e++) { auto [it, fresh] = s.try_emplace(m.ix[i + e], (uint32_t)o.v.size()); if (fresh) o.v.push_back(m.v[m.ix[i + e]]); o.ix.push_back(it->second); } }
@@ -367,19 +338,22 @@ void House::put(World& w, vector<uint8_t>& geo) {
     for (int i = 0; i < 22; i++) for (int e : {-1, 1}) r.box({CX - KW + i * 3, -.05f, CZ + (e > 0 ? KD - .18f : -KD)}, {CX - KW + i * 3 + 2.99f, KERB + .002f, CZ + (e > 0 ? KD : -KD + .18f)}, E, .012f, 4); for (int i = 0; i < 19; i++) for (int e : {-1, 1}) r.box({CX + (e > 0 ? KW - .18f : -KW), -.05f, CZ - KD + i * 3}, {CX + (e > 0 ? KW : -KW + .18f), KERB + .002f, CZ - KD + i * 3 + 2.99f}, E, .012f, 4);
     chop(r, "hroof", 0, 19, 0, -1);
     for (int l = 0; l < 2; l++) for (int i = 0; i < 2; i++) { Mesh u; u.round = true; u.O = COOL + V3{i * 3.4f, 0, 0}; condenser(u, l); chop(u, l ? "hcool1" : "hcool0", 0, 99, 0, -1); } }
-  { V3 at[4] = {{-.5f, -.5f, 0}, {.5f, -.5f, 0}, {.5f, .5f, 0}, {-.5f, .5f, 0}}; uint32_t ix[6] = {0, 1, 2, 0, 2, 3}; int po = keep(geo, at, sizeof at), io = keep(geo, ix, sizeof ix); Geo g{'I', io, 6, 4}; g.a = {{0, 3, 'f', 12, po, 48, 0}}; w.geos.push_back(g); Obj o{}; o.tag = "hflat"; o.mat = mats.back(); o.geo = w.geos.size() - 1; o.inst = 2; o.ic = -1; o.on = o.whole = true; w.objs.push_back(o); own.push_back({(int)w.objs.size() - 1, 71}); }
+  { V3 at[4] = {{-.5f, -.5f, 0}, {.5f, -.5f, 0}, {.5f, .5f, 0}, {-.5f, .5f, 0}}; uint32_t ix[6] = {0, 1, 2, 0, 2, 3}; int po = keep(geo, at, sizeof at), io = keep(geo, ix, sizeof ix); Geo g{'I', io, 6, 4}; g.a = {{0, 3, 'f', 12, po, 48, 0}}; w.geos.push_back(g); quad = w.geos.size() - 1; Obj o{}; o.tag = "hflat"; o.mat = mats.back(); o.geo = w.geos.size() - 1; o.inst = 2; o.ic = -1; o.on = o.whole = true; w.objs.push_back(o); own.push_back({(int)w.objs.size() - 1, 71}); }
   add(wheel(), "hfan", 0, .55f); add(window(0), "hwin0", 0, 1.7f); add(window(1), "hwin1", 0, 1.7f); add(cooler(0), "hac0", 0, .8f); add(cooler(1), "hac1", 0, .8f); add(landing(0), "hesc0", 0, 3); add(landing(1), "hesc1", 0, 3); add(steps(0), "hstr0", 0, 3.6f); add(steps(1), "hstr1", 0, 3.6f);
+  { string vs = string(HEAD) + FACEV, fs = string(HEAD) + "#define GEN\n" + LOOK + RAYS + CLOUDS + THROUGH + NEARF + FACEF; Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); int P[5] = {w.mats[mat[0]].prog, w.mats[mat[1]].prog, w.mats[snap[0]].prog, w.mats[snap[1]].prog, (int)w.progs.size() - 1}; for (auto& k : kin) k.put(w, geo, P, quad); }
 }
 void House::start(World& w) {
   auto one = [&](const string& t) { auto v = w.tagged(t); return v.empty() ? nullptr : v[0]; }; const M4 I; for (auto [k, r] : own) { Obj& o = w.objs[k]; if (r) { w.geos[o.geo].rad = r / 100.f; o.count = 0; } else w.instances(o, I.m, 1); }
   for (int k = 0; k < 2; k++) { string n(1, (char)('0' + k)); win[k] = one("hwin" + n); ac[k] = one("hac" + n); iron[k] = one("hesc" + n); stair[k] = one("hstr" + n); } fan = one("hfan"); flat = one("hflat");
   auto b = readFile("walls.bin"); int hd[3] = {}; if (b.size() > 20 && !memcmp(b.data(), "WALL", 4)) { memcpy(hd, &b[4], 12); size_t at = 16; for (int k = 0; k < 2; k++) { int bl; memcpy(&bl, &b[at], 4); at += 4; GLuint t; glGenTextures(1, &t); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, t); GLenum F = k ? 0x93B4 : 0x93D4; glTexStorage3D(GL_TEXTURE_2D_ARRAY, hd[2], F, hd[0], hd[0], hd[1]);
       for (int m = 0; m < hd[2]; m++) { int n = hd[0] >> m, q = (n + bl - 1) / bl; size_t sz = (size_t)q * q * 16 * hd[1]; if (at + sz > b.size()) break; glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, m, 0, 0, 0, n, n, hd[1], F, sz, &b[at]); at += sz; } glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, k ? 2 : 4); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D_ARRAY, p, GL_REPEAT); (k ? bump : wall) = t; } LOG("walls: %d by %d, %d of them", hd[0], hd[0], hd[1]); } else LOG("walls.bin is missing");
-  w.named["uWall"] = wall; w.named["uBump"] = bump; for (int k : mats) w.mats[k].set("uKnock", {0, -99, 0, -99}); w.forget();
+  w.named["uWall"] = wall; w.named["uBump"] = bump; for (int k : mats) { Mat& m = w.mats[k]; m.set("uKnock", {0, -99, 0, -99}); m.set("uAt", {CX, CZ, HX, HZ}); m.set("uGl", {.11f, 1, .142f, 24}); const float s = (FH - FT) / (FY1 - FY0) / FH; m.set("uPic", {FT / (float)FH - FY0 * s, s, FY0 + .02f, FY1 - .02f}); } for (auto& k : kin) k.start(w); w.forget();
 }
 void House::update(World& w, V3 e) {
   settle(w); if (fan && len(e - COOL) < 60) { float M[64]; for (int i = 0; i < 4; i++) { V3 c = COOL + V3{(i >> 1) * 3.4f + (i & 1 ? 1 : -1) * (UNW / 2 + .003f) / 2, UNH - .06f, 0}; M4 m = M4::trs(c, Q4::axis({0, 1, 0}, std::fmod(w.g.uTime * (11 + i * .7f), 2 * PI))); memcpy(M + i * 16, m.m, 64); } w.instances(*fan, M, 4); } else if (fan) fan->count = 0, fan->cpu.clear();
-  if (due && !busy && mirror && w.named.count("uOpen")) { due = false; photo(w); seen = {1e9f, 0, 0}; }
+  if (plain) {} else if (due && !busy && mirror && w.named.count("uOpen")) { due = false; photo(w); seen = {1e9f, 0, 0}; }
+  else if (!busy && mirror) for (auto& k : kin) if (k.due && w.ready()) { k.photo(w); break; }      // one a frame
+  for (auto& k : kin) k.update(w, e);
   if (!win[0] || len(e - seen) < .7f) return; seen = e; static const float FARD = getenv("FARD") ? atof(getenv("FARD")) : 30; static vector<float> L[4][2]; for (auto& a : L) for (auto& b : a) b.clear(); auto away = [&](int f) { return dot(e - side[f].o, side[f].n); }; auto put = [](vector<float>& to, const M4& m) { to.insert(to.end(), m.m, m.m + 16); };
   // each side is six pieces: the real thing close by, its photograph further off
   static vector<float> F; F.clear(); for (int f = 0; f < 4; f++) for (int c = 0; c < 6; c++) { const Side& s = side[f]; float a0 = c % 3 ? s.W / 2 + (c % 3 == 1 ? -FARX : FARX) : 0, a1 = c % 3 == 2 ? s.W : s.W / 2 + (c % 3 ? FARX : -FARX), y0 = c < 3 ? FY0 : FYM, y1 = c < 3 ? FYM : FY1, a = dot(e - s.o, s.r), d = len3(std::max({a0 - a, a - a1, 0.f}), std::max({y0 - e.y, e.y - y1, 0.f}), away(f)); bool& far1 = far[f][c]; far1 = face && d > FARD + (far1 ? -1.5f : 1.5f); if (!far1 || away(f) < 0) continue; M4 m = turn(f, (a0 + a1) / 2, (y0 + y1) / 2, 0); for (int i = 0; i < 3; i++) m.m[i] *= a1 - a0; m.m[5] = y1 - y0; m.m[3] = (a0 + a1) / 2; m.m[7] = f; m.m[11] = s.W; put(F, m); }
@@ -413,32 +387,45 @@ void House::photo(World& w) {
 void House::depth(World& w, GLint where) {
   auto draw = [&](Obj* o, const vector<float>& m) { if (!o) return; GLuint v; glGenVertexArrays(1, &v); glBindVertexArray(v); const Geo& G = w.geos[o->geo]; glBindBuffer(GL_ARRAY_BUFFER, w.buf); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, false, G.a[0].stride, (void*)(intptr_t)G.a[0].off); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, w.buf); for (size_t i = 0; i < m.size(); i += 16) { glUniformMatrix4fv(where, 1, false, &m[i]); glDrawElements(GL_TRIANGLES, G.count, GL_UNSIGNED_INT, (void*)(intptr_t)G.io); } glBindVertexArray(0); glDeleteVertexArrays(1, &v); };
   vector<float> I(16, 0), A, B, C, D; for (int i : {0, 5, 10, 15}) I[i] = 1; auto put = [](vector<float>& to, const M4& m) { to.insert(to.end(), m.m, m.m + 16); }; for (auto& q : wins) { put(A, turn(q.f, q.a, q.y, 0, q.k)); if (q.ac) put(B, turn(q.f, q.a, q.y, 0)); } for (auto& q : esc) { put(C, turn(q.f, q.a, q.y, 0)); if (q.rise > 0) put(D, turn(q.f, q.a, q.y, 0, q.rise / 3.5f)); }
+  for (auto& k : kin) for (int o : k.all) draw(&w.objs[o], I);
   for (auto [k, r] : own) if (!r) draw(&w.objs[k], I); draw(win[1], A); draw(ac[1], B); draw(iron[0], C); draw(stair[0], D);
 }
 // its own shadow map, three centimetres to a spot, so that every sill and every bar of a fire escape draws its line on the brick
-void House::shadow(World& w, V3 sun, const std::function<void(GLint)>& others) {
-  V3 f = -sun, r = norm(cross(f, {0, 1, 0})), u = cross(r, f); float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f}; for (float x : {CX - KW, CX + KW}) for (float y : {0.f, 57.f}) for (float z : {CZ - KD, CZ + KD}) { V3 p{x, y, z}; float q[3] = {dot(p, r), dot(p, u), dot(p, f)}; for (int k = 0; k < 3; k++) { lo[k] = std::min(lo[k], q[k]); hi[k] = std::max(hi[k], q[k]); } }
+M4 sunlit(V3 sun, V3 a0, V3 a1, GLuint& near, const std::function<void(GLint)>& others, const std::function<void(GLint)>& mine) {
+  V3 f = -sun, r = norm(cross(f, {0, 1, 0})), u = cross(r, f); float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f}; for (float x : {a0.x, a1.x}) for (float y : {a0.y, a1.y}) for (float z : {a0.z, a1.z}) { V3 p{x, y, z}; float q[3] = {dot(p, r), dot(p, u), dot(p, f)}; for (int k = 0; k < 3; k++) { lo[k] = std::min(lo[k], q[k]); hi[k] = std::max(hi[k], q[k]); } }
   M4 m; const V3 ax[3] = {r, u, f}; for (int k = 0; k < 3; k++) { float s = 2 / (hi[k] - lo[k]); m.m[k] = ax[k].x * s; m.m[4 + k] = ax[k].y * s; m.m[8 + k] = ax[k].z * s; m.m[12 + k] = -(hi[k] + lo[k]) / (hi[k] - lo[k]); }
   auto sh = [](GLenum t, const char* s) { GLuint o = glCreateShader(t); glShaderSource(o, 1, &s, nullptr); glCompileShader(o); return o; }; GLuint pr = glCreateProgram(), a = sh(GL_VERTEX_SHADER, "#version 300 es\nlayout(location=0) in vec3 p;layout(location=9) in vec3 c;layout(location=10) in vec3 s;uniform mat4 M,O;uniform float B;void main(){vec4 q=M*(B>.5?vec4(c+p*s,1.):O*vec4(p,1.));q.z=max(q.z,-1.);gl_Position=q;}"), b = sh(GL_FRAGMENT_SHADER, "#version 300 es\nvoid main(){}"); glAttachShader(pr, a); glAttachShader(pr, b); glLinkProgram(pr); glDeleteShader(a); glDeleteShader(b);
   GLuint fb; glActiveTexture(GL_TEXTURE0); if (!near) { glGenTextures(1, &near); glBindTexture(GL_TEXTURE_2D, near); glTexStorage2D(GL_TEXTURE_2D, 1, GL_DEPTH_COMPONENT16, SH, SH); for (GLenum p : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) glTexParameteri(GL_TEXTURE_2D, p, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL); }
-  GLint was; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &was); glGenFramebuffers(1, &fb); glBindFramebuffer(GL_FRAMEBUFFER, fb); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, near, 0); GLenum none = GL_NONE; glDrawBuffers(1, &none); glReadBuffer(GL_NONE); glViewport(0, 0, SH, SH); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glClearDepthf(1); glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_CULL_FACE); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 4); glUseProgram(pr); glUniformMatrix4fv(glGetUniformLocation(pr, "M"), 1, false, m.m); GLint U = glGetUniformLocation(pr, "B"), O = glGetUniformLocation(pr, "O"); glUniform1f(U, 1); others(U); glUniform1f(U, 0); depth(w, O);
-  glDisable(GL_POLYGON_OFFSET_FILL); glUseProgram(0); glDeleteProgram(pr); glBindFramebuffer(GL_FRAMEBUFFER, was); glDeleteFramebuffers(1, &fb); w.named["uNear"] = near; for (int k : mats) { Mat& q = w.mats[k]; q.set("uNearM", {0}); Uni* v = q.get("uNearM"); v->n = 1; v->comp = 16; v->v.assign(m.m, m.m + 16); q.dirty = true; } w.forget();
+  GLint was; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &was); glGenFramebuffers(1, &fb); glBindFramebuffer(GL_FRAMEBUFFER, fb); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, near, 0); GLenum none = GL_NONE; glDrawBuffers(1, &none); glReadBuffer(GL_NONE); glViewport(0, 0, SH, SH); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glClearDepthf(1); glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_CULL_FACE); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 4); glUseProgram(pr); glUniformMatrix4fv(glGetUniformLocation(pr, "M"), 1, false, m.m); GLint U = glGetUniformLocation(pr, "B"), O = glGetUniformLocation(pr, "O"); glUniform1f(U, 1); others(U); glUniform1f(U, 0); mine(O);
+  glDisable(GL_POLYGON_OFFSET_FILL); glUseProgram(0); glDeleteProgram(pr); glBindFramebuffer(GL_FRAMEBUFFER, was); glDeleteFramebuffers(1, &fb); return m;
+}
+void setMat(Mat& m, const char* name, const M4& v) { m.set(name, {0}); Uni* u = m.get(name); u->n = 1; u->comp = 16; u->v.assign(v.m, v.m + 16); m.dirty = true; }
+void House::shadow(World& w, V3 sun, const std::function<void(GLint)>& others) {
+  auto mine = [&](GLint o) { depth(w, o); }; M4 m = sunlit(sun, {CX - KW, 0, CZ - KD}, {CX + KW, 57, CZ + KD}, near, others, mine); w.named["uNear"] = near; for (int k : mats) setMat(w.mats[k], "uNearM", m);
+  for (auto& k : kin) k.lit(w, sunlit(sun, k.low(), k.high(), k.near, others, mine)); w.forget();
 }
 // ------------------------------------------------------------------ what its windows see: the town in front of each side, looked at from the middle of it
 void House::light(World& w, V3 sun, int day, vector<float> town) {
-  if (busy) { job.join(); busy = false; } for (int k : mats) { w.mats[k].set("uDay", {(float)day}); w.mats[k].dirty = true; } const Globals& g = w.g; V3 sc = g.uSunCol, am = g.uAmb, bo = g.uBounce, ho = g.uHor; done = false; busy = true;
-  job = std::thread([=, this, town = std::move(town)] { auto t0 = std::chrono::steady_clock::now(); vector<float> b; for (size_t i = 0; i < town.size(); i += 9) b.insert(b.end(), &town[i], &town[i] + 6); City c; c.set(b.data(), b.size() / 6); c.land = {{{-640, 0, -640}, {640, 0, -640}, {640, 0, 640}, {-640, 0, 640}}}; pic.assign(MIR * MIR * 16, 0);
-    for (int f = 0; f < 4; f++) for (int j = 0; j < MIR; j++) for (int i = 0; i < MIR; i++) { float x = (i + .5f) / MIR * 2 - 1, y = (j + .5f) / MIR * 2 - 1, r2 = x * x + y * y; uint8_t* o = &pic[((f * MIR + j) * MIR + i) * 4]; if (r2 > 1.06f) continue; float z = std::max(.01f, (1 - r2) / (1 + r2)); V3 d = side[f].r * (2 * x / (1 + r2)) + side[f].n * z + V3{0, 2 * y / (1 + r2), 0}; d = norm(d); V3 e{CX, 24, CZ}; e += side[f].n * ((f & 1 ? HX : HZ) + .3f); Hit h = c.ray(e, d, 900); if (!h) continue;
+  if (busy) { job.join(); busy = false; } for (int k : mats) w.mats[k].set("uDay", {(float)day}); for (auto& q : kin) for (int k : q.mats) w.mats[k].set("uDay", {(float)day});
+  { auto mass = [&](V3 a, V3 b, V3 c) { for (float v : {a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z}) town.push_back(v); }; mass({CX - HX, 0, CZ - HZ}, {CX + HX, TOP, CZ + HZ}, {.17f, .085f, .06f}); for (auto& q : kin) q.masses(mass); }
+  const Globals& g = w.g; V3 sc = g.uSunCol, am = g.uAmb, bo = g.uBounce, ho = g.uHor; done = false; busy = true;
+  job = std::thread([=, this, town = std::move(town)] { auto t0 = std::chrono::steady_clock::now(); vector<float> b; for (size_t i = 0; i < town.size(); i += 9) b.insert(b.end(), &town[i], &town[i] + 6); City c; c.set(b.data(), b.size() / 6); c.land = {{{-640, 0, -640}, {640, 0, -640}, {640, 0, 640}, {-640, 0, 640}}}; auto from = [&](const Side* side, V3 mid, float HX, float HZ, const int MIR, vector<uint8_t>& pic) { pic.assign(MIR * MIR * 16, 0);
+    for (int f = 0; f < 4; f++) for (int j = 0; j < MIR; j++) for (int i = 0; i < MIR; i++) { float x = (i + .5f) / MIR * 2 - 1, y = (j + .5f) / MIR * 2 - 1, r2 = x * x + y * y; uint8_t* o = &pic[((f * MIR + j) * MIR + i) * 4]; if (r2 > 1.06f) continue; float z = std::max(.01f, (1 - r2) / (1 + r2)); V3 d = side[f].r * (2 * x / (1 + r2)) + side[f].n * z + V3{0, 2 * y / (1 + r2), 0}; d = norm(d); V3 e = mid; e += side[f].n * ((f & 1 ? HX : HZ) + .3f); Hit h = c.ray(e, d, 900); if (!h) continue;
       V3 k{.12f, .125f, .135f}; if (h.o >= 0) { const float* q = &town[h.o / 6 * 9 + 6]; k = {q[0], q[1], q[2]}; float u = h.n.x ? h.p.z : h.p.x, v = h.n.y ? h.p.z : h.p.y; if (std::fabs(std::remainder(u, 5.f)) < .12f || std::fabs(std::remainder(v, 5.f)) < .12f) k = mix(k, k * .35f + V3{.42f, .42f, .42f}, .45f); } else { float ax = std::fabs(std::remainder(h.p.x - 45, 90.f)), az = std::fabs(std::remainder(h.p.z - 37.5f, 75.f)); if (ax < 33 && az < 28.5f) k *= 1.4f; else k *= .8f; }
       float nl = std::max(0.f, dot(h.n, sun)), s = nl > 0 && !c.ray(h.p + h.n * .05f, sun, 700) ? nl : 0; V3 l = mix(bo, am, h.n.y * .5f + .5f) * 1.05f + sc * .05f; V3 q{k.x * (l.x + sc.x * s), k.y * (l.y + sc.y * s), k.z * (l.z + sc.z * s)}; q = mix(ho, q, std::exp(-h.t * h.t * 2.2e-7f - h.t * .0004f)); for (int m = 0; m < 3; m++) o[m] = (uint8_t)(std::sqrt(clamp(q[m] / 4, 0, 1)) * 255 + .5f); o[3] = 255; }
-    vector<uint8_t> t(MIR * 4); for (int f = 0; f < 4; f++) for (int way = 0; way < 2; way++) for (int j = 0; j < MIR; j++) { auto at = [&](int i) { i = std::max(0, std::min(MIR - 1, i)); return &pic[((f * MIR + (way ? i : j)) * MIR + (way ? j : i)) * 4]; }; for (int i = 0; i < MIR; i++) for (int m = 0; m < 4; m++) t[i * 4 + m] = (at(i - 1)[m] + at(i)[m] * 2 + at(i + 1)[m] + 2) / 4; for (int i = 0; i < MIR; i++) memcpy(at(i), &t[i * 4], 4); }      // no stairs along the edges
+    vector<uint8_t> t(MIR * 4); for (int f = 0; f < 4; f++) for (int way = 0; way < 2; way++) for (int j = 0; j < MIR; j++) { auto at = [&](int i) { i = std::max(0, std::min(MIR - 1, i)); return &pic[((f * MIR + (way ? i : j)) * MIR + (way ? j : i)) * 4]; }; for (int i = 0; i < MIR; i++) for (int m = 0; m < 4; m++) t[i * 4 + m] = (at(i - 1)[m] + at(i)[m] * 2 + at(i + 1)[m] + 2) / 4; for (int i = 0; i < MIR; i++) memcpy(at(i), &t[i * 4], 4); } };      // no stairs along the edges
+    from(side, {CX, 24, CZ}, HX, HZ, MIR, pic); for (auto& k : kin) from(k.side, {k.C.x, k.eye, k.C.z}, k.HX, k.HZ, MIR / 2, k.pic);
     LOG("what the windows mirror: %.1f s", std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count()); done = true; });
 }
 void House::settle(World& w) {
-  if (!busy || (!wait && !done)) return; job.join(); busy = false; glActiveTexture(GL_TEXTURE0); if (!mirror) { glGenTextures(1, &mirror); glBindTexture(GL_TEXTURE_2D_ARRAY, mirror); glTexStorage3D(GL_TEXTURE_2D_ARRAY, 6, GL_RGBA8, MIR, MIR, 4); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D_ARRAY, p, GL_CLAMP_TO_EDGE); } glBindTexture(GL_TEXTURE_2D_ARRAY, mirror); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, MIR, MIR, 4, GL_RGBA, GL_UNSIGNED_BYTE, pic.data()); glGenerateMipmap(GL_TEXTURE_2D_ARRAY); w.named["uMirror"] = mirror; due = true; vector<uint8_t>().swap(pic); w.forget();
+  if (!busy || (!wait && !done)) return; job.join(); busy = false;
+  auto send = [&](GLuint& mirror, vector<uint8_t>& pic, const int MIR) { glActiveTexture(GL_TEXTURE0); if (!mirror) { glGenTextures(1, &mirror); glBindTexture(GL_TEXTURE_2D_ARRAY, mirror); int lv = 0; for (int q = MIR; q > 8; q >>= 1) lv++; glTexStorage3D(GL_TEXTURE_2D_ARRAY, lv, GL_RGBA8, MIR, MIR, 4); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D_ARRAY, p, GL_CLAMP_TO_EDGE); }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, mirror); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, MIR, MIR, 4, GL_RGBA, GL_UNSIGNED_BYTE, pic.data()); glGenerateMipmap(GL_TEXTURE_2D_ARRAY); vector<uint8_t>().swap(pic); };
+  send(mirror, pic, MIR); w.named["uMirror"] = mirror; for (auto& k : kin) { send(k.mirror, k.pic, MIR / 2); for (int m : k.mats) w.mats[m].own["uMirror"] = k.mirror; } retake(); w.forget();
 }
 // ------------------------------------------------------------------ what you hear
 House::Stuff House::at(V3 p) const {
+  for (auto& k : kin) if (int s = k.at(p)) return (Stuff)s;
   if (p.y > 60 || std::fabs(p.x - CX) > KW + .1f || std::fabs(p.z - CZ) > KD + .1f || p.y < -.1f) return NONE; float dx = std::fabs(p.x - CX) - HX, dz = std::fabs(p.z - CZ) - HZ; if (p.y < KERB + .12f && std::max(dx, dz) > -.4f) return WALK; if (ladder(p)) return IRON; if (p.y > TOP - .1f) { for (size_t i = 0; i < metal.size(); i += 6) { const float* b = &metal[i]; const float e = .06f; if (p.x > b[0] - e && p.x < b[3] + e && p.y > b[1] - e && p.y < b[4] + e && p.z > b[2] - e && p.z < b[5] + e) return IRON; } return STONE; }
   int f = dx > dz ? (p.x > CX ? 1 : 3) : (p.z > CZ ? 0 : 2); const Side& s = side[f]; V3 r = p - s.o; float a = dot(r, s.r), d = dot(r, s.n), y = p.y;
   for (auto& q : esc) if (q.f == f && std::fabs(a - q.a) < ESX + .15f && y > q.y - .15f && y < q.y + (q.rise > 0 ? q.rise : 1.2f) && d > .16f && d < ESZ + .2f) return IRON;
@@ -446,4 +433,4 @@ House::Stuff House::at(V3 p) const {
   if (d < .07f) for (auto& o : open[f]) if (a > o.a0 + .03f && a < o.a1 - .03f && y > o.y0 + .03f && y < o.y1 - .03f) return o.type == 4 ? IRON : o.type > 1 && y < .62f ? IRON : GLASS;
   if (f == 0 && y > 3.45f && y < 4.3f) return IRON; if (y < 9.45f || (y > 41 && y < 41.5f) || y > 45.2f) return STONE; return BRICK;
 }
-void House::knock(World& w, V3 p, float) { for (int k : mats) w.mats[k].set("uKnock", {p.x, p.y, p.z, w.g.uTime}); }
+void House::knock(World& w, V3 p, float) { for (int k : mats) w.mats[k].set("uKnock", {p.x, p.y, p.z, w.g.uTime}); for (auto& q : kin) w.mats[q.mats[1]].set("uKnock", {p.x, p.y, p.z, w.g.uTime}); }

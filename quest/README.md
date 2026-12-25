@@ -6,7 +6,9 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 - `src/game.cpp` hands and webs
 - `src/player.cpp` movement, the same rules as `../src/player.js`. `test/feel.mjs` plays one script through both and fails if they end up apart
 - `src/proto.cpp` the prototype city: where the boxes go, how they look, light and shadow
-- `src/house.cpp` the one real building: its shape, what is solid for hands (`City::HAND`) and for a body that runs along it (`City::WALL`), its brick, its glass and what it mirrors
+- `src/house.cpp` the Halloran, the first real building: its shape, what is solid for hands (`City::HAND`) and for a body that runs along it (`City::WALL`), its brick, its glass and what it mirrors
+- `src/kin.cpp` its four neighbours: a stepped stone tower, a glass office tower, a cast-iron loft and a row of brownstones, each drawn for real close by and from its photograph further off
+- `src/mesh.h` the tools and materials all of them are built with
 - `src/play.cpp`, `things.cpp`, `body.cpp` what your hands can do, loose things and strung webs, your own body
 - `src/world.cpp`, `city.cpp`, `sound.cpp` drawing, what is solid, mixing
 - `test/picture.cpp` draws it on an ordinary computer; `xr.cpp` also builds there against Monado
