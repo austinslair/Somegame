@@ -19,7 +19,7 @@ struct HandS { bool glass = false; Perch zp; float zk = 0; V3 zm; float palmT = 
 struct Item; struct Ink;
 struct Game {
   World w; City city; Player p{city}; Proto proto; Sound snd; XIn in; std::vector<Buzz> buzz; float time = 0;
-  bool load(); bool warm();              // warm: compile one shader; true when there are none left
+  bool load(); bool warm(), heavy = false; float loaded() const;              // warm: compile one shader; true when there are none left
   void step(float dt); M4 eyeView(V3 lp, Q4 lq) const { return M4::view(rigP + q * lp, q * lq); } V3 eyeAt(V3 lp) const { return rigP + q * lp; } V3 rigP; Q4 q; V3 head() const { return rigP + q * in.p; }
   void goTo(int place); int place = 0; bool showText = true; std::string msg;   // msg: said instead of the numbers, while loading
   int resW = 0, resH = 0;

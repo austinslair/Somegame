@@ -8,6 +8,7 @@
 #include "world.h"
 extern const char *const HEAD, *const LOOK;   // how each shader begins, and the light they all share
 struct Proto {
+  void settle(World& w, bool wait);
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
   ~Proto() { if (job.joinable()) job.join(); }
@@ -18,7 +19,7 @@ struct Proto {
 private:
   struct Flag { V3 a, d, w; float L, len, ph; int look; }; std::vector<Flag> flags; std::vector<float> rods; Obj* cloth[3] = {}; City* town = nullptr; void pole(V3 a, V3 d, float L, float len); void hoist(float x0, float x1, float z0, float z1, size_t from); void putFlags(World& w, std::vector<uint8_t>& geo);
   uint32_t odd = 99; float some() { odd = odd * 1664525u + 1013904223u; return (odd >> 8) / 16777216.f; }      // its own dice, so the city stays as it was
-  void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce(); void settle(World& w, bool wait); void noise(World& w);
+  void add(float x0, float x1, float y0, float y1, float z0, float z1, V3 col); void house(float x0, float x1, float z0, float z1, float h, V3 col); void block(float cx, float cz, int i, int j); void yard(); void shadows(World& w); void cast(World& w); void bounce();  void noise(World& w);
   uint32_t seed = 7; float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.f; }
   std::vector<float> tall, shade; std::vector<uint8_t> seen, fresh, all5; std::thread job; std::atomic<bool> ready{false}; bool busy = false; GLuint depthT = 0, shadeT = 0, openT = 0, rayT[2] = {}, rayFb[2] = {}, rayP = 0, rayV = 0; struct Beam { float R[9]; V3 C; float tx, ty; } beam[2] = {}; std::vector<int> misty; int rayB = 0, rayPart = 0, rayParts = 2, rayDay = -1; V3 rayC, rayF; float rayGo = 0, rayWhen = 0; M4 sunM; static constexpr int GN = 160, GY = 9;
   std::vector<Box> near; void hide(World& w); void whole(World& w);      // near: all boxes, the nearest first. hide: only those in sight go to the chip; whole: all of them do, for the shadows
