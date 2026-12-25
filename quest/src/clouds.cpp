@@ -53,6 +53,10 @@ const char* const CLOUDS = R"(uniform highp sampler2DArray uVeil,uDeck;uniform v
 vec2 veil(vec3 a){float z=max(-a.z,.01),s=min(8.*pow(min(z/800.,1.),.4),7.999),k=floor(s);vec4 q=texture(uVeil,vec3(clamp(a.xy/z/uRT.xy*.5+.5,vec2(.002),vec2(.998)),k));return mix(q.xy,q.zw,s-k);}
 vec2 deck(vec3 d){d/=abs(d.x)+abs(d.z)+max(d.y,.0005);vec2 p=vec2(d.x+d.z,d.x-d.z)*.5+.5;return mix(textureLod(uDeck,vec3(p,uDk.x),0.).xy,textureLod(uDeck,vec3(p,uDk.y),0.).xy,uDk.z);}
 )";
+// all the air between you and a spot D away at height y. The clouds begin at 58 m: while you and the spot are well below there is nothing of them between you, and close by nothing of the haze
+const char* const THROUGH = R"(
+vec3 through(vec3 c,vec3 v,float D,float y,vec3 a){float d=D-25.,h=max(y,cameraPosition.y);if(d>0.)c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,exp(-d*d*2.2e-7-d*.00012));if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));return c+shafts(v,a);}
+)";
 const char* const HAZE = R"(
 vec3 hazed(vec3 c,vec3 P){vec2 q=veil(uRV*(P-uRC));return c*q.y+uSunCol*q.x*.38+uAmb*(.40*(1.-q.y)+.22*q.x);}
 )";
@@ -78,9 +82,9 @@ void Clouds::air(World& w, const float* R, V3 C, float tx, float ty, int part, i
   if (!low) { const float e[4] = {0, 1, 0, 1}; for (int i = 0; i < 8; i++) glClearBufferfv(GL_COLOR, i, e); } else { GLuint p = prog[0]; bind(w, p); glUniformMatrix3fv(glGetUniformLocation(p, "uR"), 1, false, R); glUniform3f(glGetUniformLocation(p, "uC"), C.x, C.y, C.z); glUniform2f(glGetUniformLocation(p, "uT"), tx, ty); glDrawArrays(GL_TRIANGLES, 0, 3); }
   glDisable(GL_SCISSOR_TEST); if (last) { w.named["uVeil"] = veil[back]; back = 1 - back; } glBindVertexArray(0);
 }
-void Clouds::skies(World& w, bool all) {      // a piece of the next sky every frame, while the last two are mixed: it drifts and changes, and nobody sees it being made
+void Clouds::skies(World& w, bool all) {      // a piece of the next sky every other frame, while the last two are mixed: it drifts and changes, and nobody sees it being made
   if (!ok) return; GLint was, vp[4]; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &was); glGetIntegerv(GL_VIEWPORT, vp); glViewport(0, 0, SKY, SKY); bind(w, prog[1]);
   if (all) { for (int k : {a, b}) { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[k]); glDisable(GL_SCISSOR_TEST); glDrawArrays(GL_TRIANGLES, 0, 3); } tile = 0; }
-  else { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[c]); glEnable(GL_SCISSOR_TEST); glScissor(tile % 8 * (SKY / 8), tile / 8 * (SKY / 16), SKY / 8, SKY / 16); glDrawArrays(GL_TRIANGLES, 0, 3); glDisable(GL_SCISSOR_TEST); if (++tile == TILES) { tile = 0; int o = a; a = b; b = c; c = o; } }
-  fade[0] = a; fade[1] = b; fade[2] = tile / (float)TILES; glBindVertexArray(0); glUseProgram(0); glBindFramebuffer(GL_FRAMEBUFFER, was); glViewport(vp[0], vp[1], vp[2], vp[3]); w.forget();
+  else if (rest = !rest; !rest) { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[c]); glEnable(GL_SCISSOR_TEST); glScissor(tile % 8 * (SKY / 8), tile / 8 * (SKY / 16), SKY / 8, SKY / 16); glDrawArrays(GL_TRIANGLES, 0, 3); glDisable(GL_SCISSOR_TEST); if (++tile == TILES) { tile = 0; int o = a; a = b; b = c; c = o; } }
+  fade[0] = a; fade[1] = b; fade[2] = (tile + (rest ? .5f : 0)) / TILES; glBindVertexArray(0); glUseProgram(0); glBindFramebuffer(GL_FRAMEBUFFER, was); glViewport(vp[0], vp[1], vp[2], vp[3]); w.forget();
 }
