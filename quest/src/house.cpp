@@ -502,11 +502,11 @@ void House::settle(World& w) {
 // ------------------------------------------------------------------ what you hear
 House::Stuff House::at(V3 p) const {
   for (auto& k : kin) if (int s = k.at(p)) return (Stuff)s;
-  if (p.y > 60 || std::fabs(p.x - CX) > KW + .1f || std::fabs(p.z - CZ) > KD + .1f || p.y < -.1f) return NONE; float dx = std::fabs(p.x - CX) - HX, dz = std::fabs(p.z - CZ) - HZ; if (p.y < KERB + .12f && std::max(dx, dz) > -.4f) return WALK; if (ladder(p)) return IRON; if (p.y > TOP - .1f) { for (size_t i = 0; i < metal.size(); i += 6) { const float* b = &metal[i]; const float e = .06f; if (p.x > b[0] - e && p.x < b[3] + e && p.y > b[1] - e && p.y < b[4] + e && p.z > b[2] - e && p.z < b[5] + e) return IRON; } return STONE; }
+  if (p.y > 60 || std::fabs(p.x - CX) > KW + .1f || std::fabs(p.z - CZ) > KD + .1f || p.y < -.1f) return NONE; float dx = std::fabs(p.x - CX) - HX, dz = std::fabs(p.z - CZ) - HZ; if (p.y < KERB + .12f && std::max(dx, dz) > -.4f) return WALK; if (ladder(p)) return IRON; if (p.y > TOP - .1f) { for (size_t i = 0; i < metal.size(); i += 6) { const float* b = &metal[i]; const float e = .06f; if (p.x > b[0] - e && p.x < b[3] + e && p.y > b[1] - e && p.y < b[4] + e && p.z > b[2] - e && p.z < b[5] + e) return PLATE; } return STONE; }
   int f = dx > dz ? (p.x > CX ? 1 : 3) : (p.z > CZ ? 0 : 2); const Side& s = side[f]; V3 r = p - s.o; float a = dot(r, s.r), d = dot(r, s.n), y = p.y;
   for (auto& q : esc) if (q.f == f && std::fabs(a - q.a) < ESX + .15f && y > q.y - .15f && y < q.y + (q.rise > 0 ? q.rise : 1.2f) && d > .16f && d < ESZ + .2f) return IRON;
-  if (f == 0 && y > 3.3f && y < 4.1f && d > .2f && d < 3.1f) return IRON; if (d > .45f) return NONE; for (auto& q : wins) if (q.ac && q.f == f && std::fabs(a - q.a) < .36f && y > q.y - .02f && y < q.y + .5f && d > .02f) return IRON;
-  if (d < .07f) for (auto& o : open[f]) if (a > o.a0 + .03f && a < o.a1 - .03f && y > o.y0 + .03f && y < o.y1 - .03f) return o.type == 4 ? IRON : o.type > 1 && y < .62f ? IRON : GLASS;
-  if (f == 0 && y > 3.45f && y < 4.3f) return IRON; if (y < 9.45f || (y > 41 && y < 41.5f) || y > 45.2f) return STONE; return BRICK;
+  if (f == 0 && y > 3.3f && y < 4.1f && d > .2f && d < 3.1f) return PLATE; if (d > .45f) return NONE; for (auto& q : wins) if (q.ac && q.f == f && std::fabs(a - q.a) < .36f && y > q.y - .02f && y < q.y + .5f && d > .02f) return PLATE;
+  if (d < .07f) for (auto& o : open[f]) if (a > o.a0 + .03f && a < o.a1 - .03f && y > o.y0 + .03f && y < o.y1 - .03f) return o.type == 4 ? PLATE : o.type > 1 && y < .62f ? PLATE : GLASS;
+  if (f == 0 && y > 3.45f && y < 4.3f) return PLATE; if (y < 9.45f || (y > 41 && y < 41.5f) || y > 45.2f) return STONE; return BRICK;
 }
 void House::knock(World& w, V3 p, float) { for (int k : mats) w.mats[k].set("uKnock", {p.x, p.y, p.z, w.g.uTime}); for (auto& q : kin) for (int k : {1, 5, 6}) w.mats[q.mats[k]].set("uKnock", {p.x, p.y, p.z, w.g.uTime}); }
