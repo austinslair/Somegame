@@ -13,6 +13,7 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 - `src/play.cpp`, `things.cpp`, `body.cpp` what your hands can do, loose things and strung webs, your own body
 - `src/world.cpp`, `city.cpp`, `sound.cpp` drawing, what is solid, mixing
 - `src/town.cpp`, `front.cpp` the houses of the city: their fronts (painted by `tools/city/facades.py` into `model/city.bin` and `src/facades.inc`), the streets, and how deep each front is where you touch it
+- `src/street.cpp` lamps, traffic lights, trees, the bridge, the houses of Queens and the papers in the wind: their shapes, what is solid of them, how they are drawn; `src/shape.h` is what they and the loose things are built with. `tools/queens/queens.py` paints them into `model/queens.bin` (photographs Bricks060 and Concrete034 by [ambientCG](https://ambientcg.com), leafy_grass by [Poly Haven](https://polyhaven.com), CC0 1.0)
 - `test/picture.cpp` draws it on an ordinary computer; `xr.cpp` also builds there against Monado
 
 GitHub builds the APK on every push (`.github/workflows/quest.yml`) and puts it in Releases. It is signed with `debug.keystore`, a test key that is public on purpose, so that a new build installs over the last one. Use a private key before giving it to a store.

@@ -1,0 +1,20 @@
+// What stands in the streets of Manhattan and Queens: lamps, traffic lights, hydrants, trees; the bridge over the river; the houses on the other side of it; and the papers the wind takes along
+#pragma once
+#include <array>
+#include "city.h"
+#include "math.h"
+#include "world.h"
+struct Street {
+  enum { LAMP, SIGNAL, HYDRANT, MAILBOX, BASKET, TREE, TALLTREE, SPAN, TOWER, JOINT, RAIL, ROW, FRAME, SEMI, POLE, WIRES, FENCE, KINDS };
+  static constexpr float RIVER = 640, SHORE = 1244, END = 1720, SIDE = 240, UP0 = 552, UP1 = 702, DOWN0 = 1182, DOWN1 = 1332, DECK = 18, HALF = 80, TRUSS = 10.2f;      // along x: the banks, where the road climbs and comes down again, how high it runs; half of what one tower carries, and how far to the side its walls of steel stand
+  static float top(float x) { return 11 + 31 * std::pow(std::max(0.f, 1 - x / HALF), 1.7f); }      // how high the steel stands above the road, x metres from a tower
+  static float road(float x) { return DECK * clamp(x < 900 ? (x - UP0) / (UP1 - UP0) : (DOWN1 - x) / (DOWN1 - DOWN0), 0, 1); }
+  struct Put { V3 p; int k; float a; V3 c{1, 1, 1}; float s = 0, big = 1; };      // a: which way it looks (its front is +z, an arm +x), c: its paint, s: how steep it lies, big: how big
+  struct Hard { V3 lo, hi; int who; float code; };      // what you can touch of it. code: as in Proto::fronts
+  float leafy = 0;      // how much of a tree there is near you
+  std::vector<Put> puts; static const std::vector<Hard>& hard(int k);
+  void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye); void depth(World& w, GLint O);
+  // papers: up to N of them round you
+  struct Sheet { V3 p, v, w; Q4 q; int look = 0; float ph = 0, floor = 0, curl = 0; bool on = false, down = false; }; static constexpr int N = 72; Sheet sheets[N]; void blow(World& w, City& c, V3 eye, V3 going, float dt, float& rustle);
+private: Obj *obj[KINDS][3] = {}, *leaf[2][2] = {}, *paper = nullptr; V3 at{1e9f, 0, 0}; uint32_t dice = 5; int turn = 0; float rnd() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.f; }
+};
