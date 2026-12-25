@@ -1,3 +1,4 @@
+#include "town.h"
 #include "city.h"
 void City::set(const float* boxes, int count) {
   cb = boxes; n = count; float x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (int i = 0; i < n; i++) { const float* b = cb + i * 6; x0 = std::min(x0, b[0]); z0 = std::min(z0, b[2]); x1 = std::max(x1, b[3]); z1 = std::max(z1, b[5]); }
@@ -12,7 +13,9 @@ Hit City::ray(V3 O, V3 d, float max) {
   while (t0 < best) {
     if (gX >= 0 && gZ >= 0 && gX < gw && gZ < gh) { int k = gZ * gw + gX; for (int q = start[k]; q < start[k + 1]; q++) { int i = list[q]; if (mark[i] == T || !(who[i] & ask)) continue; mark[i] = T; const float* b = cb + i * 6; float a = (b[0] - O.x) * ix, c = (b[3] - O.x) * ix; int n = 0; if (a > c) std::swap(a, c); float e = (b[1] - O.y) * iy, f = (b[4] - O.y) * iy; if (e > f) std::swap(e, f); if (e > a) { a = e; n = 1; } if (f < c) c = f; e = (b[2] - O.z) * iz; f = (b[5] - O.z) * iz; if (e > f) std::swap(e, f); if (e > a) { a = e; n = 2; } if (f < c) c = f; if (a <= c && a > 1e-4f && a < best) { best = a; ax = n; sg = -sgn(d[n]); bo = i * 6; } } }
     if (tx < tz) { t0 = tx; tx += ddx; gX += sx; } else { t0 = tz; tz += ddz; gZ += sz; } }
-  Hit h; if (ax < 0) return h; h.ok = true; h.t = best; h.p = O + d * best; h.n[ax] = sg; h.top = bo < 0 ? 0 : cb[bo + 4]; h.o = bo; return h;
+  Hit h; if (ax < 0) return h; h.ok = true; h.t = best; h.p = O + d * best; h.n[ax] = sg; h.top = bo < 0 ? 0 : cb[bo + 4]; h.o = bo; if (ask == HAND && bo >= 0 && front && bo / 6 < nFront && front[bo / 6] > .5f && ax != 1) {      // hands and webs reach the panes behind the face of a wall
+    const float* b = cb + bo; const V3 lo{b[0], b[1], b[2]}, hi{b[3], b[4], b[5]}, m = (lo + hi) * .5f, s = hi - lo; const float c = std::max(.12f, std::fabs(d[ax])); float in = 0; for (int k = 0; k < 6; k++) { const V3 q = O + d * (best + in / c); if (Town::dent(q, h.n, m, s, front[bo / 6]) < in + .012f) break; in += .06f; } if (in > 0) { in = std::min(in, Town::dent(O + d * (best + in / c), h.n, m, s, front[bo / 6])); h.t = std::min(max, best + in / c); h.p = O + d * h.t; } }
+  return h;
 }
 bool City::canvas(V3 p, float e, float& y, float& side) { if (p.y > 5 || p.y < 1.4f) return false; for (int i = 0; i < nAwn; i++) { const float* a = awn + i * 4; if (std::fabs(p.x - a[0]) > 20 || std::fabs(p.z - a[1]) > 3) continue; float o = (p.z - a[1]) * a[2]; if (o > -.1f && o < 1.32f + e && std::fabs(p.x - a[0]) < a[3] / 2 + e) { float t = clamp((o - .02f) / 1.28f, 0, 1); y = 3.34f - .66f * t - .05f * std::sin(t * PI); side = a[2]; return true; } } return false; }
 // the pole nearest to where you point, no further off than wide (an angle), with nothing in the way

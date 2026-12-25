@@ -1,5 +1,5 @@
 // Swings by itself through a city of blocks, and counts what a web line must never do: jerk you, move you without speed, shiver, pass through a building, or make speed out of nothing.
-// g++ -std=c++20 -O2 -Isrc -o /tmp/lines test/lines.cpp src/player.cpp src/city.cpp src/things.cpp && /tmp/lines
+// g++ -std=c++20 -O2 -Isrc -o /tmp/lines test/lines.cpp src/player.cpp src/city.cpp src/front.cpp src/things.cpp && /tmp/lines
 #include "../src/player.h"
 #include <cstdio>
 #include <cstdlib>

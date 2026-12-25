@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Paints the fronts of the city's houses (src/town.cpp): seven kinds, each a street front, two storeys that repeat, and a crown.
+
+usage: facades.py <model/city.bin> <src/facades.inc> [folder for previews]
+needs numpy, scipy, pillow and astc-encoder-py. Every picture is two bays wide and two storeys high, 6.4 by 7.2 m, and its left edge runs on into its right one.
+Out come three pictures for each (colour + how much of it is glass; bumps, how open it is, how much of it is bare wall that takes the building's own colour and brick; whether the sun gets there: on the walls that look
+east and south, by day and at sunset) and, for whoever stands close by, the same pieces as numbers, so that every ledge really stands out: facades.inc.
+"""
+import sys, struct
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+import astc_encoder as ac
+from concurrent.futures import ThreadPoolExecutor
+out, inc = sys.argv[1:3]; show = sys.argv[3] if len(sys.argv) > 3 else None; N = 1024; W, H, F = 6.4, 7.2, 3.6; Q = N * 2; rng = np.random.default_rng(1898)
+srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055); lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def fbm(f, o=5, fy=None):
+    r = np.zeros((N, N), np.float32); A = 1.; fy = fy or f
+    for i in range(o):
+        if max(f, fy) > N // 2: break
+        g = np.pad(rng.random((fy, f), np.float32), 3, 'wrap'); y, x = np.mgrid[0:N, 0:N].astype(np.float32); r += A * nd.map_coordinates(g, [y / N * fy + 3, x / N * f + 3], order=1 if max(f, fy) > 200 else 3); A *= .5; f *= 2; fy *= 2
+    return (r - r.min()) / (r.max() - r.min())
+C = lambda *v: np.array(v, np.float32); PALEST, BRONZE, DARK, CREAM, GREEN, GRAN, ZINC, IRON = C(.44, .40, .33), C(.075, .050, .030), C(.026, .028, .030), C(.42, .39, .32), C(.022, .060, .042), C(.085, .080, .080), C(.30, .31, .32), C(.05, .052, .055)
+class Tile:      # x to the right, y up, d: how far out from the glass. Whatever is put down later lies on top
+    def __init__(s): s.c = np.zeros((Q, Q, 3), np.float32); s.c[:] = C(.030, .034, .038); s.g = np.ones((Q, Q), np.float32); s.w = np.zeros((Q, Q), np.float32); s.h = np.zeros((Q, Q), np.float32); s.geo = []
+    def px(s, x0, x1, y0, y1): return slice(max(0, round((1 - y1 / H) * Q)), min(Q, round((1 - y0 / H) * Q))), slice(max(0, round(x0 / W * Q)), min(Q, round(x1 / W * Q)))
+    def put(s, x0, x1, y0, y1, d, col=None, geo=True):      # col None: bare wall
+        for o in (0, -W, W):
+            a, b = max(0, x0 + o), min(W, x1 + o)
+            if b - a < .004: continue
+            q = s.px(a, b, y0, y1); s.h[q] = d; s.g[q] = 0
+            if col is None: s.c[q] = .75; s.w[q] = 1
+            else: s.c[q] = col; s.w[q] = 0
+            if geo and d > .025: s.geo.append((a, b, max(0, y0), min(H, y1), d))
+    def pane(s, x0, x1, y0, y1, col=C(.030, .034, .038), g=1., d=0): q = s.px(x0, x1, y0, y1); s.c[q] = col; s.g[q] = g; s.h[q] = d; s.w[q] = 0
+    def sash(s, x0, x1, y0, y1, col, f=.055, d=.035, up=1, across=0):      # a frame with a rail across the middle (up) and bars (across)
+        s.pane(x0, x1, y0, y1)
+        for a, b, c, e in [(x0, x1, y0, y0 + f), (x0, x1, y1 - f, y1), (x0, x0 + f, y0, y1), (x1 - f, x1, y0, y1)]: s.put(a, b, c, e, d, col)
+        for k in range(up): m = y0 + (y1 - y0) * (k + 1) / (up + 1); s.put(x0 + f, x1 - f, m - f * .5, m + f * .5, d, col, geo=False)
+        for k in range(across): m = x0 + (x1 - x0) * (k + 1) / (across + 1); s.put(m - f * .45, m + f * .45, y0 + f, y1 - f, d, col, geo=False)
+    def cornice(s, y0, y1, d, col, n=16, under=.22):      # steps that lean out, small blocks beneath
+        hgt = y1 - y0; s.put(0, W, y0, y0 + hgt * .22, d * .22, col)
+        for k in range(n): x = (k + .5) * W / n; s.put(x - W / n * .22, x + W / n * .22, y0 + hgt * .22, y0 + hgt * .52, d * .62, col)
+        s.put(0, W, y0 + hgt * .52, y0 + hgt * .72, d * .78, col); s.put(0, W, y0 + hgt * .72, y0 + hgt * .90, d, col); s.put(0, W, y0 + hgt * .90, y1, d * .86, col)
+SIGN = {}      # where a shop's name goes: from, to, low, high
+def shop(t, D, pier, col, frame, sign=True):      # one shop a tile: a door in the middle, a window on either side
+    t.pane(0, W, 0, 3.5, C(.050, .046, .040)); t.put(-.32, .32, 0, 3.5, D, pier); t.put(-.36, .36, 0, .45, D + .03, pier); a, b = .32, W - .32
+    t.put(a, b, 2.72, 3.36, D * .8, col); t.put(a, b, 3.36, 3.5, D + .10, frame); t.put(a, b, 2.62, 2.72, D * .9, frame)
+    for x0, x1 in ((a, 2.55), (3.85, b)): t.put(x0, x1, 0, .55, D * .5, col); t.put(x0 + .12, x1 - .12, .12, .43, D * .5 + .012, col * .8, geo=False); t.put(x0, x1, .55, .62, D * .62, frame); [t.put(x - .03, x + .03, .62, 2.62, .05, frame) for x in (x0 + .03, (x0 + x1) / 2, x1 - .03)]
+    t.put(2.55, 2.63, 0, 2.62, D * .5, frame); t.put(3.77, 3.85, 0, 2.62, D * .5, frame); t.put(2.63, 3.77, 2.16, 2.24, .05, frame); t.sash(2.68, 3.72, .02, 2.14, frame, .10, .045, 0); t.put(2.78, 3.62, .12, .34, .045, frame, geo=False); t.put(3.50, 3.54, .95, 1.35, .09, C(.45, .33, .14))
+def typ0(t, s0=0, s1=2):      # brick flats
+    D = .12
+    for x0, x1 in ((-.95, .95), (2.25, 4.15)): t.put(x0, x1, s0 * F, s1 * F, D)
+    for b in (0, 1):
+        x0, x1 = b * 3.2 + .95, b * 3.2 + 2.25
+        for s in range(s0, s1): y = s * F; t.put(x0, x1, y, y + .85, D); t.put(x0, x1, y + 2.85, y + F, D); t.sash(x0, x1, y + .85, y + 2.85, CREAM * .8); t.put(x0 - .10, x1 + .10, y + .74, y + .86, D + .06, PALEST); t.put(x0 - .12, x1 + .12, y + 2.83, y + 3.06, D + .015, PALEST)
+def ac_(t, x, y): t.put(x - .33, x + .33, y, y + .42, .34, C(.30, .295, .275)); [t.put(x - .29, x + .29, y + .05 + k * .055, y + .075 + k * .055, .335, C(.10, .10, .095), geo=False) for k in range(6)]
+def style(i, part):
+    t = Tile(); base, crown = part == 1, part == 2
+    if i == 0:
+        typ0(t, 1 if base else 0); (not base) and ac_(t, 1.6, .90)
+        if base: shop(t, .16, PALEST * .8, GREEN, GREEN * .7); t.put(0, W, 3.5, 3.78, .24, PALEST); SIGN[i] = (.42, 5.98, 2.76, 3.32)
+        if crown: t.put(0, W, 6.50, H, .12); t.cornice(6.55, H, .62, C(.17, .125, .085), 18)
+    if i == 1:
+        D = .22
+        def body(s0, s1):
+            for b in (0, 1):
+                x = b * 3.2
+                for s in range(s0, s1):
+                    y = s * F; t.put(x + .3, x + 2.9, y, y + .95, .07, BRONZE * 1.2); [t.put(x + .42 + k * .62, x + .92 + k * .62, y + .14, y + .80, .085, BRONZE * .8, geo=False) for k in range(4)]; t.put(x + .3, x + 2.9, y + .90, y + .98, .12, BRONZE); t.put(x + .3, x + 2.9, y + 3.28, y + F, .10)
+                    for q in (0, 1): t.sash(x + .36 + q * 1.35, x + 1.49 + q * 1.35, y + .98, y + 3.28, BRONZE, .05)
+                    t.put(x + 1.49, x + 1.71, y, y + F, .15)
+        body(1 if base else 0, 2)
+        for x in (0, 3.2): t.put(x - .32, x + .32, 0, H, D); t.put(x - .12, x + .12, 0 if not base else 3.9, H, D + .06)
+        if base:
+            t.pane(.32, W - .32, 0, 3.5, C(.05, .046, .04)); t.put(-.42, .42, 0, 3.6, D + .10); t.put(2.78, 3.62, 0, 3.6, D + .10); t.put(-.46, .46, 0, .7, D + .13, GRAN); t.put(2.74, 3.66, 0, .7, D + .13, GRAN); t.put(0, W, 3.42, 3.86, D + .20); t.put(0, W, 3.80, 3.95, D + .28)
+            for x in (.42, 3.62): t.sash(x, x + 2.36, .02, 3.40, BRONZE * 1.5, .09, .07, 0, 3); t.put(x, x + 2.36, 2.45, 2.62, .09, BRONZE * 1.5)
+        if crown: t.put(0, W, 6.15, H, D); [t.put((k + .5) * .4 - .09, (k + .5) * .4 + .09, 6.30, 6.95, D + .06) for k in range(16)]; t.put(0, W, 6.05, 6.22, D + .16); t.put(0, W, 6.95, H, D + .20)
+    if i == 2:
+        D = .09
+        for s in range(1 if base else 0, 2):
+            y = s * F; t.put(0, W, y, y + 1.05, D); t.put(0, W, y + 2.75, y + F, D)
+            for b in (0, 1):
+                x = b * 3.2; t.put(x - .42, x + .42, y, y + F, D); t.sash(x + .42, x + 2.78, y + 1.05, y + 2.75, ZINC * 1.1, .05, .03, 0, 2); t.put(x + .36, x + 2.84, y + .97, y + 1.06, D + .05, PALEST); t.put(x + 1.2, x + 2.0, y + .36, y + .80, D + .012, C(.13, .13, .125)); [t.put(x + 1.24, x + 1.96, y + .40 + k * .062, y + .432 + k * .062, D + .02, C(.34, .335, .32), geo=False) for k in range(6)]
+        t.put(-.42, 0, 0, H, D)
+        if base: shop(t, .14, GRAN, C(.16, .025, .022), ZINC); t.put(0, W, 3.5, 3.72, .30, ZINC * .9); SIGN[i] = (.42, 5.98, 2.76, 3.32)
+        if crown: t.put(0, W, 6.45, H, D); t.put(0, W, 7.02, H, D + .07, PALEST)
+    if i == 3:
+        al = C(.25, .27, .29); sp = C(.030, .075, .105)
+        for s in range(2):
+            y = s * F; t.pane(0, W, y, y + F, C(.024, .036, .046)); t.pane(0, W, y, y + .95, sp, .72); t.put(0, W, y + .93, y + .99, .045, al); t.put(0, W, y + 3.54, y + F, .045, al); t.put(0, W, y, y + .03, .045, al, geo=False)
+        for k in range(4): t.put(k * 1.6 - .035, k * 1.6 + .035, 0, H, .09, al)
+        if base:
+            t.pane(0, W, 0, 3.6, C(.040, .044, .046)); t.put(-.28, .28, 0, 3.75, .16, C(.22, .23, .24)); t.put(2.92, 3.48, 0, 3.75, .16, C(.22, .23, .24)); t.put(0, W, 3.35, 3.80, .55, al * .8); t.put(0, W, 3.40, 3.72, .57, al * 1.1); t.put(0, W, 0, .16, .06, GRAN)
+            for x in (.28, 3.48): [t.put(x + k * .66 - .025, x + k * .66 + .025, .16, 3.35, .05, al * .7) for k in (1, 2, 3)]; t.put(x, x + 2.64, 2.40, 2.48, .05, al * .7)
+        if crown: t.put(0, W, 5.6, H, .06, al * .55); [t.put(0, W, 5.66 + k * .115, 5.73 + k * .115, .085, al, geo=False) for k in range(12)]; [t.put(k * 1.6 - .035, k * 1.6 + .035, 5.6, H, .12, al) for k in range(4)]; t.put(0, W, 7.02, H, .16, al)
+    if i == 4:
+        br = C(.060, .042, .028); t.pane(0, W, 0, H, C(.022, .019, .016))
+        for s in range(2): y = s * F; t.put(0, W, y, y + 1.0, .05, br * .8); t.put(0, W, y + .96, y + 1.04, .07, br * 1.3, geo=False); t.put(0, W, y + 3.50, y + F, .05, br * .9)
+        for k in range(6): x = k * W / 6; t.put(x - .035, x + .035, 0, H, .10, br); t.put(x - .075, x + .075, 0, H, .20, br * 1.2)
+        if base: t.pane(0, W, 0, 5.4, C(.044, .038, .030)); [t.put(x - .45, x + .45, 0, 5.5, .22, br * 1.1) for x in (0, 3.2)]; t.put(0, W, 5.2, 5.7, .26, br); t.put(0, W, 0, .12, .06, GRAN); [t.put(x - .03, x + .03, .12, 5.2, .06, br) for x in (1.13, 1.6, 2.07, 4.33, 4.8, 5.27)]; t.put(.45, W - .45, 2.5, 2.6, .06, br)
+        if crown: t.put(0, W, 4.6, H, .06, br * .7); [t.put(0, W, 4.7 + k * .16, 4.78 + k * .16, .09, br * 1.1, geo=False) for k in range(14)]; [t.put(k * W / 6 - .075, k * W / 6 + .075, 4.6, H, .20, br * 1.2) for k in range(6)]; t.put(0, W, 6.98, H, .24, br * 1.2)
+    if i == 5:
+        D = .34
+        for s in range(1 if base else 0, 2):
+            y = s * F; t.sash(.4, 2.8, y + .75, y + 3.15, DARK, .06, .04, 0, 1); t.sash(3.6, 6.0, y + .75, y + 3.15, DARK, .06, .04, 0, 1)
+            for a, b in ((0, .75), (3.15, F)): t.put(0, W, y + a, y + b, D * .86)
+            t.put(0, W, y + .66, y + .80, D * .95)
+        for x in (0, 3.2): t.put(x - .4, x + .4, 0, H, D); t.put(x - .015, x + .015, 0, H, D - .02, C(.12, .115, .105), geo=False)
+        if base:
+            t.pane(0, W, 0, 3.6, C(.044, .040, .036)); t.put(-.5, .5, 0, 3.6, D + .08); t.put(2.7, 3.7, 0, 3.6, D + .08); t.put(0, W, 3.1, 3.85, D + .10)
+            for x in (.5, 3.7): t.sash(x, x + 2.2, .02, 3.1, DARK, .08, .05, 0, 2); t.put(x, x + 2.2, 2.3, 2.4, .05, DARK)
+        if crown: t.put(0, W, 6.5, H, D); t.put(0, W, 6.42, 6.5, D - .06, C(.10, .095, .088)); t.put(0, W, 6.98, H, D + .06)
+    if i == 6:
+        D = .16
+        for s in range(1 if base else 0, 2):
+            y = s * F
+            for b in (0, 1):
+                x = b * 3.2; t.sash(x + .30, x + 2.90, y + .55, y + 3.05, DARK * 1.4, .06, .035, 1, 2); t.put(x + .30, x + 2.90, y, y + .55, .10); t.put(x + .45, x + 2.75, y + .10, y + .45, .115, None, geo=False); t.put(x + .30, x + 2.90, y + 3.05, y + F, .10)
+                for k, q in enumerate((.52, .34, .20, .09)): [t.put(a, c, y + 2.73 + k * .08, y + 3.06, .10) for a, c in ((x + .30, x + .30 + .55 - q if k else x + .36), (x + 2.90 - .55 + q if k else x + 2.84, x + 2.90))]
+        for x in (0, 3.2): t.put(x - .30, x + .30, 0, H, D * .7); t.put(x - .15, x + .15, 0, H, D + .05); t.put(x - .08, x + .08, 0, H, D + .08); [(t.put(x - .24, x + .24, s * F + .55, s * F + .78, D + .10), t.put(x - .24, x + .24, s * F + 2.62, s * F + 2.82, D + .10)) for s in range(2)]
+        for s in range(2): t.put(0, W, s * F + 3.18, s * F + 3.34, D + .12); t.put(0, W, s * F + 3.34, s * F + 3.44, D + .22)
+        if base: shop(t, .20, C(.20, .19, .165), C(.045, .06, .085), C(.10, .11, .125)); t.put(0, W, 3.5, 3.80, .42, C(.20, .19, .165)); SIGN[i] = (.42, 5.98, 2.76, 3.32)
+        if crown: t.put(0, W, 6.45, H, D, None); t.cornice(6.35, H, .78, C(.26, .245, .21), 12)
+    return t
+NAMES = ['brick', 'stone', 'white', 'glass', 'bronze', 'concrete', 'iron']; DEEP = [.12, .22, .09, .09, .20, .34, .16]; pics, table = [], []
+half = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+def sun(h, up, side, wrap):      # which spots the sun reaches: walk towards it and see whether anything stands further out than the ray is by then
+    k = np.sqrt((1 - up * up) / 5); s = np.array([2 * k, up, k]); n, r = (np.array([1, 0, 0]), np.array([0, 0, -1])) if side == 0 else (np.array([0, 0, 1]), np.array([1, 0, 0])); a, b, c = s @ r, s[1], s @ n; top = h.max(); lit = np.zeros_like(h)
+    for j in range(3):
+        aa = a + (j - 1) * .02; dark = np.zeros(h.shape, bool)
+        for q in range(1, 49):
+            t = top * q / 48; dx = int(round(aa / c * t / W * N)); dy = int(round(b / c * t / H * N)); g = np.roll(h, (dy, -dx), (0, 1)); 
+            if not wrap: g[:min(dy, N)] = 0
+            dark |= g > h + t + .004
+        lit += ~dark
+    return nd.gaussian_filter(lit / 3, .7, mode='wrap')
+def paint(i, part):
+    t = style(i, part); h = half(t.h); c = np.stack([half(t.c[..., k]) for k in range(3)], -1); g = half(t.g); w = half(t.w); table.append((i, part, t.geo)); wrap = part == 0; m = 'wrap'
+    ao = np.clip(1 - 2.2 * np.clip(nd.gaussian_filter(h, 10, mode=m) - h, 0, 1) - 1.0 * np.clip(nd.gaussian_filter(h, 34, mode=m) - h, 0, 1), .22, 1)
+    n1, n2, n3 = fbm(5, 6), fbm(40, 4), fbm(150, 3, fy=3); below = np.clip(h - np.roll(h, 6, 0), -1, 0) * -1; run = below.copy(); acc = np.zeros(N, np.float32)      # rain runs down from every ledge and leaves its dirt
+    for y in list(range(N)) * 2: acc = np.maximum(acc * .988, below[y]); run[y] = acc
+    dirt = np.clip(run * 5, 0, 1) * st(.35, .8, n3) * .5 + .22 * st(.45, .9, n1); 
+    if part == 1: yy = (1 - np.arange(N) / N)[:, None]; dirt = np.clip(dirt + .35 * st(.10, 0, yy) * (.4 + n2), 0, 1)
+    solid = 1 - g; c = c * (1 + solid[..., None] * (.16 * (n2[..., None] - .5) - .42 * dirt[..., None])); edge = np.clip(h - nd.gaussian_filter(h, 2.0, mode=m), 0, .06) * 4 * solid; c = c * (1 + edge[..., None])
+    if part == 1 or i in (3, 4): c = c * (1 + g[..., None] * .5 * (n1[..., None] - .5))
+    b = nd.gaussian_filter(n2, 1, mode=m); bx = (np.roll(b, 1, 1) - np.roll(b, -1, 1)) * 1.0 * solid; by = (np.roll(b, -1, 0) - np.roll(b, 1, 0)) * 1.0 * solid
+    L = [sun(h, up, side, wrap) for up in (.60, .235) for side in (0, 1)]; return np.dstack([srgb(np.clip(c, 0, 1)), g]), np.dstack([bx * .5 + .5, by * .5 + .5, ao, w]), np.dstack(L)
+jobs = [(i, p) for i in range(7) for p in range(3)]
+with ThreadPoolExecutor(4) as pool: pics = list(pool.map(lambda j: paint(*j), jobs))
+table.sort(key=lambda t: (t[0], t[1]))
+if show:
+    for i in range(7): Image.fromarray((np.vstack([np.hstack([pics[i * 3 + p][0][..., :3] * (.35 + .65 * pics[i * 3 + p][2][..., 1:2]) * pics[i * 3 + p][1][..., 2:3], np.repeat(pics[i * 3 + p][2][..., 1:2], 3, 2)]) for p in (2, 0, 1)]) * 255).clip(0, 255).astype(np.uint8)).resize((800, 1200)).save(f'{show}/{NAMES[i]}.png')
+def mips(a, kind):
+    a = a[::-1].astype(np.float32); r = [a]; x = a.copy(); x[..., :3] = lin(x[..., :3]) if kind == 0 else x[..., :3]
+    while x.shape[0] > 4: x = half(x) if x.ndim == 2 else np.stack([half(x[..., k]) for k in range(4)], -1); y = x.copy(); y[..., :3] = srgb(y[..., :3]) if kind == 0 else y[..., :3]; r.append(y)
+    return r
+def squeeze(a, B): a = np.clip(a, 0, 1); n = a.shape[0]; ctx = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR, B, B, 1, 60), 1); return ctx.compress(ac.ASTCImage(ac.ASTCType.U8, n, n, 1, (a * 255 + .5).astype(np.uint8).copy(order='C').tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
+with open(out, 'wb') as f, ThreadPoolExecutor(4) as pool:
+    f.write(b'TOWN' + struct.pack('<i', len(jobs)))
+    for k, B in ((0, 6), (1, 8), (2, 8)):
+        M = [mips(p[k], k) for p in pics]; M = [m[1:] for m in M] if k == 2 else M; f.write(struct.pack('<iii', M[0][0].shape[0], len(M[0]), B))
+        for l in range(len(M[0])): [f.write(z) for z in pool.map(lambda m: squeeze(m[l], B), M)]
+    print(f.tell() / 1e6, 'MB')
+with open(inc, 'w') as f:
+    f.write('// Written by tools/city/facades.py: the pieces each front is made of, {from, to, low, high, how far out}, in metres\n'); n = 0; at = []
+    f.write('static const float PIECE[][5] = {\n')
+    for i, p, G in table: at.append(n); n += len(G); f.write(' '.join('{' + ', '.join(f'{v:.3f}f' for v in g) + '},' for g in G) + '\n')
+    f.write('};\nstatic const int PIECES[] = {' + ', '.join(map(str, at + [n])) + '};\nstatic const float DEEP[] = {' + ', '.join(f'{d}f' for d in DEEP) + '};\nstatic const float SIGNS[][4] = {' + ', '.join('{' + ', '.join(f'{v}f' for v in SIGN.get(i, (0., 0., 0., 0.))) + '}' for i in range(7)) + '};\n'); print(n, 'pieces', [b - a for a, b in zip(at, at[1:] + [n])])
