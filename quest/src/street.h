@@ -17,6 +17,6 @@ struct Street {
   std::vector<Put> puts; static const std::vector<Hard>& hard(int k); void glow(World& w);
   void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye); void depth(World& w, GLint O);
   // papers: up to N of them round you
-  struct Sheet { V3 p, v, w; Q4 q; int look = 0; float ph = 0, floor = 0, curl = 0; bool on = false, down = false; }; static constexpr int N = 72; Sheet sheets[N]; void blow(World& w, City& c, V3 eye, V3 going, float dt, float& rustle);
+  struct Sheet { V3 p, v, w; Q4 q; int look = 0; float ph = 0, floor = 0, curl = 0; bool on = false, down = false; }; static constexpr int N = 9; Sheet sheets[N]; void blow(World& w, City& c, V3 eye, V3 going, float dt, float& rustle);
 private: Obj *obj[KINDS][3] = {}, *leaf[3][2] = {}, *paper = nullptr; V3 at{1e9f, 0, 0}; uint32_t dice = 5; int turn = 0; float rnd() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.f; }
 };

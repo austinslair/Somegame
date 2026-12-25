@@ -190,8 +190,38 @@ big = np.asarray(im, np.float32) / 255; wood = np.asarray(Image.fromarray(np.uin
 # 12 boards of a garden fence, grey from the weather: seven to a metre
 u = X * 7; i = np.floor(u).astype(int) % 7; f = u % 1; tn = rng.uniform(.72, 1.15, 7)[i]; ws = np.arange(7)[i]; z1 = fbm(60, 4, fy=3); z2 = fbm(4, 5); gapb = st(.035, .015, np.minimum(f, 1 - f)); knot = .6 * st(.90, .95, fbm(26, 2, fy=15)); c = C(.30, .245, .185) * (tn * (.62 + .62 * z1) * (.8 + .4 * z2))[..., None]; c = mixc(c, C(.26, .25, .235), .45 * z2); c *= (1 - .5 * knot)[..., None] * (1 - .88 * gapb)[..., None]; put(c, .93, bumps(blur(z1 * .5 - gapb * 1.2, .8), 2.4), 1 - .6 * gapb)
 
+# 13 twigs of a street tree, eight of them side by side, each from its foot at the bottom up: half a metre by one
+im = Image.new('RGBA', (2048, 2048)); nn = Image.new('RGB', (2048, 2048), (128, 128, 255)); d = ImageDraw.Draw(im); dn = ImageDraw.Draw(nn)
+def blade(x, y, a, l, shade, hue):      # an oval leaf with a drawn-out tip and a toothed edge, its two halves tipped a little against each other
+    ca, sa = np.cos(a), np.sin(a); bend = rng.normal(0, .10); T = lambda u, v: (x + (u * ca - (v + bend * u * u) * sa) * l, y + (u * sa + (v + bend * u * u) * ca) * l); us = np.linspace(0, 1, 15); wid = .30 * np.sin(np.pi * us ** .78) ** .85 * (1 - .25 * us); wid[1:-1] += np.where(np.arange(13) % 2, .012, -.012); base = np.array([58 + 26 * hue, 84 + 12 * hue, 34 - 6 * hue]) * shade; tx, ty = rng.normal(0, .26, 2); fold = rng.uniform(.75, 1.05)
+    for s, k in ((1, 1.05), (-1, .95)):
+        p = [T(u, s * w * (fold if s > 0 else 1)) for u, w in zip(us, wid)]; d.polygon(p, fill=tuple(int(np.clip(c * k, 0, 255)) for c in base) + (255,)); nx, ny = tx + s * sa * .24, ty - s * ca * .24; dn.polygon(p, fill=(int(np.clip(128 + 127 * nx, 0, 255)), int(np.clip(128 - 127 * ny, 0, 255)), 255))
+    d.line([T(u, 0) for u in us], fill=tuple(int(np.clip(c * 1.18, 0, 255)) for c in base) + (255,), width=2)
+    for u in (.18, .32, .46, .60, .74):
+        for s in (-1, 1): d.line([T(u, 0), T(u + .13, s * .20 * (1 - abs(u - .4)))], fill=tuple(int(np.clip(c * 1.08, 0, 255)) for c in base) + (255,), width=1)
+for q in range(8):
+    ox, oy = (q % 4) * 512, 2048 - (q // 4) * 1024; tw = []
+    def shoot(x, y, a, l, w, n=9):
+        p = [(x, y)]
+        for i in range(n): a += rng.normal(0, .07); x += np.cos(a) * l / n; y += np.sin(a) * l / n; p.append((x, y))
+        for i in range(n): d.line([p[i], p[i + 1]], fill=(74, 62, 48, 255), width=max(2, int(w * (1 - .7 * i / n))))
+        tw.append((p, a, l)); return p
+    p = shoot(ox + 256, oy - 2, -np.pi / 2 + rng.normal(0, .04), 850, 11, 14)
+    for k in range(2, 12): s = 1 if (k + q) % 2 else -1; shoot(*p[k], -np.pi / 2 + s * rng.uniform(.62, 1.0), (225 - 11 * abs(k - 5)) * rng.uniform(.8, 1.1), 5, 6)
+    todo = []
+    for i_, (p, a, l) in enumerate(tw):
+        for i in range(1 if i_ else 2, len(p)):
+            dirn = np.arctan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0])
+            for s in (-1, 1): todo.append((*p[i], dirn + s * rng.uniform(.45, 1.15), rng.uniform(66, 100)))
+        todo.append((*p[-1], a, rng.uniform(80, 104)))
+    rng.shuffle(todo); K = len(todo)
+    for k, (x, y, a, l) in enumerate(todo):
+        ex, ey = x + np.cos(a) * l, y + np.sin(a) * l
+        if ox + 26 < min(x, ex) and max(x, ex) < ox + 486 and oy - 1000 < min(y, ey) and max(y, ey) < oy - 26: blade(x, y, a, l, .62 + .50 * (k / K) ** 1.3 + rng.normal(0, .04), rng.beta(1.3, 3.2))
+a = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32) / 255; al = a[..., 3]; far = nd.distance_transform_edt(al < .5, return_indices=True)[1]; col = a[..., :3][far[0], far[1]]; n8 = np.asarray(nn.resize((N, N), Image.LANCZOS), np.float32) / 255; put(lin(col), al, (n8[..., :2] * 2 - 1), .60 + .40 * st(.10, .40, lum(col)))
+
 if show:
-    for i, (a, b) in enumerate(L): x = a[..., :3] * (a[..., 3:] if i == 8 else 1); Image.fromarray((np.hstack([x, b[..., :3]]) * 255).astype(np.uint8)).save(f'{show}/queens{i}.png')
+    for i, (a, b) in enumerate(L): x = a[..., :3] * (a[..., 3:] if i in (8, 13) else 1); Image.fromarray((np.hstack([x, b[..., :3]]) * 255).astype(np.uint8)).save(f'{show}/queens{i}.png')
 def mips(a, colour, leaf):
     a = a[::-1].astype(np.float32); r = [a]; x = a.copy(); want = (a[..., 3] > .5).mean()
     if colour: x[..., :3] = lin(x[..., :3])
@@ -203,7 +233,7 @@ def mips(a, colour, leaf):
         if leaf: t = np.quantile(y[..., 3], 1 - want); y[..., 3] = np.clip(y[..., 3] * .5 / max(t, .05), 0, 1)      # as much leaf far off as close by
         r.append(y)
     return r
-B = 6; all_ = [[mips(l[k], k == 0, i == 8 and k == 0) for i, l in enumerate(L)] for k in (0, 1)]; lv = len(all_[0][0])
+B = 6; all_ = [[mips(l[k], k == 0, i in (8, 13) and k == 0) for i, l in enumerate(L)] for k in (0, 1)]; lv = len(all_[0][0])
 def squeeze(a): a = np.clip(a, 0, 1); n = a.shape[0]; ctx = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR, B, B, 1, 60), 1); return ctx.compress(ac.ASTCImage(ac.ASTCType.U8, n, n, 1, (a * 255 + .5).astype(np.uint8).copy(order='C').tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
 with ThreadPoolExecutor(4) as pool: done = [[list(pool.map(squeeze, [l[m] for l in w])) for m in range(lv)] for w in all_]
 with open(out, 'wb') as f:
