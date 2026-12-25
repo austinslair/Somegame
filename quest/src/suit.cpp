@@ -21,7 +21,7 @@ static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in fl
 // a line at every whole x, as wide as w pixels of its own: the same thickness wherever the web is drawn wide or narrow
 float ln(float x,float px){float f=fwidth(x),w=min(px*f,.24),a=max(w,f*.75),d=abs(fract(x+.5)-.5);return mix(smoothstep(a+f*.6,a-f*.6,d)*min(1.,w/a),2.*w,smoothstep(.35,.8,f));}
 // light without sun: more from above than from below, and more from the bright side of the sky, so a shape still shows in the shade
-vec3 soft(vec3 n){float k=n.y*.5+.5,s=dot(n,normalize(vec3(uSun.x,.25,uSun.z)))*.5+.5;return (mix(uBounce*.62,uAmb*1.10,k)*1.15+(uHor*.42)*s*s*s)*uShK;}
+mediump vec3 soft(mediump vec3 n){mediump vec3 a=uBounce*(.62*1.15*uShK),b=uAmb*(1.10*1.15*uShK),h=uHor*(.42*uShK),q=normalize(vec3(uSun.x,.25,uSun.z));mediump float k=n.y*.5+.5,s=dot(n,q)*.5+.5;return mix(a,b,k)+h*(s*s*s);}
 // what the web shooters are made of: red enamel, dark metal, steel, rubber, glass with web in it, brass. A smooth thing shows the sky, the street and the sun in it; small round shapes get a softer shine, so nothing sparkles from afar
 vec3 around(vec3 r,float ro){float h=r.y;vec3 e=mix(uBounce*1.25,sky(r),smoothstep(-.12-ro*.5,.10+ro*.5,h));h=(h-.03)/(.10+ro*.4);e=mix(e,vec3(dot(e,vec3(.3,.55,.15))),.62);return e*(1.-.62*exp(-h*h));}
 // the phone's screen, in millimetres from its middle: dusk over roofs, and the time
@@ -46,13 +46,14 @@ return c*smoothstep(f,-f,edge);}
 vec3 made(vec3 n,vec3 v){int m=int(vK+.5);vec3 b=vec3(.56,.58,.61),dx=dFdx(n),dy=dFdy(n);float ro=.24,me=1.;if(m==3){b=vec3(.80,.012,.008);ro=.24;me=0.;}else if(m==4){b=vec3(.115,.122,.140);ro=.34;}else if(m==6){b=vec3(.014);ro=.55;me=0.;}else if(m==7){float z=(vU.y-.0898)/.0120,f=fwidth(z)+1e-4,q=abs(fract(z*5.)-.5);b=mix(vec3(.70,.72,.74),vec3(.10,.12,.14),smoothstep(-f,f,z-.80));b*=1.-.55*smoothstep(.5-.05-f*5.,.5-.05+f*2.,q)*step(z,.80);ro=.08;me=0.;}else if(m==8){b=vec3(.72,.47,.17);ro=.24;}else if(m==9){b=vec3(.006);ro=.07;me=0.;}else if(m==10){b=vec3(.016,.018,.022);ro=.10;me=0.;}
 float a=ro*ro;a=sqrt(min(1.,a*a+min(.30,.5*(dot(dx,dx)+dot(dy,dy)))));ro=sqrt(a);float nv=max(dot(n,v),.02),nl=max(dot(n,uSun),0.)*vS,ao=vU.w;vec3 h=normalize(v+uSun),r=reflect(-v,n),f0=mix(vec3(.045),b,me);float nh=max(dot(n,h),0.),d=nh*nh*(a*a-1.)+1.,fr=pow(1.-nv,5.);
 vec3 F=f0+(max(vec3(mix(.45,1.-ro,me)),f0)-f0)*fr,c=b*(1.-me)*(soft(n)*ao+uSunCol*nl);return c+around(r,ro)*F*ao*mix(1.,.75+.25*vS,me)+uSunCol*F*min(6.,a*a/(3.1416*d*d)*.25/max(nv*.6+.4*nl,.15))*nl+(m==9?lit(vec2(vU.x,-vU.y)*1000.)*clamp((vK-9.)*2.5,0.,1.):vec3(0.));}
-void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP);if(vK>2.5){frag=outc(vec4(tone(made(n,v)),1.));return;}float ao=vU.w,d=max(dot(n,uSun),0.)*vS,fr=1.-max(dot(n,v),0.),e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
-float red=smoothstep(-2.*e,0.,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,edge=smoothstep(.7,-.7,abs(vU.z)/(fwidth(vU.z)+1e-6)-px*1.15);
-vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);float gl=mix(.26,.075,red);
+void main(){vec3 n1=normalize(vN),v1=normalize(cameraPosition-vP);if(vK>2.5){frag=outc(vec4(tone(made(n1,v1)),1.));return;}mediump vec3 n=n1,v=v1,S=uSun,SC=uSunCol;mediump float ao=vU.w,d=max(dot(n,S),0.)*vS,fr=1.-max(dot(n,v),0.);float e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
+mediump float red=smoothstep(-2.*e,0.,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,edge=smoothstep(.7,-.7,abs(vU.z)/(fwidth(vU.z)+1e-6)-px*1.15);
+mediump vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);mediump float gl=mix(.26,.075,red);
 if(vK>1.5){c=vec3(.011);gl=.22;}else if(vK>.5){c=vec3(.25,.265,.28);gl=.5;}
-fr*=fr;vec3 h=normalize(v+uSun),r=reflect(-v,n);float s=max(dot(n,h),0.);s*=s;s*=s;s*=s;
-c*=soft(n)*ao+uSunCol*d*mix(ao,1.,.5);
-c+=uSunCol*mix(vec3(.16,.42,.55),vec3(1.),max(red,step(.5,vK)))*((s*.22+s*s*.25)*gl*d)+mix(uBounce*.6,uHor,smoothstep(-.3,.4,r.y))*(gl*(.12+fr*fr)*ao);if(distance(cameraPosition,vP)>4.)c=hazed(c,vP);frag=outc(vec4(tone(c),1.));})";
+fr*=fr;mediump vec3 r=reflect(-v,n),lo=uBounce*.6,hi=uHor;
+c*=soft(n)*ao+SC*(d*mix(ao,1.,.5));
+if(d>0.){mediump vec3 h=normalize(v+S);mediump float s=max(dot(n,h),0.);s*=s;s*=s;s*=s;c+=SC*mix(vec3(.16,.42,.55),vec3(1.),max(red,step(.5,vK)))*((s*.22+s*s*.25)*gl*d);}
+c+=mix(lo,hi,smoothstep(-.3,.4,r.y))*(gl*(.12+fr*fr)*ao);if(distance(cameraPosition,vP)>4.)c=hazed(c,vP);frag=outc(vec4(tone(c),1.));})";
 void Suit::put(World& w, std::vector<uint8_t>& geo) {
   auto b = readFile("gannet.bin"); if (b.size() < 24) { LOG("no gannet.bin"); return; } int H[6]; memcpy(H, b.data(), 24); size_t at = 24;
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; };

@@ -74,35 +74,35 @@ void main(){vP=iPos+position*iSize;vL=position*iSize;vN=normal;vC=iCol;vZ=iSize*
 vec3 g=vP+normal*5.;vG=vec3(g.x/1280.+.5,g.z/1280.+.5,(g.y-1.5)/16.);vW=abs(normal.y)>.5?4.:normal.x>.5?0.:normal.x<-.5?1.:normal.z>.5?2.:3.;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 // the colours that come out are the ones the hands and webs use too: same light, same tone, same shadow map
 const char* const LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uGlow;uniform float uTime;out vec4 frag;
-vec4 sRGBTransferOETF(mediump vec4 v){return vec4(mix(pow(v.rgb,vec3(.41666))*1.055-.055,v.rgb*12.92,vec3(lessThanEqual(v.rgb,vec3(.0031308)))),v.a);}
-vec4 outc(mediump vec4 v){return sRGBTransferOETF(v);}
-vec3 tone(mediump vec3 c){c=min(c,vec3(60.));return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
+mediump vec4 sRGBTransferOETF(mediump vec4 v){return vec4(mix(pow(v.rgb,vec3(.41666))*1.055-.055,v.rgb*12.92,vec3(lessThanEqual(v.rgb,vec3(.0031308)))),v.a);}
+mediump vec4 outc(mediump vec4 v){return sRGBTransferOETF(v);}
+mediump vec3 tone(mediump vec3 c){c=min(c,vec3(60.));return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
 // thin air above, thick air along the horizon; uGlow is the horizon with the sun behind you
-vec3 sky(vec3 d){float y=max(d.y,0.),s=max(dot(d,uSun),0.),k=1.-y,w=clamp(dot(d.xz,uSun.xz)/max(length(uSun.xz),.01)*.5+.5,0.,1.);k*=k;k*=k;s*=s;s*=s;return mix(uTop,mix(uGlow,uHor,w*w*(3.-2.*w)),k)+uSunCol*.07*s;}
+mediump vec3 sky(mediump vec3 d){mediump vec3 S=uSun,A=uTop,B=uGlow,C=uHor,L=uSunCol*.07;mediump vec2 q=uSun.xz/max(length(uSun.xz),.01)*.5;mediump float y=max(d.y,0.),s=max(dot(d,S),0.),k=1.-y,w=clamp(dot(d.xz,q)+.5,0.,1.);k*=k;k*=k;s*=s;s*=s;return mix(A,mix(B,C,w*w*(3.-2.*w)),k)+L*s;}
 )";
 // Sunlight in the air. uRays holds what the sun lights between you and each of 24 depths (squared, out to 600 m), six across and four down; d: the way you look, a: the spot in front of your head, in tangents
 extern const char* const RAYS = R"(uniform highp sampler2D uRays;uniform vec4 uRT;
-float airlit(vec3 a){if(uRT.w<.5)return 0.;float z=max(-a.z,.01),s=sqrt(min(z,600.)/600.)*24.-1.,k=clamp(floor(s),0.,22.),f=clamp(s-k,0.,1.);vec2 u=clamp((a.xy/z/uRT.xy)*.5+.5,vec2(.5/80.),vec2(79.5/80.)),g=vec2(1./6.,.25);
-vec2 p=texture(uRays,(u+vec2(mod(k,6.),floor(k/6.)))*g).rg;return s<0.?p.x*z/(600./576.):mix(p.x,p.y,f);}
-vec3 shafts(vec3 d,vec3 a){float c=dot(d,uSun),g=1.62-1.20*c;return uSunCol*(uRT.z*airlit(a)*(.09+.25/(g*sqrt(g))));}
+mediump float airlit(vec3 a){if(uRT.w<.5)return 0.;float z=max(-a.z,.01),s=sqrt(min(z,600.)/600.)*24.-1.,k=clamp(floor(s),0.,22.),f=clamp(s-k,0.,1.);vec2 u=clamp((a.xy/z/uRT.xy)*.5+.5,vec2(.5/80.),vec2(79.5/80.)),g=vec2(1./6.,.25);
+mediump vec2 p=texture(uRays,(u+vec2(mod(k,6.),floor(k/6.)))*g).rg;return s<0.?p.x*z/(600./576.):mix(p.x,p.y,f);}
+mediump vec3 shafts(mediump vec3 d,vec3 a){mediump vec3 S=uSun,L=uSunCol*uRT.z;mediump float g=1.62-1.20*dot(d,S);return L*(airlit(a)*(.09+.25*inversesqrt(g*g*g)));}
 // a grain finer than a step of colour, so soft light has no rings in it
-vec3 misted(vec3 c,vec3 d,vec2 q){float s=max(dot(d,uSun),0.),a=1.-q.y;if(a<.004)return c;s*=s;s*=s;s*=s;return c*q.y+uSunCol*q.x*(.37+.55*s*q.y+.05*s)+mix(uAmb,uTop+uHor*.5,.35)*(.40*a+.22*q.x);}
-vec3 fine(vec3 c){return c+(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)*.0085*sqrt(c+.0004);}
+mediump vec3 misted(mediump vec3 c,mediump vec3 d,mediump vec2 q){mediump vec3 S=uSun,L=uSunCol,A=mix(uAmb,uTop+uHor*.5,.35);mediump float s=max(dot(d,S),0.),a=1.-q.y;if(a<.004)return c;s*=s;s*=s;s*=s;return c*q.y+L*(q.x*(.37+.55*s*q.y+.05*s))+A*(.40*a+.22*q.x);}
+mediump vec3 fine(mediump vec3 c){mediump float g=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)*.0085;return c+g*sqrt(c+.0004);}
 )";
-static const char* BOXF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;in vec3 vS;in vec3 vP;in vec3 vL;in vec3 vA;in vec3 vG;flat in vec3 vN;flat in vec3 vC;flat in vec3 vZ;flat in float vW;flat in float vK;
+static const char* BOXF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;in vec3 vS;in vec3 vP;in vec3 vL;in vec3 vA;in vec3 vG;flat in mediump vec3 vN;flat in mediump vec3 vC;flat in vec3 vZ;flat in float vW;flat in mediump float vK;
 // how much of this dot a line of width w covers, for lines every g metres: smooth at any distance, with nothing to shimmer
-float grid(vec2 p,vec2 f,float g,float w){vec2 q=p/g,a=max(f/g,w/g),d=abs(fract(q-.5)-.5),l=smoothstep(a+f/g*.5,a-f/g*.5,d)*min(vec2(1.),w/g/a);l=mix(l,vec2(2.*w/g),smoothstep(.25,.6,f/g));return max(l.x,l.y);}
-void main(){vec3 V=vP-cameraPosition;float D=length(V);vec3 n=vN,A=abs(n),c=vC,v=V/D;vec2 p=A.y>.5?vP.xz:A.x>.5?vP.zy:vP.xy,f=fwidth(p);
-if(vK<1.5){float k=.5*grid(p,f,1.,.012)+.9*grid(p,f,5.,.04);
+mediump float grid(vec2 p,vec2 f0,float g,mediump float w0){float i=1./g;mediump float w=w0*i;mediump vec2 f=f0*i,d=abs(fract(p*i-.5)-.5),a=max(f,w),l=clamp((a-d)/f+.5,0.,1.);l=l*l*(3.-2.*l)*min(vec2(1.),w/a);l=mix(l,vec2(2.*w),smoothstep(.25,.6,f));return max(l.x,l.y);}
+void main(){vec3 V=vP-cameraPosition;float D=length(V);mediump vec3 n=vN,A=abs(n),c=vC,v=V/D,S=uSun,SC=uSunCol,amb=uAmb,bou=uBounce;vec2 p=A.y>.5?vP.xz:A.x>.5?vP.zy:vP.xy,f=fwidth(p);
+if(vK<1.5){mediump float k=.5*grid(p,f,1.,.012)+.9*grid(p,f,5.,.04);
 if(vK>.5&&A.y>.5){vec2 a=abs(fract(vP.xz/vec2(90.,75.))-.5)*vec2(90.,75.),e=smoothstep(-.05,.05,vec2(33.,28.5)-a);c=mix(c*.8,c*1.4,e.x*e.y*step(max(abs(vP.x)/540.,abs(vP.z)/525.),1.));}
 else{vec3 m=vZ-abs(vL)+A*9.;float e=min(m.x,min(m.y,m.z)),r=max(f.x,f.y);k=max(k,smoothstep(.09+r,.06,e)*step(1.,min(vZ.x,vZ.z)));}
 c=mix(c,c*.35+.42,min(k,1.)*.55);}
-float nl=max(dot(n,uSun),0.),sh=0.;if(nl>0.||vK>1.5){const float a=1./4096.;sh=.5*(texture(uDepth,vS+vec3(a,a,0.))+texture(uDepth,vS+vec3(-a,-a,0.)));if(sh>.001&&sh<.999)sh=.5*sh+.25*(texture(uDepth,vS+vec3(-a,a,0.))+texture(uDepth,vS+vec3(a,-a,0.)));}
+mediump float nl=max(dot(n,S),0.),sh=0.;if(nl>0.||vK>1.5){const float a=1./4096.;sh=.5*(texture(uDepth,vS+vec3(a,a,0.))+texture(uDepth,vS+vec3(-a,-a,0.)));if(sh>.001&&sh<.999)sh=.5*sh+.25*(texture(uDepth,vS+vec3(-a,a,0.))+texture(uDepth,vS+vec3(a,-a,0.)));}
 if(vK>1.5){float q=1.-max(-v.y,0.);q*=q;vec2 w=vP.xz*.35+uTime*.25;vec3 m=normalize(vec3(sin(w.x+.7*w.y)*.05+sin(w.y*2.3)*.03,1.,cos(w.y-.6*w.x)*.05)),h=normalize(uSun-v);float g=pow(max(dot(m,h),0.),220.);c=mix(c*(uAmb+uSunCol*.3),sky(vec3(v.x,-v.y,v.z)),.05+.8*q*q)+uSunCol*g*3.*sh;}
 else{ // light from the sky you can see from here, the sun, and what the sun sends back off the street and the walls across from you
-vec2 w=texture(uOpen,vec3(vG.xy,(vW*9.+.5+clamp(vG.z,0.,8.))/45.)).rg;float o=w.x,b=w.y,low=n.y>.5?1.:mix(.72,1.,smoothstep(0.,3.5,vP.y));mediump vec3 SC=uSunCol;vec3 r=reflect(v,n),s=mix(uBounce,uAmb,n.y*.5+.5);
-float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;vec3 gl=mix(uBounce*.8,sky(vec3(r.x,abs(r.y),r.z)),smoothstep(-.05,.12,r.y))*o*(.03+.42*fr);float sp=max(dot(r,uSun),0.);sp*=sp;sp*=sp;sp*=sp;sp*=sp;
-c=c*(s*(.26+1.25*o)*low+SC*(vec3(1.,.93,.84)*(b*.85*low)+nl*sh))+gl+SC*(sp*sh*(.10+.9*fr));}
+mediump vec2 w=texture(uOpen,vec3(vG.xy,(vW*9.+.5+clamp(vG.z,0.,8.))/45.)).rg;mediump float o=w.x,b=w.y,low=n.y>.5?1.:mix(.72,1.,smoothstep(0.,3.5,vP.y));mediump vec3 r=reflect(v,n),s=mix(bou,amb,n.y*.5+.5);
+mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;mediump vec3 gl=mix(bou*.8,sky(vec3(r.x,abs(r.y),r.z)),smoothstep(-.05,.12,r.y))*(o*(.03+.42*fr));
+c=c*(s*((.26+1.25*o)*low)+SC*(vec3(1.,.93,.84)*(b*.85*low)+nl*sh))+gl;if(sh>0.){mediump float sp=max(dot(r,S),0.);sp*=sp;sp*=sp;sp*=sp;sp*=sp;c+=SC*(sp*sh*(.10+.9*fr));}}
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 static const char* SKYV = "in vec3 position;uniform mat3 uRV;out vec3 vD;out vec3 vA;void main(){vD=position;vA=uRV*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}";
 // uSkyT: r lumps of cloud, g their crumbly edges, b high thin wisps, a soft blotches (the Milky Way, the seas of the moon)
