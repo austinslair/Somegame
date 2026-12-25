@@ -55,7 +55,10 @@ mediump vec2 deck(vec3 d){d/=abs(d.x)+abs(d.z)+max(d.y,.0005);vec2 p=vec2(d.x+d.
 )";
 // all the air between you and a spot D away at height y. The clouds begin at 58 m: while you and the spot are well below there is nothing of them between you, and close by nothing of the haze
 const char* const THROUGH = R"(
-mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*(d*2.2e-7+.00012));c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
+mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){
+#ifndef CLOSE
+float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*(d*2.2e-7+.00012));c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
+#endif
 #ifndef LOW
 if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));
 #endif

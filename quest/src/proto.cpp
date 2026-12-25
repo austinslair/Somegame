@@ -82,7 +82,12 @@ mediump vec3 sky(mediump vec3 d){mediump vec3 S=uSun,A=uTop,B=uGlow,C=uHor,L=uSu
 )";
 // Sunlight in the air. uRays holds what the sun lights between you and each of 24 depths (squared, out to 600 m), one behind the other; d: the way you look, a: the spot in front of your head, in tangents
 extern const char* const RAYS = R"(uniform highp sampler2DArray uRays;uniform vec4 uRT;
-mediump float airlit(vec3 a){if(uRT.w<.5)return 0.;float z=max(-a.z,.01),s=sqrt(min(z,600.)/600.)*24.-1.,k=clamp(floor(s),0.,22.),f=clamp(s-k,0.,1.);
+mediump float airlit(vec3 a){if(uRT.w<.5)return 0.;
+#ifdef CLOSE
+float z=max(-a.z,.01);mediump float s=sqrt(z*.96)-1.,k=max(floor(s),0.),f=s-k;
+#else
+float z=max(-a.z,.01),s=sqrt(min(z,600.)/600.)*24.-1.,k=clamp(floor(s),0.,22.),f=clamp(s-k,0.,1.);
+#endif
 mediump vec2 p=texture(uRays,vec3(a.xy/z/uRT.xy*.5+.5,k)).rg;return s<0.?p.x*z/(600./576.):mix(p.x,p.y,f);}
 mediump vec3 shafts(mediump vec3 d,vec3 a){mediump vec3 S=uSun,L=uSunCol*uRT.z;mediump float g=1.62-1.20*dot(d,S);return L*(airlit(a)*(.09+.25*inversesqrt(g*g*g)));}
 // a grain finer than a step of colour, so soft light has no rings in it

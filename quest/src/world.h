@@ -9,8 +9,8 @@
 #include <unordered_map>
 #include <vector>
 struct Uni { std::string name; int comp = 1, n = 1; std::vector<float> v; int tex = -1; int loc = -1; int unit = -1; };
-// alt: the same shader with only what is needed for one kind of stuff: [kind * 2 + 1 if it and your eyes are well below the clouds]. A shape is sorted by kind, Geo::cut says where each begins
-struct Prog { int vo, vl, fo, fl; GLuint id = 0; GLint uModel = -1, uEye = -1; int lastMat = -1, lastVer = -1; bool single = false; std::vector<int> alt; float lastModel[16]; std::unordered_map<std::string, GLint> locs; GLint loc(const std::string& n); };
+// alt: the same shader with only what is needed for one kind of stuff: [kind * steps + how much can be left out: 1 it and your eyes are well below the clouds, 2 and it is close by]. A shape is sorted by kind, Geo::cut says where each begins
+struct Prog { int vo, vl, fo, fl; GLuint id = 0; GLint uModel = -1, uEye = -1; int lastMat = -1, lastVer = -1; bool single = false; std::vector<int> alt; int steps = 2; float lastModel[16]; std::unordered_map<std::string, GLint> locs; GLint loc(const std::string& n); };
 struct Mat { int prog, side, transp, depthW, depthT, blend; std::vector<Uni> u; bool dirty = true; int ver = 0; std::map<std::string, GLuint> own; Uni* get(const char* n); void set(const char* n, std::initializer_list<float> v); };
 struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; std::vector<int> cut; };
@@ -49,9 +49,9 @@ struct World {
   std::function<void(const Eyes&)> before; void frame(const Eyes& e);                                         // send what is shared
   void share();                                                      // the light and the time on their own, for whatever is painted before the picture
   void draw(int eye, V3 at);                                         // eye: 0 or 1, or -1 for both at once
-  void use(Obj& o, int eye, int part = -1, bool low = false); void vao(Obj& o); void build(Obj& o);
+  void use(Obj& o, int eye, int part = -1, int low = 0); void vao(Obj& o); void build(Obj& o);
 private:
-  struct Item { float key; Obj* o; int part; bool low; }; std::vector<Item> list; bool state = false, owned = false; int curProg = -1, curMat = -1; GLuint curVao = 0; int sSide = -1, sBlend = -1, sDW = -1, sDT = -1; void setState(const Mat& m); void bindTex(int unit, GLenum t, GLuint id); GLuint units[16] = {}; GLenum unitT[16] = {};
+  struct Item { float key; Obj* o; int part, low; }; std::vector<Item> list; bool state = false, owned = false; int curProg = -1, curMat = -1; GLuint curVao = 0; int sSide = -1, sBlend = -1, sDW = -1, sDT = -1; void setState(const Mat& m); void bindTex(int unit, GLenum t, GLuint id); GLuint units[16] = {}; GLenum unitT[16] = {};
 public:
   void trim(Obj& o);
   void forget() { curProg = -1; curVao = 0; sSide = sBlend = sDW = sDT = -1; for (auto& u : units) u = 0; }   // somebody else has been using OpenGL

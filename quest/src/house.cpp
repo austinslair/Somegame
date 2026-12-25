@@ -211,13 +211,23 @@ highp vec3 out1=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);vec3 v=
 #else
 vec3 v=V/D;
 #endif
-vec3 N=normalize(vN),T=normalize(vT-N*dot(vT,N)),B=cross(N,T);mediump float L=vC.w;highp float e=vK.y;mediump float j=0.;highp vec2 u=vU,f=fwidth(u);mediump vec3 bend=vec3(0.);
+vec3 N=normalize(vN),T=normalize(vT-N*dot(vT,N)),B=cross(N,T);mediump float L=vC.w;highp float e=vK.y;mediump float j=0.,ch=0.;highp vec2 u=vU,f=fwidth(u);mediump vec3 bend=vec3(0.);
 if(QUOIN){highp float r=fract(vK.z/.76)*2.,l=r<1.?.92:.58;if(e<l&&vK.z>9.4&&vK.z<41.2){L=1.;highp float q=min(min(fract(r),1.-fract(r))*.38,l-e);j=1.-smoothstep(.006,.012+f.x,q);}}
-if(COURSE){highp float h=vK.z/.62,r=floor(h),x=u.x/1.24+.5*mod(r,2.);highp vec2 q=vec2(abs(fract(x)-.5)*1.24,(.5-abs(fract(h)-.5))*.62);q.x=.62-q.x;highp float w=max(f.x,f.y);float a=1.-smoothstep(.007,.011+w,q.x),b=1.-smoothstep(.011,.016+w,q.y);j=max(a,b)*min(1.,.02/max(w,.001));float s=smoothstep(.03,.012,q.y)*(1.-b);bend.y=s*(fract(h)>.5?.6:-.6);highp vec2 c=vec2(floor(x),r);u+=fract(sin(vec2(dot(c,vec2(12.7,31.1)),dot(c,vec2(26.9,18.3))))*437.5)*3.;}
-highp float far=.5*log2(max(f.x*f.y,1e-9))+10.;mediump vec4 t=vec4(.52,.52,.52,.46);mediump vec3 b=vec3(.5,.5,1.);if(ROUGH){highp vec3 at=vec3(u/SZ[int(L)],L);t=texture(uWall,at);b=texture(uBump,at).xyz;}mediump vec4 m=textureLod(uWall,vec3(vU/7.6,7.),far-2.926);mediump vec3 c=t.rgb;mediump float ro=t.a,ao=vK.x*b.z;
+if(COURSE){highp float h=vK.z/.62,r=floor(h),x=u.x/1.24+.5*mod(r,2.);highp vec2 q=vec2(abs(fract(x)-.5)*1.24,(.5-abs(fract(h)-.5))*.62);q.x=.62-q.x;highp float w=max(f.x,f.y);float a=1.-smoothstep(.007,.011+w,q.x),b=1.-smoothstep(.011,.016+w,q.y);j=max(a,b)*min(1.,.02/max(w,.001));float s=smoothstep(.03,.012,q.y)*(1.-b);bend.y=s*(fract(h)>.5?.6:-.6);highp vec2 c=vec2(floor(x),r);ch=fract(sin(r*91.7+c.x*37.3)*4137.);u+=fract(sin(vec2(dot(c,vec2(12.7,31.1)),dot(c,vec2(26.9,18.3))))*437.5)*3.;}
+highp float far=.5*log2(max(f.x*f.y,1e-9))+10.;mediump vec4 t=vec4(.52,.52,.52,.46);mediump vec3 b=vec3(.5,.5,1.);if(ROUGH){
+#if !defined(STUFF)
+highp vec3 at=vec3(u/SZ[int(L)],L);
+#elif STUFF==0
+highp vec3 at=vec3(u*(L<.5?1.0526316:.625),L);
+#elif STUFF==1
+highp vec3 at=vec3(u*(L<2.5?.9090909:L<3.5?.8:1.),L);
+#else
+highp vec3 at=vec3(u*(L<4.5?.3846154:.1094092),L);
+#endif
+t=texture(uWall,at);b=texture(uBump,at).xyz;}mediump vec4 m=textureLod(uWall,vec3(vU/7.6,7.),far-2.926);mediump vec3 c=t.rgb;mediump float ro=t.a,ao=vK.x*b.z;
 if(BRICK){c*=mix(vec3(.42,.40,.46),vec3(1.62,1.62,1.50),m.r)*mix(.82,1.14,m.b);c=mix(c,vec3(dot(c,vec3(.4,.4,.2))),.16)*vec3(.70,.76,.80);}
 else if(TARRED){float g=texture(uWall,vec3(vU/1.37,1.)).g;c*=.33+g*1.9;}else if(WALK){float g=texture(uWall,vec3(vU/.83,1.)).g;highp float y=abs(fract(u.y/.95+.02*sin(u.x*.9))-.5)*.95;float w=1.-smoothstep(.02,.034+f.y,y);c*=(.16+g*1.0)*(.80+.4*m.a);c=mix(c,vec3(.035),w*.75);ro=mix(ro,.55,w);bend.y=.3*w;}
-if(MASON){float s=smoothstep(.52,.95,m.g)*.42+smoothstep(.55,.95,m.a)*.16;c*=1.-s*vec3(.92,.96,1.);if(L>.5){c*=vec3(.62,.62,.64)*mix(.78,1.14,m.b);if(COURSE){highp float h=fract(sin(floor(vK.z/.62)*91.7+floor(vU.x/1.24+.5*mod(floor(vK.z/.62),2.))*37.3)*4137.);c*=.90+.18*h;}}c*=mix(.66,1.,smoothstep(.0,1.6,vK.z+m.a*.8));}
+if(MASON){float s=smoothstep(.52,.95,m.g)*.42+smoothstep(.55,.95,m.a)*.16;c*=1.-s*vec3(.92,.96,1.);if(L>.5){c*=vec3(.62,.62,.64)*mix(.78,1.14,m.b);if(COURSE){c*=.90+.18*ch;}}c*=mix(.66,1.,smoothstep(.0,1.6,vK.z+m.a*.8));}
 if(PAINT){float r=smoothstep(.60,.80,ro);if(vF>3.5){ao=vK.x;c=vec3(.52)*mix(.80,1.08,texture(uWall,vec3(vU*vec2(.55,.045),5.)).r)*mix(.90,1.06,texture(uWall,vec3(vU*.21+.3,5.)).g);ro=vF>4.5?.88:.46;r=0.;}else if(vF>2.5){c=mix(c,vec3(.52,.50,.47),r);ro=min(ro,.5);r=0.;}c=mix(c*vC.rgb*1.9,c,r);}else if(!(PAINT))c*=vC.rgb;c*=1.-.62*j;ao*=1.-.5*j;
 vec2 bb=b.xy*2.-1.;vec3 n=!(ROUGH)?N:normalize(T*(bb.x+bend.x)+B*(bb.y+bend.y)+N*sqrt(max(.05,1.-dot(bb,bb))));
 float nl=max(dot(n,S),0.)*smoothstep(0.,.08,dot(N,S)),sh=nl>0.?sunny(vS)*nl:0.;vec2 w=texture(uOpen,vG).rg;float o=w.x;vec3 SC=uSunCol,s=mix(bou,amb,n.y*.5+.5);
@@ -333,7 +343,7 @@ void House::put(World& w, vector<uint8_t>& geo) {
  
   auto lean = [&](int base, const string& vs, const string& defs, const string& body) { Prog p{}; const string f = string(HEAD) + defs + body; p.vo = w.progs[base].vo; p.vl = vs.size(); p.fo = keep(w.dat, f.data(), f.size()); p.fl = f.size(); w.progs.push_back(p); return (int)w.progs.size() - 1; };
   for (int k = 0; k < 4; k++) { string vs = string(HEAD) + (k ? PANEV : WALLV), fs = string(HEAD) + (k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : "") + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF); Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mat[k] = w.mats.size() - 1; mats.push_back(mat[k]);
-    const int base = w.progs.size() - 1; const string body = string(LOOK) + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF), what = k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : ""; vector<int> alt; if (k) alt = {base, lean(base, vs, what + "#define LOW\n", body)}; else { for (int q = 0; q < 3; q++) for (const char* low : {"", "#define LOW\n"}) alt.push_back(lean(base, vs, "#define STUFF " + std::to_string(q) + "\n" + low, body)); alt.push_back(base); alt.push_back(base); } w.progs[base].alt = alt; }
+    const int base = w.progs.size() - 1; const string body = string(LOOK) + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF), what = k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : ""; vector<int> alt; if (k) alt = {base, lean(base, vs, what + "#define LOW\n", body), lean(base, vs, what + "#define LOW\n#define CLOSE\n", body)}; else { for (int q = 0; q < 3; q++) for (const char* low : {"", "#define LOW\n", "#define LOW\n#define CLOSE\n"}) alt.push_back(lean(base, vs, "#define STUFF " + std::to_string(q) + "\n" + low, body)); for (int q = 0; q < 3; q++) alt.push_back(base); } w.progs[base].alt = alt; w.progs[base].steps = 3; }
   for (int k = 0; k < 3; k++) { const string head = string(HEAD) + (k < 2 ? "#define PHOTO\n" : ""); string vs = head + (k == 0 ? WALLV : k == 1 ? PANEV : FACEV), fs = head + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k == 0 ? WALLF : k == 1 ? PANEF : FACEF); Prog p{}; p.single = k < 2; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mats.push_back(w.mats.size() - 1); if (k < 2) snap[k] = w.mats.size() - 1; }
   // where things are lies apart from how they look: the chip sorts by place first and need not fetch the rest for that. Brick and stone are packed; the panes keep every digit, their rooms are rolled from them
   auto add = [&](const Mesh& m, const char* tag, int k, float rad) { if (k == 1) { Mesh q[2]; part(m, q[0], q[1]); for (int s = 0; s < 2; s++) if (int o = pack(w, geo, q[s], tag, mat[1 + s], 1, rad > 0); o >= 0) own.push_back({o, (int)(rad * 100)}); return; } int o = pack(w, geo, m, tag, mat[k], k, rad > 0); if (o >= 0) own.push_back({o, (int)(rad * 100)}); };
