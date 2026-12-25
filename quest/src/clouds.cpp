@@ -73,8 +73,8 @@ void Clouds::start(World& w) {
 void Clouds::bind(World& w, GLuint p) {
   glUseProgram(p); auto at = [&](const char* n) { return glGetUniformLocation(p, n); }; glUniform1i(at("uVol"), 0); glUniform1i(at("uDet"), 1); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_3D, det); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_3D, vol); float t = w.g.uTime; glUniform4f(at("uW"), std::fmod(t * 2, 5 * SIZE), std::fmod(t * .9f, 5 * SIZE), std::fmod(t * .006f, 1.f), cover); glUniform3f(at("uSun"), w.g.uSun.x, w.g.uSun.y, w.g.uSun.z); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glBindVertexArray(none);
 }
-void Clouds::air(World& w, const float* R, V3 C, float tx, float ty, bool first, bool last) {      // upper and lower half in turn, or both
-  if (!ok) return; glBindFramebuffer(GL_FRAMEBUFFER, veilFb[back]); glViewport(0, 0, RES, RES); glEnable(GL_SCISSOR_TEST); glScissor(0, first ? 0 : RES / 2, RES, first && last ? RES : RES / 2);
+void Clouds::air(World& w, const float* R, V3 C, float tx, float ty, int part, int parts) {      // one strip of it after the other
+  if (!ok) return; glBindFramebuffer(GL_FRAMEBUFFER, veilFb[back]); glViewport(0, 0, RES, RES); glEnable(GL_SCISSOR_TEST); glScissor(0, RES * part / parts, RES, RES * (part + 1) / parts - RES * part / parts); bool last = part == parts - 1;
   if (!low) { const float e[4] = {0, 1, 0, 1}; for (int i = 0; i < 8; i++) glClearBufferfv(GL_COLOR, i, e); } else { GLuint p = prog[0]; bind(w, p); glUniformMatrix3fv(glGetUniformLocation(p, "uR"), 1, false, R); glUniform3f(glGetUniformLocation(p, "uC"), C.x, C.y, C.z); glUniform2f(glGetUniformLocation(p, "uT"), tx, ty); glDrawArrays(GL_TRIANGLES, 0, 3); }
   glDisable(GL_SCISSOR_TEST); if (last) { w.named["uVeil"] = veil[back]; back = 1 - back; } glBindVertexArray(0);
 }

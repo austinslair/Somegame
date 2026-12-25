@@ -9,7 +9,7 @@ bool Game::poleGrip(int h, Grip& k) {
   if (!to) return false; k = {}; k.k = Grip::bar; k.rod = to - &city.poles[0]; k.s = at; k.p = to->at(at); k.dir = to->way(at); k.rad = .025f; k.pole = true; V3 n = a - k.p; n -= k.dir * dot(n, k.dir); if (to->d.y < .5f) n.y = std::max(n.y, .15f); k.n = len(n) > .01f ? norm(n) : to->d.y > .5f ? norm(head() - k.p - V3{0, head().y - k.p.y, 0}) : V3{0, 1, 0}; return true;
 }
 void Game::barStart(int h) {
-  HandS& H = hs[h]; if (hs[1 - h].climb) return; bar = {}; if (H.k.k != Grip::bar || std::fabs(H.k.dir.y) > .5f || p.grounded || p.stuck || flip || p.speed() < 2.5f) return; V3 v = p.vel, ax = H.k.dir, f = norm(cross(ax, {0, 1, 0})); if (dot(v, f) < 0) f = -f;
+  HandS& H = hs[h]; if (hs[1 - h].climb) return; bar = {}; if (H.k.k != Grip::bar || std::fabs(H.k.dir.y) > .5f || p.grounded || p.stuck || flip || p.speed() < 2.5f || proto.halloran.ladder(H.k.p)) return; V3 v = p.vel, ax = H.k.dir, f = norm(cross(ax, {0, 1, 0})); if (dot(v, f) < 0) f = -f;
   bar.on = true; bar.rod = H.k.rod; bar.s = H.k.s; bar.P = H.k.p; bar.ax = ax; bar.f = f; bar.pull = H.k.p - (rigP + q * in.h[h].p); V3 s = head() - V3{0, .22f, 0} + bar.pull - bar.P; float a = dot(s, f), b = std::max(-s.y, .18f); bar.th = bar.th0 = clamp(std::atan2(a, b), -1.2f, 1.2f); bar.r = clamp(std::hypot(a, b), .38f, .64f);
   float to = std::max(0.f, dot(v, f)) + .6f * std::max(0.f, -v.y); bar.w = std::min(to / SR, 6.2f); bar.keep = std::max(1.f, std::max(0.f, dot(v, f)) / (std::max(bar.w, .1f) * SR)); bar.along = dot(v, ax); hap(h, std::min(1.f, .4f + to * .04f), 90); snd.play("taut", std::min(.4f, .08f + to * .014f), h ? .25f : -.25f, .7f);
 }

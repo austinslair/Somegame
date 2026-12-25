@@ -15,7 +15,8 @@ struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; };
 struct Obj {
   std::string tag; int mat, geo; bool points; int order, inst, n, im, ic; M4 model; V3 c; float r; std::vector<float> num;
-  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
+  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; const std::vector<V3>* spots = nullptr; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
+  // spots: middles of balls of radius r that hold all of it, for what has no one middle
   // dyn: a buffer of instances we fill ourselves. whole: do not test it against the view
 };
 struct Data { int off, n, w; char t; };
@@ -26,7 +27,15 @@ struct Globals {
   float uClT[2]; float uClK, uShK; float uNight, uExp, uPLn, pad;
 };
 struct Eyes { M4 proj[2], view[2]; float cam[2][4]; };
+// What the eyes can see: the edges of both views, and a few big walls near by that hide whatever stands behind them
+struct Sight {
+  int ne = 0; float pl[2][5][4]; V3 eye[2]; struct Wall { V3 lo, hi; }; std::vector<Wall> walls; void look(const Eyes& e, int one);
+  bool ball(V3 c, float r) const { for (int e = 0; e < ne; e++) { bool in = true; for (auto& p : pl[e]) if (p[0] * c.x + p[1] * c.y + p[2] * c.z + p[3] < -r) { in = false; break; } if (in) return true; } return false; }
+  bool box(V3 lo, V3 hi) const { for (int e = 0; e < ne; e++) { bool in = true; for (auto& p : pl[e]) if (p[0] * (p[0] > 0 ? hi.x : lo.x) + p[1] * (p[1] > 0 ? hi.y : lo.y) + p[2] * (p[2] > 0 ? hi.z : lo.z) + p[3] < 0) { in = false; break; } if (in) return true; } return false; }
+  bool behind(V3 lo, V3 hi) const;      // all of it, for both eyes, behind one and the same wall
+};
 struct World {
+  Sight sight;
   std::vector<Prog> progs; std::vector<Mat> mats; std::vector<Geo> geos; std::vector<Obj> objs; std::map<std::string, Data> data; std::map<std::string, std::vector<float>> num; std::vector<uint8_t> dat; std::map<std::string, int> shared;
   struct Tex { GLenum target = GL_TEXTURE_2D; GLuint id = 0; }; std::vector<Tex> tex; std::map<std::string, GLuint> named;   // named: textures the game makes itself (shadows)
   GLuint buf = 0, ubo = 0, eyeUbo = 0; Globals g{}; Eyes eyes{}; bool multiview = false, srgbWrite = true; int drawn = 0, tris = 0; std::function<void(World&, std::vector<uint8_t>& geo)> more;   // more: adds shapes, shaders and things of its own before all of it goes to the chip
@@ -35,6 +44,7 @@ struct World {
   std::vector<Obj*> tagged(std::string_view t) { std::vector<Obj*> r; for (auto& o : objs) if (o.tag == t) r.push_back(&o); return r; }
   void instances(Obj& o, const float* m, int n);                     // n matrices of 16
   void raw(Obj& o, const float* d, int bytes);                       // lay 1: boxes [iPos x3, iSize x3, iCol x3, iSty x2], lay 2: threads [P x4, V x4, K x2], lay 3: cloth [position x3, normal x3]
+  std::function<void()> hide;      // once it is known where the eyes look, before anything is drawn
   std::function<void(const Eyes&)> before; void frame(const Eyes& e);                                         // send what is shared
   void share();                                                      // the light and the time on their own, for whatever is painted before the picture
   void draw(int eye, V3 at);                                         // eye: 0 or 1, or -1 for both at once
@@ -42,6 +52,6 @@ struct World {
 private:
   std::vector<std::pair<float, Obj*>> list; bool state = false; int curProg = -1; GLuint curVao = 0; int sSide = -1, sBlend = -1, sDW = -1, sDT = -1; void setState(const Mat& m); void bindTex(int unit, GLenum t, GLuint id); GLuint units[16] = {}; GLenum unitT[16] = {};
 public:
-  void trim(Obj& o, const float (*pl)[5][4], int ne);
+  void trim(Obj& o);
   void forget() { curProg = -1; curVao = 0; sSide = sBlend = sDW = sDT = -1; for (auto& u : units) u = 0; }   // somebody else has been using OpenGL
 };
