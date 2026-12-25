@@ -16,7 +16,7 @@ struct Attr { int loc, size; char type; int stride, off, len, inst; };
 struct Geo { char it; int io, count, verts; float rad = 1e9f; std::vector<Attr> a; std::vector<int> cut; };
 struct Obj {
   std::string tag; int mat, geo; bool points; int order, inst, n, im, ic; M4 model; V3 c; float r; std::vector<float> num;
-  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; const std::vector<V3>* spots = nullptr; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
+  GLuint vao = 0, dyn = 0, dynC = 0; int count = -1; bool on = false; bool whole = false; float roof = 1e9f; const std::vector<V3>* spots = nullptr; int lay = 0; std::vector<float> cpu;   // cpu: instances that are tried against the view one by one
   // spots: middles of balls of radius r that hold all of it, for what has no one middle
   // dyn: a buffer of instances we fill ourselves. whole: do not test it against the view
 };

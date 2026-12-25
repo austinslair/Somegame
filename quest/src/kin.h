@@ -16,6 +16,7 @@ struct Kin {
   void layout(int k); void put(World& w, std::vector<uint8_t>& geo, const int* progs, int quad); void start(World& w); void update(World& w, V3 e); void photo(World& w); void lit(World& w, const M4& m);
   void masses(const std::function<void(V3, V3, V3)>& f) const; V3 low() const; V3 high() const; int at(V3 p) const;      // masses: its great lumps, with a colour. at: what it is made of there, as House::Stuff
 private:
-  std::vector<Cell> cells; struct Bit { int o, f; float in; bool fine; }; std::vector<Bit> bits; int flat = -1, FW = 2048, FH = 1024; float far = 34, grid[4] = {}; V3 seen{1e9f, 0, 0}, tone; std::vector<uint8_t> hang; std::vector<std::vector<float>> cutA, cutY;
+  std::vector<Cell> cells; struct Bit { int o, f; float in, top; bool fine; };      // top: how high the roof behind it is; from up there it is seen from behind as well
+  std::vector<Bit> bits; int flat = -1, FW = 2048, FH = 1024; float far = 34, grid[4] = {}; V3 seen{1e9f, 0, 0}, tone; std::vector<uint8_t> hang; std::vector<std::vector<float>> cutA, cutY;
   V3 on(int f, float a, float y, float d) const { const Side& s = side[f]; return s.o + s.r * a + s.n * d + V3{0, y, 0}; } void rows(int f, int t, std::vector<float>& a, std::vector<float>& y) const;
 };
