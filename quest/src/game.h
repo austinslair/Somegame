@@ -5,6 +5,7 @@
 #include "sound.h"
 #include "things.h"
 #include "body.h"
+#include "lan.h"
 struct XHand { bool ok = false; V3 p; Q4 q; float trig = 0, grip = 0, x = 0, y = 0; bool a = false, b = false, click = false, thumb = false; };
 struct XIn { V3 p{0, 1.65f, 0}; Q4 q; XHand h[2]; float fps = 0, gpu = 0, hz = 72; bool menu = false; };
 struct Buzz { int side; float amp, sec; };
@@ -46,15 +47,16 @@ private:
   struct Glob { bool on = false; V3 p, v; Q4 q; float t = 0; Body* aim = nullptr; int id = 0; } globs[6]; struct Net { bool on = false; Body* body = nullptr; int id = 0; V3 n; float t = 0; std::vector<float> bits; std::vector<V3> loose[2]; } nets[16]; Obj* netObj = nullptr; bool netNew = false;
   static void putNets(World& w, std::vector<uint8_t>& geo); void weave(Net& N, Body* b, V3 p, V3 n); void net(Body* b, V3 p, V3 n); void impact(int h); void burst(Body& b, V3 at, V3 d); void impacts(float dt); void torn(Body& b);
   void knock(int h, V3 T, float* u); bool meet(int h, V3& goal, const Q4& rot, float s, float dt); void rub(int h, bool on, float dt); void strung(float dt);
-public: Things things;
+public: Things things; Lan lan; Snap palAt[Lan::MOST]; bool palOn[Lan::MOST] = {}; void join(int i);      // the others (pals.cpp)
+private: struct Follow { V3 p, v; Q4 q; float t = 0; int hand = -1, who = 0; }; std::vector<Follow> follow; std::vector<Body*> byId; int shared = 0; Figure palBody[Lan::MOST]; Obj* palO[Lan::MOST][4] = {}; bool palShot[Lan::MOST][2] = {}; int palRod[Lan::MOST] = {}; std::string note; float noteT = 9, beatT = 0, netT = -9; Obj* palWeb(int i, int k) { size_t n = 20 + i * 5 + k; return n < web.size() ? web[n] : nullptr; } void pals(float dt); void heed(int who, const Moved& m); void claim(Body& b); void yield(Body& b); void glovePose(Obj& o, int h, const float* curl, const float* root, float over);
 private: void events(); void webs(float dt); void hearing(float dt);
   std::vector<Obj*> glove, web, aim;
   Cord cord[2]; float lineAge[2] = {}; std::vector<V3> lastPts[2]; V3 lastN[2]; struct Cut { std::vector<V3> p, o; float t = 9, seg = 0; bool wall = true; V3 n, end, ev; }; Cut cuts[4]; int cutI = 0; Hold hold[2], strungH[12][2]; bool held[2] = {}; std::vector<V3> tailP[2], tailO[2]; float vyWas = 0, T0[2] = {}, tautT = 0, inT = 0; bool inside = false; int frame = 0; GLuint txProg = 0, txTex = 0, txVao = 0, txBuf = 0; float fpsShow = 72; float vig = 0;
-  struct { bool on = false, flew = false; V3 P, ax, f, pull, D, was, want; int rod = -1; float s = 0, th = 0, th0 = 0, w = 0, r = .5f, keep = 1, along = 0, t = 0; } bar; bool poleGrip(int h, Grip& k); void barStart(int h); void barStep(float dt, In& i); bool barFly(); void flex(float dt, In& i); int rodWas = -1; float fellWas = 0;      // hands on a pole (swing.cpp)
+  struct { bool on = false, flew = false; V3 P, ax, f, pull, D, was, want; int rod = -1; float s = 0, th = 0, th0 = 0, w = 0, r = .5f, keep = 1, along = 0, t = 0; } bar; bool poleGrip(int h, Grip& k); void barStart(int h); void barStep(float dt, In& i); bool barFly(); void flex(float dt, In& i); int rodWas = -1, gripRod[2] = {-1, -1}; float fellWas = 0;      // hands on a pole (swing.cpp)
   struct { bool on = false; float t = 0, T = 1; V3 ax; Q4 from; } turnover; struct Combo { std::vector<std::string> last; int n = 0, kinds = 0, top = 0; float quiet = 9, show = 0, pop = 0; } combo; float airT = 0, runT = 0, slipT = 0, spun = 0; bool flung = false; void did(const char* what); void comboStep(float dt); void somersault(float x, float y);      // moves strung together (combo.cpp)
   bool wasMenu = false, panels = false; float panelK = 0, calK = 0, frameK = 1, best = 0, speedShow = 0; void hudStep(float dt);      // the inside of the mask (hud.cpp)
   // the settings (settings.cpp)
-public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rays = true, rings = true, speed = false, fps = false, hops = true, combos = true; int hz = 0; float shake = 1, light = 1, game = 1, wind = 1; } set;
+public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rays = true, rings = true, speed = false, fps = false, hops = true, combos = true, multi = false; int hz = 0, name = -1; float shake = 1, light = 1, game = 1, wind = 1; } set;
 private: int tab = 0, setId[2] = {-1, -1}, setTick[2] = {}; bool setOn[2] = {}, setNear[2] = {}, sure = false; float setH[2] = {1, 1}; V3 hudP, hudAt, setAt; float setS = 1; V3 setSeen[2] = {{0, 0, 1}, {0, 0, 1}}; Q4 hudQ, hudR; std::vector<Item> items() const; void openSettings(bool on); void press(const Item& i, float x); void pokeSettings(float dt); void drawSettings(Ink& k) const; void applySet(); void saveSet(); void loadSet();
 public: void drawHud(int eye);
 };

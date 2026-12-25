@@ -9,6 +9,7 @@
 | Reel in or out | right stick up or down, with a web out |
 | Zip to a ledge, a roof edge or a strung web | point your free hand at it until the orange ring shows, then press B (right hand) or Y (left hand): the web sticks there. Pull it towards you to go, harder to go faster. Press the button again to let go instead. Tap A as you arrive to launch on, shoot a web with the other hand to swing off |
 | Climb, grab ledges, grab your web, crates | grip |
+| Play with friends | menu button, PLAYERS, turn Multiplayer on, on every headset. Up to four on the same Wi-Fi with the same version of the game; you find each other by yourselves. You see each other's body, hands and webs, and share the crates, balls and barrels: hand them over, throw them to each other. Go to somebody with the button that has their name |
 | Take out your phone | it sticks out of a pocket on your right thigh: put a hand on it and hold grip. Let go and it slips back into the pocket |
 | Hold it in both hands | put your other hand to its edge and hold grip too. Hands close together it stands upright, pull them apart and it lies on its side for films. Let go with either hand and the other keeps it |
 | Type with your thumbs | upright in both hands with the keyboard open: each stick moves a thumb over its half of the keys, the trigger of that hand presses. The keyboard opens when you tap a search box with a finger |

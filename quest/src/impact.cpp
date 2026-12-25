@@ -44,6 +44,7 @@ void Game::impact(int h) {
   { V3 E = head(), T = a - E; float L = len(T); if (L > .05f && city.ray(E, T / L, L + .04f)) { hap(h, .3f, 25); return; } } *g = {}; g->on = true; g->aim = foe; g->id = foe ? foe->id : 0; g->p = a; g->v = d * (58 + std::max(0.f, dot(p.vel, d))); g->q = H.rot; H.kick = 1; float pan = h ? .28f : -.28f; hap(h, 1, 90); snd.play("shot", .75f, pan, .78f); snd.play("payout", .3f, pan, 1.5f, .02f); snd.play("sling", .2f, pan, 1.4f); spray(a, d, 14, 9, .45f, .25f, .0016f, 6, p.vel);
 }
 void Game::burst(Body& b, V3 at, V3 d) {
+  if (b.net) claim(b);
   at = b.pos + norm(at - b.pos) * b.r; spray(at, -d, 16, 6, .85f, .4f); this->at("splat", .9f, at, .8f); if (b.pin.on) { b.pin.tear = 0; net(&b, {}, {}); return; }
   // back against a wall if there is one behind it, else down on the floor
   bool air = !b.touch && !b.sleep; V3 f{d.x, 0, d.z}; float flat = len(f); b.gumT = 0; b.sleep = false; b.rest = 0; b.w += V3{some() - .5f, some() - .5f, some() - .5f} * 5; b.gum = 1;
