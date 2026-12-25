@@ -86,9 +86,9 @@ void Clouds::air(World& w, const float* R, V3 C, float tx, float ty, int part, i
   if (!low) { const float e[4] = {0, 1, 0, 1}; for (int i = 0; i < 8; i++) glClearBufferfv(GL_COLOR, i, e); } else { GLuint p = prog[0]; bind(w, p); glUniformMatrix3fv(glGetUniformLocation(p, "uR"), 1, false, R); glUniform3f(glGetUniformLocation(p, "uC"), C.x, C.y, C.z); glUniform2f(glGetUniformLocation(p, "uT"), tx, ty); glDrawArrays(GL_TRIANGLES, 0, 3); }
   glDisable(GL_SCISSOR_TEST); if (last) { w.named["uVeil"] = veil[back]; back = 1 - back; } glBindVertexArray(0);
 }
-void Clouds::skies(World& w, bool all) {      // a piece of the next sky every other frame, while the last two are mixed: it drifts and changes, and nobody sees it being made
+void Clouds::skies(World& w, bool all) {      // a small piece of the next sky in every frame, while the last two are mixed: it drifts and changes, and nobody sees it being made
   if (!ok) return; GLint was, vp[4]; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &was); glGetIntegerv(GL_VIEWPORT, vp); glViewport(0, 0, SKY, SKY); bind(w, prog[1]);
   if (all) { for (int k : {a, b}) { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[k]); glDisable(GL_SCISSOR_TEST); glDrawArrays(GL_TRIANGLES, 0, 3); } tile = 0; }
-  else if (rest = !rest; !rest) { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[c]); glEnable(GL_SCISSOR_TEST); glScissor(tile % 8 * (SKY / 8), tile / 8 * (SKY / 16), SKY / 8, SKY / 16); glDrawArrays(GL_TRIANGLES, 0, 3); glDisable(GL_SCISSOR_TEST); if (++tile == TILES) { tile = 0; int o = a; a = b; b = c; c = o; } }
-  fade[0] = a; fade[1] = b; fade[2] = (tile + (rest ? .5f : 0)) / TILES; glBindVertexArray(0); glUseProgram(0); glBindFramebuffer(GL_FRAMEBUFFER, was); glViewport(vp[0], vp[1], vp[2], vp[3]); w.forget();
+  else { glBindFramebuffer(GL_FRAMEBUFFER, skyFb[c]); glEnable(GL_SCISSOR_TEST); glScissor(tile % 8 * (SKY / 8), tile / 8 * (SKY / 32), SKY / 8, SKY / 32); glDrawArrays(GL_TRIANGLES, 0, 3); glDisable(GL_SCISSOR_TEST); if (++tile == TILES) { tile = 0; int o = a; a = b; b = c; c = o; } }
+  fade[0] = a; fade[1] = b; fade[2] = (float)tile / TILES; glBindVertexArray(0); glUseProgram(0); glBindFramebuffer(GL_FRAMEBUFFER, was); glViewport(vp[0], vp[1], vp[2], vp[3]); w.forget();
 }
