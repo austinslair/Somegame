@@ -6,7 +6,7 @@ void City::set(const float* boxes, int count) {
   each([&](int k, int) { start[k + 1]++; }); for (size_t i = 1; i < start.size(); i++) start[i] += start[i - 1]; list.resize(start.back()); std::vector<int> at(start.begin(), start.end() - 1); each([&](int k, int i) { list[at[k]++] = i; });
   LOG("city: %d solid boxes, %d by %d squares", n, gw, gh);
 }
-bool City::isLand(float x, float z) const { for (auto& P : land) { bool in = false; for (size_t i = 0, j = P.size() - 1; i < P.size(); j = i++) if ((P[i].z > z) != (P[j].z > z) && x < (P[j].x - P[i].x) * (z - P[i].z) / (P[j].z - P[i].z) + P[i].x) in = !in; if (in) return true; } return false; }
+bool City::isLand(float x, float z) const { for (auto& P : land) { if (x < P[0].x - 1200 || x > P[0].x + 2700) continue; bool in = false; for (size_t i = 0, j = P.size() - 1; i < P.size(); j = i++) if ((P[i].z > z) != (P[j].z > z) && x < (P[j].x - P[i].x) * (z - P[i].z) / (P[j].z - P[i].z) + P[i].x) in = !in; if (in) return true; } return false; }
 Hit City::ray(V3 O, V3 d, float max) {
   uint32_t T = ++tick; float best = max; int ax = -1, bo = -1; float sg = 0; if (d.y < -1e-6f) { float t = -O.y / d.y; if (t > 0 && t < best && isLand(O.x + d.x * t, O.z + d.z * t)) { best = t; ax = 1; sg = 1; } }
   int gX = (int)std::floor((O.x - gx) / G), gZ = (int)std::floor((O.z - gz) / G), sx = d.x >= 0 ? 1 : -1, sz = d.z >= 0 ? 1 : -1; float ix = 1 / (d.x ? d.x : 1e-9f), iy = 1 / (d.y ? d.y : 1e-9f), iz = 1 / (d.z ? d.z : 1e-9f), tx = ((gX + (sx > 0)) * G + gx - O.x) * ix, tz = ((gZ + (sz > 0)) * G + gz - O.z) * iz, t0 = 0, ddx = std::fabs(G * ix), ddz = std::fabs(G * iz);

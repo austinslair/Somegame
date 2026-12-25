@@ -7,13 +7,13 @@ using std::string; extern const char *const HEAD, *const LOOK, *const RAYS, *con
 namespace {
 struct Kind { int from, n; }; const Kind K[] = {{0, 10}, {10, 6}, {16, 7}, {23, 1}, {0, 1}};      // which pictures of ads.bin are whose
 // instanceMatrix: to the right, how wide, and the first picture | up, how high, and how many there are | outwards, how deep, and the kind (8 more if it is paper, not lamps) | the middle, and the dice
-const char* const V_ = R"(in vec3 position;in vec3 normal;in mat4 instanceMatrix;uniform mat4 uLight[2];uniform mat3 uRV;uniform vec3 uRC;
+const char* const V_ = R"(in vec3 position;in vec3 normal;in mat4 instanceMatrix;uniform mat4 uLight[3];uniform mat3 uRV;uniform vec3 uRC;
 out highp vec3 vS;out highp vec3 vP;out highp vec3 vA;out highp vec3 vG;out highp vec2 vM;flat out vec3 vN;flat out highp vec4 vI;flat out highp vec4 vZ;
 void main(){mat3 R=mat3(instanceMatrix);vec3 s=vec3(length(R[0]),length(R[1]),length(R[2]));vP=(R*position)+instanceMatrix[3].xyz;vN=normalize(R*(normal/(s*s)));vM=(position.xy+.5)*s.xy;vZ=vec4(s.xy,normal.z,instanceMatrix[3].w);vI=vec4(instanceMatrix[0].w,instanceMatrix[1].w,mod(instanceMatrix[2].w,8.),step(7.5,instanceMatrix[2].w));
-vS=(uLight[instanceMatrix[3].x>660.?1:0]*vec4(vP+vN*.3,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 g=vP+vN*5.;vG=vec3((g.x+1000.)/1760.,g.z/1760.+.5,(clamp((g.y-1.5)/16.,0.,8.)+36.5)/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
+vS=(uLight[distance(instanceMatrix[3].xz,uLight[2][0].xy)>uLight[2][0].z?1:0]*vec4(vP+vN*.3,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 g=vP+vN*5.;vG=vec3((g.x+1000.)/3744.,(g.z+1264.)/4064.,(clamp((g.y-1.5)/16.,0.,8.)+36.5)/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 const char* const F_ = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;uniform mediump sampler2DArray uAds;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in highp vec3 vG;in highp vec2 vM;flat in vec3 vN;flat in highp vec4 vI;flat in highp vec4 vZ;
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,n=vN,S=uSun,SC=uSunCol;mediump float dark=1.-smoothstep(.30,1.2,SC.r),dusk=S.y<.4?1.:0.,o=texture(uOpen,vG).r,nl=max(dot(n,S),0.),sh=0.;highp vec2 f2=fwidth(vM);highp float f=max(max(f2.x,f2.y),1e-4);
-if(nl>0.){const highp float a=1./5120.;sh=.5*(texture(uDepth,vS+vec3(a,a*.667,0.))+texture(uDepth,vS+vec3(-a,-a*.667,0.)));}mediump vec3 day=hemi(n)*(.26+1.25*o)+SC*(nl*sh),c=vec3(.028,.030,.034)*day;int k=int(vI.z+.5);
+if(nl>0.){const highp float a=1./4096.;sh=.5*(texture(uDepth,vS+vec3(a,a*.333,0.))+texture(uDepth,vS+vec3(-a,-a*.333,0.)));}mediump vec3 day=hemi(n)*(.26+1.25*o)+SC*(nl*sh),c=vec3(.028,.030,.034)*day;int k=int(vI.z+.5);
 mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;mediump vec3 r=reflect(v,n);c+=sky(vec3(r.x,abs(r.y),r.z))*(o*(.02+.22*fr));
 if(k==4){highp float e=min(min(vM.x,vZ.x-vM.x),.4);if(n.y>.5||vZ.z>.5){mediump float b=smoothstep(.02,.02+f,e),l=n.y>.5?1.:.30+.30*smoothstep(0.,.29,vM.y);l*=.86+.14*smoothstep(.02,.02+f,abs(fract(vM.x/1.75)-.5)*1.75);c+=vec3(.85,.022,.018)*(b*l*mix(1.2,.62,dark));}}
 else if(vZ.z>.5){const highp float R=.13;highp vec2 q=vM-R,z=vZ.xy-2.*R;highp vec2 e2=min(q,z-q);highp float e=min(e2.x,e2.y);mediump float in_=smoothstep(-f*.5,f*.5,e);

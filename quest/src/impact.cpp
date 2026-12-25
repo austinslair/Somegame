@@ -3,9 +3,9 @@
 #include <cstring>
 static const V3 X1{1, 0, 0}, Y1{0, 1, 0};
 // Every net is drawn at once: short round pieces of thread, each with the moment it grows. aP: from, width there. aV: to, width there. aK: when
-static const char* NETV = R"(in vec3 position;in vec3 normal;in vec4 aP;in vec4 aV;in vec2 aK;uniform float uTime;uniform mat4 uLight[2];out vec3 vS;out vec3 vP;out vec3 vN;out float vU;
+static const char* NETV = R"(in vec3 position;in vec3 normal;in vec4 aP;in vec4 aV;in vec2 aK;uniform float uTime;uniform mat4 uLight[3];out vec3 vS;out vec3 vP;out vec3 vN;out float vU;
 void main(){float g=clamp((uTime-aK.x)*22.,0.,1.),t=position.z;vec3 a=aP.xyz,e=mix(a,aV.xyz,g),d=normalize(aV.xyz-a),x=normalize(cross(d,abs(d.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.))),y=cross(d,x);
-vec3 c=mix(a,e,t);float w=g<=0.?0.:max(mix(aP.w,aV.w,t),distance(c,cameraPosition)*.00075);vN=x*position.x+y*position.y;vP=c+vN*w+d*(t*2.-1.)*w*.5;vU=aK.y+length(c-a);vS=(uLight[aP.x>660.?1:0]*vec4(vP+vN*.05,1.)).xyz*.5+.5;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
+vec3 c=mix(a,e,t);float w=g<=0.?0.:max(mix(aP.w,aV.w,t),distance(c,cameraPosition)*.00075);vN=x*position.x+y*position.y;vP=c+vN*w+d*(t*2.-1.)*w*.5;vU=aK.y+length(c-a);vS=(uLight[distance(aP.xz,uLight[2][0].xy)>uLight[2][0].z?1:0]*vec4(vP+vN*.05,1.)).xyz*.5+.5;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 static const char* NETF = R"(uniform highp sampler2DShadow uDepth;in vec3 vS;in vec3 vP;in vec3 vN;in float vU;
 void main(){vec3 n=normalize(vN),v=normalize(vP-cameraPosition);float sh=texture(uDepth,vS),f=1.-abs(dot(n,v));vec3 c=vec3(.74,.76,.79)*(.93+.07*sin(vU*900.+n.x*3.));c*=hemi(n)*1.15+uSunCol*(max(dot(n,uSun),0.)*.75+.12)*sh+f*f*.05;c=hazed(c,vP);frag=outc(vec4(tone(c),1.));})";
 void Game::putNets(World& w, std::vector<uint8_t>& geo) {
