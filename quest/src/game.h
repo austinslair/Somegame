@@ -1,5 +1,6 @@
 // One frame of Longline on a headset: hands and head in, movement, and where the eyes end up.
 #pragma once
+#include <array>
 #include "proto.h"
 #include "player.h"
 #include "sound.h"
@@ -7,7 +8,7 @@
 #include "body.h"
 #include "lan.h"
 struct XHand { bool ok = false; V3 p; Q4 q; float trig = 0, grip = 0, x = 0, y = 0; bool a = false, b = false, click = false, thumb = false; };
-struct XIn { V3 p{0, 1.65f, 0}; Q4 q; XHand h[2]; float fps = 0, gpu = 0, hz = 72; bool menu = false; };
+struct XIn { V3 p{0, 1.65f, 0}; Q4 q; XHand h[2]; float fps = 0, gpu = 0, cpu = 0, hz = 72; int gpuN = 0; bool menu = false; };
 struct Buzz { int side; float amp, sec; };
 struct Grip { bool pole = false; int rod = -1; float s = 0; enum K { none, flat, ledge, bar } k = none; V3 p, n, dir; float top = 0, rad = 0, side = 0; bool hang = false, over = false, set = false; };
 void duoIn(int h, bool wide, V3& at, Q4& r);   // the phone in both hands, seen from one of them
@@ -59,4 +60,6 @@ private: void events(); void webs(float dt); void hearing(float dt);
 public: struct Set { int turnWay = 0, turnBy = 1, tint = 0, day = 0; bool music = true, rays = true, rings = true, speed = false, fps = false, hops = true, combos = true, multi = false, mist = true; int hz = 0, name = -1; float shake = 1, light = 1, game = 1, wind = 1; } set;
 private: int tab = 0, setId[2] = {-1, -1}, setTick[2] = {}; bool setOn[2] = {}, setNear[2] = {}, sure = false; float setH[2] = {1, 1}; V3 hudP, hudAt, setAt; float setS = 1; V3 setSeen[2] = {{0, 0, 1}, {0, 0, 1}}; Q4 hudQ, hudR; std::vector<Item> items() const; void openSettings(bool on); void press(const Item& i, float x); void pokeSettings(float dt); void drawSettings(Ink& k) const; void applySet(); void saveSet(); void loadSet();
 public: void drawHud(int eye);
+  // the speed test (trial.cpp): leaves out one thing after the other where you stand, and tells how long the graphics chip takes without it
+  struct Trial { int at = -1, seen = 0, n = 0; float t = 0, ms = 0, fps = 0, cpu = 0; bool show = false, canPlain = false, plain = false; std::vector<std::array<float, 3>> got; } trial; void tryOut(); void trialStep(float dt); void drawTrial(Ink& k) const;
 };

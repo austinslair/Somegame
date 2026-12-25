@@ -10,6 +10,7 @@ extern const char *const HEAD, *const LOOK;   // how each shader begins, and the
 struct Proto {
   void settle(World& w, bool wait);
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
+  bool noClouds = false, noRays = false;      // for the speed test
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
   ~Proto() { if (job.joinable()) job.join(); }
   House halloran; Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1; int home = 0;
