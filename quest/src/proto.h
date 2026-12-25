@@ -4,13 +4,14 @@
 #include <thread>
 #include "city.h"
 #include "clouds.h"
+#include "house.h"
 #include "world.h"
 extern const char *const HEAD, *const LOOK;   // how each shader begins, and the light they all share
 struct Proto {
   struct Box { V3 p, s, col; float kind, pad; };          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
   ~Proto() { if (job.joinable()) job.join(); }
-  Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1;
+  House halloran; Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1; int home = 0;
   void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
   void row(float x, float z, float y, int n, bool big); void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye); void touch(World& w, const V3* c, const float* r, int n); void bow(World& w, std::vector<int> which, V3 eye);
   static constexpr float LAND = 640, EDGE = 800, CELL = 2;   // half the island, half the shadow map (tools/bake.py knows EDGE too), and how fine the shadows are

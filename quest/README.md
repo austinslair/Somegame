@@ -6,6 +6,7 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 - `src/game.cpp` hands and webs
 - `src/player.cpp` movement, the same rules as `../src/player.js`. `test/feel.mjs` plays one script through both and fails if they end up apart
 - `src/proto.cpp` the prototype city: where the boxes go, how they look, light and shadow
+- `src/house.cpp` the one real building: its shape, what is solid for hands (`City::HAND`) and for a body that runs along it (`City::WALL`), its brick, its glass and what it mirrors
 - `src/play.cpp`, `things.cpp`, `body.cpp` what your hands can do, loose things and strung webs, your own body
 - `src/world.cpp`, `city.cpp`, `sound.cpp` drawing, what is solid, mixing
 - `test/picture.cpp` draws it on an ordinary computer; `xr.cpp` also builds there against Monado
@@ -13,3 +14,5 @@ C++ with OpenXR and OpenGL ES: no browser and no engine. The city is a prototype
 GitHub builds the APK on every push (`.github/workflows/quest.yml`) and puts it in Releases. It is signed with `debug.keystore`, a test key that is public on purpose, so that a new build installs over the last one. Use a private key before giving it to a store.
 
 The stars are real: `tools/stars.py` makes `model/stars.bin` from the star list in [d3-celestial](https://github.com/ofrohn/d3-celestial) (Copyright (c) 2015, Olaf Frohn, BSD 3-Clause licence), which comes from the XHIP catalogue.
+
+The surfaces of the real building are photographs, all CC0 1.0: Bricks051, Concrete034, PaintedPlaster004 and Wood048 by [ambientCG](https://ambientcg.com), plaster_grey_04, clean_asphalt and concrete_pavement_02 by [Poly Haven](https://polyhaven.com). `tools/walls/walls.py` cleans, tints and packs them into `model/walls.bin` (ASTC, 1024 dots, eight surfaces).

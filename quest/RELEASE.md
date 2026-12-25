@@ -1,4 +1,4 @@
-**Longline for Quest, prototype.** Stripped down to the swinging: your hands, your webs, the physics, and a city of plain test buildings.
+**Longline for Quest, prototype.** Stripped down to the swinging: your hands, your webs, the physics, and a city of plain test buildings with one real one among them.
 
 **Install:** turn on developer mode for your headset in the Meta Horizon phone app, then put `longline.apk` on it with SideQuest or `adb install -r longline.apk`. On the headset it is under Library, Unknown Sources.
 
@@ -51,6 +51,7 @@
 | Flip | press the right stick |
 | Next place | X |
 | Clouds | they have an inside: the low ones drift between the towers, from about 70 m up. Swing straight through; buildings, webs and things fade as they go in. Settings, WORLD, Low clouds turns them off |
+| The Halloran | a real building, straight ahead of the yard to the right: twelve storeys of brick and limestone, every window with its own room, shops, fire escapes you can climb, a tank on the roof. Its windows are hollows with sills your hands can hold. Tap a pane, wipe it, walk or run over it and it sounds like glass. Settings, WORLD, The Halloran takes you there |
 | Settings | press the menu button on the left controller, then touch them on your display with a finger of either hand; slide the sliders. Turning, web shooters, HUD colour, sound, time of day, low clouds, god rays, places to go, your height, numbers. The menu button or the X shuts it |
 | Hide or show the blue display in your mask | press the left stick |
 

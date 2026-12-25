@@ -1,3 +1,5 @@
 The clicks of the web shooters. Cut and laid over each other from real recordings of switches and latches by [Kenney](https://kenney.nl) (packs "UI Audio" and "RPG Audio"), given to the public domain (CC0 1.0). Mono, 48 kHz.
 
 `pole-*` and `polesoft-*` are the flagpoles: the strike is cut from real recordings of metal by Kenney (pack "Impact Sounds", CC0 1.0), the ring of the long tube after it is worked out in `poles.py`.
+
+`pane-*`, `panetap-*` and `paneslam-*` are the windows of the real building, `iron-*` its fire escapes: strikes from real recordings of glass, metal and footsteps by Kenney ("Impact Sounds", CC0 1.0); the ring of the pane and the rattle of its sash are worked out in `panes.py`. `loop-glassrub` is a glove wiped over a pane, with a little of a real glass slide from the CC0 1.0 foley set in the npm package `@fastmotion/sfx`.
