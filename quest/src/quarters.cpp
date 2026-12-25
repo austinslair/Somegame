@@ -41,6 +41,9 @@ void Proto::festoons() {
 }
 // how near a tree's leaves come: true if they reach into the box
 static bool leaves(const Street& s, V3 lo, V3 hi) { for (auto& p : s.puts) if ((p.k == S::TREE || p.k == S::TALLTREE) && std::fabs(p.p.x - lo.x) < 14 && std::fabs(p.p.z - lo.z) < 14) { const float r = (p.k == S::TREE ? 1.7f : 2.6f) * p.big, y0 = (p.k == S::TREE ? 3.4f : 4.0f) * p.big, y1 = y0 + 4.2f * p.big; if (p.p.x - r < hi.x && p.p.x + r > lo.x && p.p.z - r < hi.z && p.p.z + r > lo.z && y0 < hi.y && y1 > lo.y) return true; } return false; }
+// not every tree is the same: once nobody asks any more where they stand, some turn into their cousins
+static void kinds(Street& s) { for (auto& p : s.puts) if (p.k == S::TREE || p.k == S::TALLTREE) { const float t = p.p.x * .183f + p.p.z * .247f, q = t - std::floor(t); if (q < .42f) p.k = p.k == S::TREE ? S::TREE2 : S::TALLTREE2; } }
+void Proto::mingle() { kinds(street_); }
 // when all is built: no flag may fly into a house, a tree, a lamp, a wire or another flag
 void Proto::tidy() {
   std::vector<Flag> f; std::vector<float> r; f.swap(flags); r.swap(rods); int gone = 0; for (size_t i = 0; i < f.size(); i++) { const Flag& q = f[i]; const bool up = q.d.y > .5f; const V3 a = up ? q.a + V3{0, q.L - 2.3f, 0} : q.a + q.d * 1.0f, b = up ? q.a + V3{0, q.L, 0} + q.w * q.len : q.a + q.d * q.L; V3 lo, hi; for (int k = 0; k < 3; k++) lo[k] = std::min(a[k], b[k]) - .12f, hi[k] = std::max(a[k], b[k]) + .12f; if (!up) lo.y -= q.len - .1f;

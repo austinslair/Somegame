@@ -7,7 +7,7 @@
 #include "math.h"
 struct Map {
   static constexpr float X0 = -1000, Z0 = -1264, W = 3744, H = 4064;      // all that has light and shadow. The same numbers stand in AIR (street.h)
-  enum { TOWN, PAVE, BORO, DECK, BANK = 5, SAND, LAWN };      // what the ground is: streets of Manhattan and their pavements, a quay, streets of the boroughs, the road to a bridge, a quay there, a beach, grass
+  enum { TOWN, PAVE, BORO, DECK, BANK = 5, SAND, LAWN, PLANKS };      // what the ground is: streets of Manhattan and their pavements, a quay, streets of the boroughs, the road to a bridge, a quay there, a beach, grass
   enum { MANHATTAN, BROOKLYN, RANDALLS, ROOSEVELT, CONEY, ISLAND };
   // a bridge: along which z, where the road climbs from and to, where it comes down again, how high it runs, how many towers (0: only piers), its paint
   struct Span { float z, up0, up1, down0, down1, h; int towers; V3 paint; float road(float x) const { return h * clamp(x < (up1 + down0) / 2 ? (x - up0) / (up1 - up0) : (down1 - x) / (down1 - down0), 0, 1); } };
