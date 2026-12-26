@@ -5,7 +5,8 @@
 #include "math.h"
 #include "world.h"
 struct Town {
-  enum { BRICK, STONE, WHITE, GLASS, BRONZE, CONCRETE, IRON, PLAIN }; static constexpr float TW = 6.4f, TH = 7.2f, NEAR = 34;      // PLAIN: a parapet, a bulkhead. TW, TH: how big one picture is
+  enum { BRICK, STONE, WHITE, GLASS, BRONZE, CONCRETE, IRON, PLAIN }; static constexpr float TW = 6.4f, TH = 7.2f, NEAR = 34, BLANK = 131072;      // PLAIN: a parapet, a bulkhead. TW, TH: how big one picture is
+  // BLANK, in the code of a house: it has no front along +x; twice that: along -x
   // code: what a box is, in one number: which kind, whether it stands on the street and ends in a crown, which of the colours, and dice for its windows
   static float code(int kind, int tint, int dice, bool foot, bool crown) { return 1 + kind + (foot ? 8 : 0) + (crown ? 16 : 0) + tint * 32 + dice * 512; } static bool shops(float c, int side) { const int q = (int)c - 1; return (q & 8) && ((q >> 15) & 3) != side - 1; }      // side: 2 looks along +z, 3 along -z. A house with a back has none there: 32768 in its code if that looks along +z, 65536 if along -z
   static int kind(float c) { return ((int)c - 1) & 7; } static V3 colour(int kind, int tint); static float deep(int kind); static int tints(int kind); static float brow(int kind);
