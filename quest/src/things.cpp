@@ -4,8 +4,8 @@ struct Ring { float h, r; };
 struct Shape { bool box = false; V3 half; int nr = 0; Ring ring[4]; int np = 0; V3 pts[5]; float mu = .5f; };
 static const Shape S[KINDS] = {
   {true, {.424f, .424f, .424f}, 0, {}, 0, {}, .55f}, {false, {}, 4, {{-.42f, .285f}, {-.135f, .2915f}, {.135f, .2915f}, {.42f, .285f}}, 0, {}, .45f}, {false, {}, 4, {{-.367f, .238f}, {.235f, .285f}, {.27f, .285f}, {.385f, .07f}}, 0, {}, .4f},
-  {true, {.19f, .24f, .19f}, 2, {{-.21f, .135f}, {.22f, .03f}}, 5, {{-.19f, -.24f, -.19f}, {.19f, -.24f, -.19f}, {-.19f, -.24f, .19f}, {.19f, -.24f, .19f}, {0, .22f, 0}}, .8f}, {}, {false, {}, 4, {{-.09f, .26f}, {-.065f, .345f}, {.065f, .345f}, {.09f, .26f}}, 0, {}, .85f}, {}};
-static const struct { float r, m, b, low; } K[KINDS] = {{.42f, 22, .15f, .424f}, {.4f, 26, .2f, .42f}, {.36f, 12, .25f, .367f}, {.24f, 4, .35f, .24f}, {.125f, 1.5f, .72f, .125f}, {.34f, 10, .5f, .09f}, {.115f, .8f, .5f, .115f}};
+  {true, {.19f, .24f, .19f}, 2, {{-.21f, .135f}, {.22f, .03f}}, 5, {{-.19f, -.24f, -.19f}, {.19f, -.24f, -.19f}, {-.19f, -.24f, .19f}, {.19f, -.24f, .19f}, {0, .22f, 0}}, .8f}, {}, {false, {}, 4, {{-.09f, .26f}, {-.065f, .345f}, {.065f, .345f}, {.09f, .26f}}, 0, {}, .85f}, {}, {true, {.031f, .027f, .058f}, 0, {}, 0, {}, .6f}};
+static const struct { float r, m, b, low; } K[KINDS] = {{.42f, 22, .15f, .424f}, {.4f, 26, .2f, .42f}, {.36f, 12, .25f, .367f}, {.24f, 4, .35f, .24f}, {.125f, 1.5f, .72f, .125f}, {.34f, 10, .5f, .09f}, {.115f, .8f, .5f, .115f}, {.07f, .5f, .2f, .027f}};
 static bool shaped(int k) { return k != BALL && k != WEB; }
 static const V3 AX[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}; constexpr float SLOP = .004f, POLE = 2.1f;      // POLE: how heavy a pole is to push, at its tip
 
@@ -30,7 +30,7 @@ Dist surface(const Body& b, V3 p) {
 V3 spotOn(Body& b, V3 from) { b.basis(); float lo = 0, hi = 1; V3 d = from - b.pos; if (surface(b, from).d > 0) for (int k = 0; k < 18; k++) { float m = (lo + hi) / 2; if (surface(b, b.pos + d * m).d > 0) hi = m; else lo = m; } else lo = 1; return b.into(d * lo); }
 V3 where(const Body& b, V3 l) { return b.pos + b.q * l; }
 float topOf(const std::vector<Body*>& near, V3 p, float up, float down, Body** which) {
-  float best = -1e9f; for (Body* bp : near) { Body& b = *bp; if (!b.alive || b.held || !shaped(b.kind) || b.kind == CONE || std::fabs(b.pos.x - p.x) > b.r * 1.8f || std::fabs(b.pos.z - p.z) > b.r * 1.8f || b.pos.y - b.r * 1.8f > p.y + up || b.pos.y + b.r * 1.8f < p.y - down) continue; b.basis();
+  float best = -1e9f; for (Body* bp : near) { Body& b = *bp; if (!b.alive || b.held || !shaped(b.kind) || b.kind == CONE || b.kind == GUN || std::fabs(b.pos.x - p.x) > b.r * 1.8f || std::fabs(b.pos.z - p.z) > b.r * 1.8f || b.pos.y - b.r * 1.8f > p.y + up || b.pos.y + b.r * 1.8f < p.y - down) continue; b.basis();
     V3 q = p; q.y += up; float lo = p.y - down; Dist s = surface(b, q); if (s.d < 0) continue; for (int k = 0; k < 24 && s.d > .003f && q.y > lo; k++) { q.y -= std::max(.003f, s.d); s = surface(b, q); } if (s.d <= .004f && s.n.y > .55f && q.y > best) { best = q.y; if (which) *which = &b; } }
   return best; }
 static V3 spinOf(const Body& b, V3 r, V3 j) { V3 t = b.into(cross(r, j)); return b.out({t.x * b.I.x, t.y * b.I.y, t.z * b.I.z}); }

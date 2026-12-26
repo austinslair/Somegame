@@ -3,6 +3,25 @@
 #include <ctime>
 static const V3 Y1{0, 1, 0};
 void Figure::moved(const std::function<V3(V3)>& f) { for (auto& a : at) a = f(a); for (auto& k : pin) if (k.on) k.p = f(k.p), k.a = f(k.a), k.b = f(k.b); for (auto& d : dang) d.k = f(d.k), d.f = f(d.f); for (auto& k : ik) k.p = f(k.p); neck = f(neck); eyeW = f(eyeW); for (auto& k : j) k.wp = f(k.wp); }
+// you, and all of you, moved along by what carries you: f where a spot goes, r and da how it turns
+void Game::borne(const std::function<V3(V3)>& f, Q4 r, float da) {
+  p.pos = f(p.pos); p.vel = r * p.vel; p.stick = r * p.stick; p.keepN = r * p.keepN; turn -= da; rigP = f(rigP); q = (r * q).unit(); if (flip || p.stuck) { wallQ = (r * wallQ * r.inv()).unit(); free = (r * free * r.inv()).unit(); } eyeW = f(eyeW); slide = r * slide;
+    for (int h = 0; h < 2; h++) { HandS& H = hs[h]; H.at = f(H.at); if (len(H.wc) > 0) H.wc = f(H.wc); H.rot = (r * H.rot).unit(); H.off = r * H.off; H.lag.p = f(H.lag.p); H.lag.q = (r * H.lag.q).unit(); if (H.pin.on) H.pin.p = f(H.pin.p), H.pin.tp = f(H.pin.tp), H.pin.r = (r * H.pin.r).unit(), H.pin.tr = (r * H.pin.tr).unit(); H.tp = f(H.tp); H.tn = r * H.tn; H.mk = f(H.mk); H.zm = f(H.zm); H.k.p = f(H.k.p); H.k.n = r * H.k.n; H.k.dir = r * H.k.dir; if (Body* b = H.hold; b && (!h || hs[0].hold != b)) b->pos = f(b->pos), b->q = (r * b->q).unit(), b->basis(); }
+    if (bar.on) bar.P = f(bar.P), bar.ax = r * bar.ax, bar.f = r * bar.f, bar.pull = r * bar.pull, bar.D = r * bar.D; me.moved(f); hudAt = f(hudAt); lastWall = f(lastWall);
+}
+// the big wheel: inside a cabin or on its roof you go up with it and stay level; what holds on to the rim or a spoke goes round
+void Game::wheelRide(float dt) {
+  Wheel& m = proto.wheel; if (!m.on) return; const bool first = m.now < 0; m.go(proto.metro.now); if (len(m.o - p.pos) > 190) { wheelOn = -1; return; }
+  const bool away = len(p.pos - rideAt) > 30, holds = p.grounded || p.stuck || p.climbing; int on = -1; V3 at; auto held = [&](V3 q) { if (on >= 0) return; if (int c = m.cabin(q, m.was, .10f); c >= 0) on = c; else if (m.rim(q, .12f)) on = Wheel::N, at = q; };
+  if (int c = m.cabin(p.pos + V3{0, .1f, 0}, m.was, 0); c >= 0) { on = c; } else if (int e = wheelOn >= 0 && wheelOn < Wheel::N && !away ? m.cabin(p.pos - V3{0, .30f, 0}, m.was, .02f) : -1; e == wheelOn && e >= 0) on = e;      /* a small hop on its roof does not shake you off */
+  else if (holds && !p.climbing) { if (int d = m.cabin(p.pos - V3{0, .05f, 0}, m.was, .02f); d >= 0) on = d; else if (m.rim(p.pos, p.stuck ? .5f : .12f) && std::fabs(p.pos.z - m.o.z) < 2.1f) on = Wheel::N, at = p.pos; } for (auto& H : hs) if (H.climb) held(H.k.k ? H.k.p : H.at);
+  const float w = dt > 1e-4f ? m.da() / dt : 0; auto speed = [&](V3 q) { q -= m.o; return V3{-q.y * w, q.x * w, 0}; }; const V3 v = on < 0 ? V3{} : on < Wheel::N ? speed(m.spot(on, m.a)) : speed(at);
+  if (on != wheelOn && !first) { if (wheelOn >= 0 && !away) p.vel += wheelV; if (on >= 0) p.vel -= v; }
+  if (on >= 0 && !first) { const V3 d = on < Wheel::N ? m.spot(on, m.a) - m.spot(on, m.was) : m.turned(at) - at; if (len(d) < 1) borne([&](V3 q) { return q + d; }, {}, 0); }
+  auto goes = [&](V3& q) { if (int c = m.cabin(q, m.was, .12f); c >= 0) { q += m.spot(c, m.a) - m.spot(c, m.was); return true; } if (m.rim(q, .12f)) { q = m.turned(q); return true; } return false; };
+  if (!first && std::fabs(m.da()) < .1f) { for (int h = 0; h < 2; h++) { Line& l = p.lines[h]; if (!l.on || l.body || l.cab) continue; goes(l.a); goes(l.p); for (auto& b : l.pts) goes(b.p); } for (Body* b : things.near) if (b->alive && !b->held) if (int c = m.cabin(b->pos, m.was, -.02f); c >= 0) { const V3 d = m.spot(c, m.a) - m.spot(c, m.was); b->pos += d; if (b->pin.on) b->pin.p += d; b->basis(); } }
+  wheelOn = on; wheelV = v; if (on >= 0) rideAt = p.pos; m.solids(city, proto.solid, p.pos);
+}
 void Game::metro(float dt) {
   Metro& m = proto.metro; if (m.cars.empty()) return; const bool first = m.now < 0;
   // everybody's trains are where the clock says, so that friends see the same ones; while you ride they only drift towards it
@@ -11,14 +30,12 @@ void Game::metro(float dt) {
   const bool away = len(p.pos - rideAt) > 30; int on = -1; const bool holds = p.grounded || p.stuck || p.climbing; for (int i = 0; i < (int)m.was.size(); i++) { if (in(m.was, i, p.pos + V3{0, .1f, 0}, 0) && (p.pos.y < 11.2f || holds)) { on = i; break; } if (p.stuck && in(m.was, i, p.pos, .9f)) on = i; for (auto& H : hs) if (H.climb && in(m.was, i, H.k.k ? H.k.p : H.at, .12f)) on = i; }
   if (on < 0 && rideOn >= 0 && !away && !p.grounded && p.pos.y > 11.2f) {}      // you jumped off its roof: what speed it had is yours
   const bool train = on >= 0 && rideOn >= 0 && m.cars[on].track == m.cars[rideOn].track && m.cars[on].train == m.cars[rideOn].train; if (!train && !first) { if (rideOn >= 0 && !away) p.vel += rideV; if (on >= 0) p.vel -= m.cars[on].v; }
-  if (on >= 0 && !first && len(m.cars[on].p - m.was[on].p) < 4) { const auto &A = m.was[on], &B = m.cars[on]; const float da = std::remainder(B.a - A.a, 2 * PI); const Q4 r = Q4::axis(Y1, -da); auto f = [&](V3 q) { return B.out(A.in(q)); }; p.pos = f(p.pos); p.vel = r * p.vel; p.stick = r * p.stick; p.keepN = r * p.keepN; turn -= da; rigP = f(rigP); q = (r * q).unit(); if (flip || p.stuck) { wallQ = (r * wallQ * r.inv()).unit(); free = (r * free * r.inv()).unit(); } eyeW = f(eyeW); slide = r * slide;
-    for (int h = 0; h < 2; h++) { HandS& H = hs[h]; H.at = f(H.at); if (len(H.wc) > 0) H.wc = f(H.wc); H.rot = (r * H.rot).unit(); H.off = r * H.off; H.lag.p = f(H.lag.p); H.lag.q = (r * H.lag.q).unit(); if (H.pin.on) H.pin.p = f(H.pin.p), H.pin.tp = f(H.pin.tp), H.pin.r = (r * H.pin.r).unit(), H.pin.tr = (r * H.pin.tr).unit(); H.tp = f(H.tp); H.tn = r * H.tn; H.mk = f(H.mk); H.zm = f(H.zm); H.k.p = f(H.k.p); H.k.n = r * H.k.n; H.k.dir = r * H.k.dir; if (Body* b = H.hold; b && (!h || hs[0].hold != b)) b->pos = f(b->pos), b->q = (r * b->q).unit(), b->basis(); }
-    if (bar.on) bar.P = f(bar.P), bar.ax = r * bar.ax, bar.f = r * bar.f, bar.pull = r * bar.pull, bar.D = r * bar.D; me.moved(f); hudAt = f(hudAt); lastWall = f(lastWall); }
+  if (on >= 0 && !first && len(m.cars[on].p - m.was[on].p) < 4) { const auto &A = m.was[on], &B = m.cars[on]; const float da = std::remainder(B.a - A.a, 2 * PI); const Q4 r = Q4::axis(Y1, -da); auto f = [&](V3 q) { return B.out(A.in(q)); }; borne(f, r, da); }
   // a web that sticks to a car goes with it; so does whatever lies in it
   if (!first) for (size_t i = 0; i < m.cars.size(); i++) { const auto &A = m.was[i], &B = m.cars[i]; const V3 mid = A.p + A.X() * 8.5f; if (len(mid - p.pos) > 170 || len(B.p - A.p) < 1e-5f || len(B.p - A.p) > 4) continue; const Q4 r = Q4::axis(Y1, -std::remainder(B.a - A.a, 2 * PI)); auto f = [&](V3 q) { return B.out(A.in(q)); };
       for (int h = 0; h < 2; h++) { Line& l = p.lines[h]; if (!l.on || l.body || l.cab) continue; if (in(m.was, i, l.a, .15f)) { l.a = f(l.a); l.n = r * l.n; } if (in(m.was, i, l.p, .15f)) l.p = f(l.p); for (auto& b : l.pts) if (in(m.was, i, b.p, .15f)) b.p = f(b.p), b.n = r * b.n; if (!l.pts.empty() && in(m.cars, i, l.p, .15f) && len(l.p - p.pos) > l.len * 1.5f + 12) { p.letGo(h); hap(h, .8f, 70); snd.play("zip", .4f); } }      // caught round something that stays behind: it tears
       for (Body* b : things.near) if (b->alive && !b->held && in(m.was, i, b->pos, -.02f)) { b->pos = f(b->pos); b->q = (r * b->q).unit(); if (b->pin.on) b->pin.p = f(b->pin.p); b->basis(); } }
-  rideOn = on; rideV = on >= 0 ? m.cars[on].v : V3{}; rideAt = p.pos; m.solids(city, proto.solid, p.pos);
+  rideOn = on; rideV = on >= 0 ? m.cars[on].v : V3{}; rideAt = p.pos; m.solids(city, proto.solid, p.pos); wheelRide(dt);
   // it does not stop for you
   if (on < 0) for (auto& c : m.cars) { if (!c.hard || len(c.v) < 1) continue; const V3 k = c.in(p.pos + V3{0, .9f, 0}); if (k.x < Metro::CAR - 1.2f || k.x > Metro::CAR + .75f || std::fabs(k.z) > 1.75f || k.y < 7.6f || k.y > 12) continue; const V3 d = norm(c.v); const float v = dot(p.vel, d), w = len(c.v) * 1.25f + 2; if (v < w) { p.vel += d * (w - v); p.vel.y = std::max(p.vel.y, 3.f); p.pos += d * std::max(0.f, Metro::CAR + .75f - k.x); if (p.stuck) p.drop(); p.stuck = false; p.grounded = false; hap(0, 1, 160); hap(1, 1, 160); if (hitBy <= 0) snd.play("plate", .8f); hitBy = .6f; } } hitBy -= dt;
   // what you hear: wheels and motors of the nearest one, its brakes, the doors

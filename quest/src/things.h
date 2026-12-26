@@ -5,7 +5,7 @@
 #include <functional>
 #include <list>
 #include <vector>
-enum Kind { CRATE, BARREL, BIN, CONE, BALL, TYRE, WEB, KINDS };
+enum Kind { CRATE, BARREL, BIN, CONE, BALL, TYRE, WEB, GUN, KINDS };      // GUN: a web shooter taken off its wrist (guns.cpp)
 struct Cable; struct Body;
 struct Load { float u = 0; V3 d, v; const void* who = nullptr; };                        // something pushing on a line, and how far the line is out of place there
 struct Nock { Cable* c = nullptr; Load* l = nullptr; float t = 0, pull = 0; bool had = false, fly = false, back = false; V3 dir; int k = 0; };
