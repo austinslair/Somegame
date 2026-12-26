@@ -5,7 +5,7 @@ struct Shape { bool box = false; V3 half; int nr = 0; Ring ring[4]; int np = 0; 
 static const Shape S[KINDS] = {
   {true, {.424f, .424f, .424f}, 0, {}, 0, {}, .55f}, {false, {}, 4, {{-.42f, .285f}, {-.135f, .2915f}, {.135f, .2915f}, {.42f, .285f}}, 0, {}, .45f}, {false, {}, 4, {{-.367f, .238f}, {.235f, .285f}, {.27f, .285f}, {.385f, .07f}}, 0, {}, .4f},
   {true, {.19f, .24f, .19f}, 2, {{-.21f, .135f}, {.22f, .03f}}, 5, {{-.19f, -.24f, -.19f}, {.19f, -.24f, -.19f}, {-.19f, -.24f, .19f}, {.19f, -.24f, .19f}, {0, .22f, 0}}, .8f}, {}, {false, {}, 4, {{-.09f, .26f}, {-.065f, .345f}, {.065f, .345f}, {.09f, .26f}}, 0, {}, .85f}, {}};
-static const struct { float r, m, b, low; } K[KINDS] = {{.42f, 22, .15f, .424f}, {.4f, 26, .2f, .42f}, {.36f, 12, .25f, .367f}, {.24f, 4, .35f, .24f}, {.17f, 1.5f, .72f, .17f}, {.34f, 10, .5f, .09f}, {.115f, .8f, .5f, .115f}};
+static const struct { float r, m, b, low; } K[KINDS] = {{.42f, 22, .15f, .424f}, {.4f, 26, .2f, .42f}, {.36f, 12, .25f, .367f}, {.24f, 4, .35f, .24f}, {.125f, 1.5f, .72f, .125f}, {.34f, 10, .5f, .09f}, {.115f, .8f, .5f, .115f}};
 static bool shaped(int k) { return k != BALL && k != WEB; }
 static const V3 AX[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}; constexpr float SLOP = .004f, POLE = 2.1f;      // POLE: how heavy a pole is to push, at its tip
 
