@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Paints the fronts of the city's houses (src/town.cpp): seven kinds, each a street front, two storeys that repeat, and a crown.
+"""Paints the fronts of the city's houses (src/town.cpp): thirteen kinds, each a street front, two storeys that repeat, and a crown.
 
-usage: facades.py <model/city.bin> <src/facades.inc> [folder for previews]
+usage: facades.py <model/city.bin> <src/facades.inc> [folder for previews] [first kind to paint: what stands in the two files before it is kept]
+Kind 7 is a bare wall and has no pictures: in the files the kinds after it follow at once.
 needs numpy, scipy, pillow and astc-encoder-py. Every picture is two bays wide and two storeys high, 6.4 by 7.2 m, and its left edge runs on into its right one.
 Out come three pictures for each (colour + how much of it is glass; bumps, how open it is, how much of it is bare wall that takes the building's own colour and brick; whether the sun gets there: on the walls that look
 east and south, by day and at sunset) and, for whoever stands close by, the same pieces as numbers, so that every ledge really stands out: facades.inc.
@@ -12,7 +13,7 @@ from PIL import Image
 from scipy import ndimage as nd
 import astc_encoder as ac
 from concurrent.futures import ThreadPoolExecutor
-out, inc = sys.argv[1:3]; show = sys.argv[3] if len(sys.argv) > 3 else None; N = 1024; W, H, F = 6.4, 7.2, 3.6; Q = N * 2; rng = np.random.default_rng(1898)
+out, inc = sys.argv[1:3]; show = sys.argv[3] if len(sys.argv) > 3 else None; FROM = int(sys.argv[4]) if len(sys.argv) > 4 else 0; N = 1024; W, H, F = 6.4, 7.2, 3.6; Q = N * 2; rng = np.random.default_rng(1898)
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055); lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def fbm(f, o=5, fy=None):
     r = np.zeros((N, N), np.float32); A = 1.; fy = fy or f
@@ -42,7 +43,7 @@ class Tile:      # x to the right, y up, d: how far out from the glass. Whatever
         hgt = y1 - y0; s.put(0, W, y0, y0 + hgt * .22, d * .22, col)
         for k in range(n): x = (k + .5) * W / n; s.put(x - W / n * .22, x + W / n * .22, y0 + hgt * .22, y0 + hgt * .52, d * .62, col)
         s.put(0, W, y0 + hgt * .52, y0 + hgt * .72, d * .78, col); s.put(0, W, y0 + hgt * .72, y0 + hgt * .90, d, col); s.put(0, W, y0 + hgt * .90, y1, d * .86, col)
-SIGN = {}      # where a shop's name goes: from, to, low, high
+SIGN = {k: (.42, 5.98, 2.76, 3.32) for k in (0, 2, 6)}      # where a shop's name goes: from, to, low, high
 def shop(t, D, pier, col, frame, sign=True):      # one shop a tile: a door in the middle, a window on either side
     t.pane(0, W, 0, 3.5, C(.050, .046, .040)); t.put(-.32, .32, 0, 3.5, D, pier); t.put(-.36, .36, 0, .45, D + .03, pier); a, b = .32, W - .32
     t.put(a, b, 2.72, 3.36, D * .8, col); t.put(a, b, 3.36, 3.5, D + .10, frame); t.put(a, b, 2.62, 2.72, D * .9, frame)
@@ -122,8 +123,83 @@ def style(i, part):
         for s in range(1 if base else 0, 2): t.put(0, W, s * F + 3.18, s * F + 3.34, D + .12); t.put(0, W, s * F + 3.34, s * F + 3.44, D + .22)
         if base: shop(t, .20, C(.20, .19, .165), C(.045, .06, .085), C(.10, .11, .125)); t.put(0, W, 3.5, 3.80, .42, C(.20, .19, .165)); SIGN[i] = (.42, 5.98, 2.76, 3.32)
         if crown: t.put(0, W, 6.45, H, D, None); t.cornice(6.35, H, .78, C(.26, .245, .21), 12)
+    red, lime, gold = C(.62, .30, .22) , C(.50, .47, .40), C(.36, .25, .085)
+    if i == 8:      # a brick tower between piers of white stone that run from the street to the sky
+        D = .30
+        for s in range(1 if base else 0, 2):
+            y = s * F; t.put(0, W, y, y + .80, .10); t.put(0, W, y + 2.95, y + F, .10)
+            for b in (0, 1):
+                x = b * 3.2; t.put(x + 1.42, x + 1.78, y, y + F, .16)
+                for q in (.50, 1.78): t.sash(x + q, x + q + .92, y + .80, y + 2.95, CREAM * .7, .05, .03); t.put(x + q - .02, x + q + .94, y + .70, y + .82, .15, lime)
+                t.put(x + 1.20, x + 2.0, y + .18, y + .56, .125, lime, geo=False)
+        for x in (0, 3.2): t.put(x - .50, x + .50, 0, H, .17); t.put(x - .30, x + .30, 0 if not base or not x else 3.9, H, D, lime); t.put(x - .14, x + .14, 0 if not base or not x else 3.9, H, D + .07, lime * 1.05)
+        if base: shop(t, .30, lime * .9, C(.030, .036, .042), GRAN); t.put(0, W, 3.5, 3.95, D + .14, lime); SIGN[i] = (.42, 5.98, 2.76, 3.32)
+        if crown: t.put(0, W, 6.2, H, D, lime); [t.put(x - .55, x + .55, 5.7, H, D + .14, lime) for x in (0, 3.2)]; [t.put((k + .5) * .8 - .22, (k + .5) * .8 + .22, 6.32, 6.80, D + .05, lime * .8) for k in range(8)]; t.put(0, W, 6.92, H, D + .24, lime)
+    if i == 9:      # new flats: slabs of white concrete, balconies with glass before them, windows from floor to ceiling
+        wh = C(.56, .56, .54); al = C(.085, .09, .095)
+        for s in range(2):
+            y = s * F
+            if base and not s: continue
+            t.pane(0, W, y, y + F, C(.030, .036, .040)); [t.put(x - .03, x + .03, y + .20, y + 3.3, .05, al) for x in (.95, 1.9, 2.85, 4.4, 5.5)]; t.put(0, W, y + .20, y + .30, .05, al); t.put(3.05, 3.65, y, y + F, .16, None); t.put(6.1, W, y, y + F, .16, None); t.put(0, .12, y, y + F, .16, None)
+            t.put(0, W, y, y + .24, .62, wh); t.put(0, W, y + 3.42, y + F, .20, wh); t.put(.02, 3.0, y + .24, y + 1.28, .56, C(.17, .25, .27)); t.put(.02, 3.0, y + 1.28, y + 1.34, .60, al * 1.6); [t.put(x - .02, x + .02, y + .24, y + 1.30, .59, al * 1.6, geo=False) for x in (.06, 1.03, 2.0, 2.96)]; t.put(3.72, 6.0, y + .24, y + .92, .12, al * 1.4)
+        if base: t.pane(0, W, 0, 3.6, C(.046, .044, .040)); [t.put(x - .24, x + .24, 0, 3.6, .30, wh * .9) for x in (0, 3.2)]; t.put(0, W, 3.18, 3.62, .62, wh); t.put(0, W, 0, .14, .08, GRAN); [t.put(x - .03, x + .03, .14, 3.18, .05, al) for x in (1.0, 1.8, 2.5, 4.0, 4.8, 5.6)]; t.put(0, W, 2.45, 2.53, .05, al)
+        if crown: t.put(0, W, 6.72, H, .66, wh); t.put(0, W, 7.06, H, .70, wh * .9)
+    if i == 10:      # offices of the sixties: a band of windows, a band of tiles
+        al = C(.34, .345, .34)
+        for s in range(1 if base else 0, 2):
+            y = s * F; t.pane(0, W, y + 1.15, y + 3.05, C(.024, .032, .036)); t.put(0, W, y, y + 1.15, .16); t.put(0, W, y + 3.05, y + F, .16); t.put(0, W, y + 1.09, y + 1.19, .21, al); t.put(0, W, y + 3.01, y + 3.09, .19, al)
+            for k in range(8): x = k * .8; t.put(x - .025, x + .025, y + 1.19, y + 3.01, .07, al * .8); t.put(x - .008, x + .008, y, y + 1.09, .150, C(.10, .10, .095), geo=False); t.put(x - .008, x + .008, y + 3.09, y + F, .150, C(.10, .10, .095), geo=False)
+            for x in (.8, 4.0): t.put(x + .06, x + .74, y + 1.19, y + 1.60, .06, al * .6); [t.put(x + .10, x + .70, y + 1.24 + k * .06, y + 1.27 + k * .06, .065, al * .25, geo=False) for k in range(6)]
+        for x in (0, 3.2): t.put(x - .16, x + .16, 0, H, .20)
+        if base: shop(t, .22, C(.10, .10, .10), C(.36, .35, .33), al * .7); t.put(0, W, 3.42, 3.72, .72, al * .8); t.put(0, W, 3.46, 3.66, .74, al * 1.2); SIGN[i] = (.42, 5.98, 2.76, 3.32)
+        if crown: t.put(0, W, 5.75, H, .20); [t.put(0, W, 5.95 + k * .22, 6.02 + k * .22, .23, al * .7, geo=False) for k in range(5)]; t.put(0, W, 7.04, H, .28, al)
+    if i == 11:      # of the thirties: ribs, zigzags under the windows, gold at the top
+        D = .26
+        for s in range(1 if base else 0, 2):
+            y = s * F
+            for k in range(4):
+                x = k * 1.6; t.sash(x + .30, x + 1.30, y + 1.15, y + 3.30, BRONZE * 1.4, .05, .03); t.put(x + .30, x + 1.30, y, y + 1.15, .07, BRONZE * 1.6); t.put(x + .30, x + 1.30, y + 3.30, y + F, .07, BRONZE * 1.6)
+                for q in range(3):      # a zigzag, small steps going up to the middle
+                    for m in range(5): a = x + .32 + m * .098; z = y + .18 + q * .28 + m * .045; t.put(a, a + .10, z, z + .085, .10, gold, geo=False); t.put(2 * x + 1.6 - a - .10, 2 * x + 1.6 - a, z, z + .085, .10, gold, geo=False)
+        for k in range(4): x = k * 1.6; big = k % 2 == 0; lo = 0 if not base or not k else 3.9; t.put(x - .30, x + .30, lo, H, .14); t.put(x - .20, x + .20, lo, H, D if big else .20); (big and t.put(x - .09, x + .09, lo, H, D + .08))
+        if base:
+            t.pane(.32, W - .32, 0, 3.5, C(.05, .046, .04)); t.put(-.42, .42, 0, 3.9, D + .10, GRAN * .6); t.put(2.78, 3.62, 0, 3.9, D + .10, GRAN * .6); t.put(0, W, 3.42, 3.90, D + .12, GRAN * .6); t.put(0, W, 3.60, 3.70, D + .15, gold); t.put(0, W, 3.88, 3.96, D + .20, gold)
+            for x in (.42, 3.62): t.sash(x, x + 2.36, .02, 3.40, gold * .8, .07, .07, 0, 3); t.put(x, x + 2.36, 2.40, 2.52, .09, gold * .8); [t.put(x + .18 + k * .5, x + .32 + k * .5, 2.60, 3.30, .08, gold * .8, geo=False) for k in range(5)]
+        if crown:
+            t.put(0, W, 5.2, H, .20)
+            for k in range(4):
+                x = k * 1.6; [t.put(x - .62 + m * .12, x + .62 - m * .12, 5.3 + m * .30, H, .22 + m * .035, None if m % 2 else lime) for m in range(5)]; t.put(x - .07, x + .07, 5.3, H, .42, gold)
+            t.put(0, W, 7.05, H, .40, gold * .8)
+    if i == 12:      # big round arches over two storeys, rough stone below
+        D = .34
+        def arch(x0, x1, y0, top, d, col=None):      # what is left of the wall beside a round head: steps small enough to look round
+            r = (x1 - x0) / 2; n = 84
+            for k in range(n): a = k * r / n; h_ = r - np.sqrt(max(0, r * r - (r - a - r / n * .5) ** 2)); [t.put(p, q, top - h_, top, d, col, geo=False) for p, q in ((x0 + a, x0 + a + r / n), (x1 - a - r / n, x1 - a))]
+            for k in range(14): a = k * r / 14; h_ = r - np.sqrt(max(0, r * r - (r - a - r / 14) ** 2)); [t.geo.append((p, q, top - h_, top, d)) for p, q in ((x0 + a, x0 + a + r / 14), (x1 - a - r / 14, x1 - a))]
+        for b in (0, 1):
+            x = b * 3.2
+            if not base:
+                t.sash(x + .55, x + 2.65, .55, 6.45, DARK * 1.3, .07, .04, 0, 2); t.put(x + .55, x + 2.65, 3.10, 4.05, .10, BRONZE * 1.3); t.put(x + .70, x + 2.50, 3.25, 3.90, .12, BRONZE, geo=False); t.put(x + .55, x + 2.65, 5.36, 5.44, .06, DARK * 1.3)
+                t.put(x, x + 3.2, 6.45, H, D * .8); arch(x + .55, x + 2.65, 5.4, 6.45, D * .8); t.put(x, x + 3.2, 0, .55, D * .8); t.put(x + .45, x + 2.75, .44, .58, D + .05, lime * .9)
+            else:
+                t.sash(x + .55, x + 1.52, 4.3, 6.4, DARK * 1.3, .06, .04); t.sash(x + 1.68, x + 2.65, 4.3, 6.4, DARK * 1.3, .06, .04); t.put(x + 1.52, x + 1.68, 4.3, 6.4, .2); t.put(x, x + 3.2, 6.4, H, D * .8); t.put(x, x + 3.2, 3.6, 4.3, D * .8); t.put(x + .45, x + 2.75, 4.18, 4.32, D + .05, lime * .9)
+        for x in (0, 3.2):
+            t.put(x - .55, x + .55, 0, H, D * .8); t.put(x - .34, x + .34, 0, H, D); (not base) and t.put(x - .44, x + .44, 5.2, 5.42, D + .07, lime * .9)
+        if base:
+            t.pane(.55, W - .55, 0, 3.5, C(.05, .046, .04)); t.put(-.62, .62, 0, 3.6, D + .06); t.put(2.58, 3.82, 0, 3.6, D + .06); [t.put(a, b, k * .52 - .012, k * .52 + .016, D - .02, C(.16, .15, .135), geo=False) for k in range(1, 7) for a, b in ((-.62, .62), (2.58, 3.82))]; t.put(0, W, 3.42, 3.9, D + .10); t.put(0, W, 3.78, 3.92, D + .24, lime)
+            for x in (.62, 3.82): t.sash(x, x + 1.96, .02, 3.42, DARK * 1.3, .08, .07, 0, 2); t.put(x, x + 1.96, 2.40, 2.52, .08, DARK * 1.3)
+        if crown: t.put(0, W, 6.62, 6.74, D + .08, lime); t.cornice(6.74, H, .70, lime * .85, 14)
+    if i == 13:      # of today: a frame of dark steel or brick, one great window in every field
+        fr = C(.040, .038, .036)
+        for s in range(1 if base else 0, 2):
+            y = s * F
+            for b in (0, 1): x = b * 3.2; t.sash(x + .34, x + 2.86, y + .42, y + 3.30, fr, .07, .035, 0, 0); t.put(x + 1.98, x + 2.05, y + .42, y + 3.30, .05, fr); t.put(x + .34, x + 1.98, y + .98, y + 1.05, .05, fr); t.put(x + 2.05, x + 2.86, y + .49, y + .90, .06, C(.20, .13, .075))
+            t.put(0, W, y, y + .42, .30); t.put(0, W, y + 3.30, y + F, .30); t.put(0, W, y + 3.50, y + 3.56, .33, fr)
+        for x in (0, 3.2): t.put(x - .34, x + .34, 0, H, .34); t.put(x - .02, x + .02, 0, H, .36, fr)
+        if base: t.pane(0, W, 0, 3.6, C(.050, .046, .040)); [t.put(x - .40, x + .40, 0, 3.6, .38) for x in (0, 3.2)]; t.put(0, W, 3.10, 3.75, .40); t.put(0, W, 3.02, 3.12, .44, C(.30, .17, .07)); [t.put(x - .03, x + .03, 0, 3.02, .06, fr) for x in (1.2, 2.0, 4.4, 5.2)]; t.put(0, W, .0, .12, .08, fr); t.put(.4, 6.0, 2.42, 2.50, .06, fr)
+        if crown: t.put(0, W, 6.6, H, .34); t.put(0, W, 7.04, H, .40, fr)
     return t
-NAMES = ['brick', 'stone', 'white', 'glass', 'bronze', 'concrete', 'iron']; DEEP = [.12, .22, .09, .09, .20, .34, .16]; pics, table = [], []
+NAMES = ['brick', 'stone', 'white', 'glass', 'bronze', 'concrete', 'iron', 'plain', 'piers', 'balconies', 'ribbons', 'deco', 'arches', 'frame']; DEEP = [.12, .22, .09, .09, .20, .34, .16, 0., .30, .20, .20, .26, .34, .34]; KIND = [i for i in range(14) if i != 7]; pics, table = [], []
 half = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 def sun(h, up, side, wrap):      # which spots the sun reaches: walk towards it and see whether anything stands further out than the ray is by then
     k = np.sqrt((1 - up * up) / 5); s = np.array([2 * k, up, k]); n, r = (np.array([1, 0, 0]), np.array([0, 0, -1])) if side == 0 else (np.array([0, 0, 1]), np.array([1, 0, 0])); a, b, c = s @ r, s[1], s @ n; top = h.max(); lit = np.zeros_like(h)
@@ -143,27 +219,36 @@ def paint(i, part):
     dirt = np.clip(run * 5, 0, 1) * st(.35, .8, n3) * .5 + .22 * st(.45, .9, n1); 
     if part == 1: yy = (1 - np.arange(N) / N)[:, None]; dirt = np.clip(dirt + .35 * st(.10, 0, yy) * (.4 + n2), 0, 1)
     solid = 1 - g; c = c * (1 + solid[..., None] * (.16 * (n2[..., None] - .5) - .42 * dirt[..., None])); edge = np.clip(h - nd.gaussian_filter(h, 2.0, mode=m), 0, .06) * 4 * solid; c = c * (1 + edge[..., None])
-    if part == 1 or i in (3, 4): c = c * (1 + g[..., None] * .5 * (n1[..., None] - .5))
+    if part == 1 or i in (3, 4, 9, 10, 13): c = c * (1 + g[..., None] * .5 * (n1[..., None] - .5))
     b = nd.gaussian_filter(n2, 1, mode=m); bx = (np.roll(b, 1, 1) - np.roll(b, -1, 1)) * 1.0 * solid; by = (np.roll(b, -1, 0) - np.roll(b, 1, 0)) * 1.0 * solid
     L = [sun(h, up, side, wrap) for up in (.60, .235) for side in (0, 1)]; return np.dstack([srgb(np.clip(c, 0, 1)), g]), np.dstack([bx * .5 + .5, by * .5 + .5, ao, w]), np.dstack(L)
-jobs = [(i, p) for i in range(7) for p in range(3)]
+jobs = [(i, p) for i in KIND if i >= FROM for p in range(3)]
 with ThreadPoolExecutor(4) as pool: pics = list(pool.map(lambda j: paint(*j), jobs))
 table.sort(key=lambda t: (t[0], t[1]))
 if show:
-    for i in range(7): Image.fromarray((np.vstack([np.hstack([pics[i * 3 + p][0][..., :3] * (.35 + .65 * pics[i * 3 + p][2][..., 1:2]) * pics[i * 3 + p][1][..., 2:3], np.repeat(pics[i * 3 + p][2][..., 1:2], 3, 2)]) for p in (2, 0, 1)]) * 255).clip(0, 255).astype(np.uint8)).resize((800, 1200)).save(f'{show}/{NAMES[i]}.png')
+    for n_, i in enumerate(sorted({j[0] for j in jobs})): Image.fromarray((np.vstack([np.hstack([pics[n_ * 3 + p][0][..., :3] * (.35 + .65 * pics[n_ * 3 + p][2][..., 1:2]) * pics[n_ * 3 + p][1][..., 2:3], np.repeat(pics[n_ * 3 + p][2][..., 1:2], 3, 2)]) for p in (2, 0, 1)]) * 255).clip(0, 255).astype(np.uint8)).resize((800, 1200)).save(f'{show}/{NAMES[i]}.png')
 def mips(a, kind):
     a = a[::-1].astype(np.float32); r = [a]; x = a.copy(); x[..., :3] = lin(x[..., :3]) if kind == 0 else x[..., :3]
     while x.shape[0] > 4: x = half(x) if x.ndim == 2 else np.stack([half(x[..., k]) for k in range(4)], -1); y = x.copy(); y[..., :3] = srgb(y[..., :3]) if kind == 0 else y[..., :3]; r.append(y)
     return r
 def squeeze(a, B): a = np.clip(a, 0, 1); n = a.shape[0]; ctx = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR, B, B, 1, 60), 1); return ctx.compress(ac.ASTCImage(ac.ASTCType.U8, n, n, 1, (a * 255 + .5).astype(np.uint8).copy(order='C').tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
+old = open(out, 'rb').read() if FROM else b''; was = open(inc).read() if FROM else ''; keep = struct.unpack('<i', old[4:8])[0] if FROM else 0; at_ = 8; keep_ = 3 * len([i for i in KIND if i < FROM]); assert keep >= keep_ or not FROM
 with open(out, 'wb') as f, ThreadPoolExecutor(4) as pool:
-    f.write(b'TOWN' + struct.pack('<i', len(jobs)))
+    f.write(b'TOWN' + struct.pack('<i', len(jobs) + keep_))
     for k, B in ((0, 6), (1, 8), (2, 8)):
         M = [mips(p[k], k) for p in pics]; M = [m[1:] for m in M] if k == 2 else M; f.write(struct.pack('<iii', M[0][0].shape[0], len(M[0]), B))
-        for l in range(len(M[0])): [f.write(z) for z in pool.map(lambda m: squeeze(m[l], B), M)]
+        if FROM: assert struct.unpack('<iii', old[at_:at_ + 12]) == (M[0][0].shape[0], len(M[0]), B); at_ += 12
+        for l in range(len(M[0])):
+            if FROM: z = ((M[0][l].shape[0] + B - 1) // B) ** 2 * 16; f.write(old[at_:at_ + z * keep_]); at_ += z * keep
+            [f.write(z) for z in pool.map(lambda m: squeeze(m[l], B), M)]
     print(f.tell() / 1e6, 'MB')
 with open(inc, 'w') as f:
     f.write('// Written by tools/city/facades.py: the pieces each front is made of, {from, to, low, high, how far out}, in metres\n'); n = 0; at = []
     f.write('static const float PIECE[][5] = {\n')
-    for i, p, G in table: at.append(n); n += len(G); f.write(' '.join('{' + ', '.join(f'{v:.3f}f' for v in g) + '},' for g in G) + '\n')
-    f.write('};\nstatic const int PIECES[] = {' + ', '.join(map(str, at + [n])) + '};\nstatic const float DEEP[] = {' + ', '.join(f'{d}f' for d in DEEP) + '};\nstatic const float SIGNS[][4] = {' + ', '.join('{' + ', '.join(f'{v}f' for v in SIGN.get(i, (0., 0., 0., 0.))) + '}' for i in range(7)) + '};\n'); print(n, 'pieces', [b - a for a, b in zip(at, at[1:] + [n])])
+    if FROM:
+        import re; L = was.split('static const float PIECE[][5] = {\n')[1].split('\n};')[0].split('\n')[:keep_]; [f.write(l + '\n') for l in L]; c = [l.count('{') for l in L]
+        for k in c: at.append(n); n += k
+    for i, p, G in table:
+        if i == 8 and p == 0: at += [n] * 3
+        at.append(n); n += len(G); f.write(' '.join('{' + ', '.join(f'{v:.3f}f' for v in g) + '},' for g in G) + '\n')
+    f.write('};\nstatic const int PIECES[] = {' + ', '.join(map(str, at + [n])) + '};\nstatic const float DEEP[] = {' + ', '.join(f'{d}f' for d in DEEP) + '};\nstatic const float SIGNS[][4] = {' + ', '.join('{' + ', '.join(f'{v}f' for v in SIGN.get(i, (0., 0., 0., 0.))) + '}' for i in range(14)) + '};\n'); print(n, 'pieces', [b - a for a, b in zip(at, at[1:] + [n])])

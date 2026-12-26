@@ -30,10 +30,12 @@ void Proto::square() {
 // The blocks beyond the first city. Two more hearts of tall towers, one by the southern tip, one to the west; between them it stays lower
 void Proto::uptown(float cx, float cz, int i, int j) {
   const auto hill = [&](float x, float z, float r) { const float d = std::hypot(cx - x, cz - z) / r; return std::exp(-d * d); }; const float up = std::max(hill(-45, 640, 190), .85f * hill(-690, -190, 210)), x0 = cx - BW, x1 = cx + BW, z0 = cz - BD, z1 = cz + BD; auto H = [&] { return 22 + 26 * rnd() + up * (45 + 95 * rnd()); };
-  auto look_ = [&](float h) { static const int A[3][6] = {{Town::BRICK, Town::IRON, Town::WHITE, Town::BRICK, Town::STONE, Town::BRICK}, {Town::STONE, Town::GLASS, Town::BRICK, Town::CONCRETE, Town::WHITE, Town::BRONZE}, {Town::GLASS, Town::BRONZE, Town::STONE, Town::GLASS, Town::CONCRETE, Town::GLASS}}; const float q = rnd(); return Look{A[h < 36 ? 0 : h < 75 ? 1 : 2][(int)(q * 5.99f)], (int)(rnd() * 3.99f)}; }; auto one = [&](float a, float b, float c, float d) { const float h = H(); house(a, b, c, d, h, look_(h)); };
+  auto look_ = [&](float h) { if (rnd() < .6f) { const float a = rnd(), b = rnd(); return modern(h, a, b); } static const int A[3][6] = {{Town::BRICK, Town::IRON, Town::WHITE, Town::BRICK, Town::STONE, Town::BRICK}, {Town::STONE, Town::GLASS, Town::BRICK, Town::CONCRETE, Town::WHITE, Town::BRONZE}, {Town::GLASS, Town::BRONZE, Town::STONE, Town::GLASS, Town::CONCRETE, Town::GLASS}}; const float q = rnd(); return Look{A[h < 36 ? 0 : h < 75 ? 1 : 2][(int)(q * 5.99f)], (int)(rnd() * 3.99f)}; }; auto one = [&](float a, float b, float c, float d) { const float h = H(); build(a, b, c, d, h, look_(h)); };
   if ((i == -1 && j == 8) || (i == -8 && j == -3)) {      // the tallest of each
     const Look k{j > 0 ? Town::GLASS : Town::STONE, j > 0 ? 0 : 1}; float in = 0; const float y[] = {0, 57.6f, 115.2f, 165.6f, j > 0 ? 223.2f : 194.4f}; for (int t = 0; t < 4; t++) { wall(x0 + in, x1 - in, y[t], y[t + 1], z0 + in, z1 - in, k, !t, true); rim(x0 + in, x1 - in, z0 + in, z1 - in, y[t + 1], k.tint); in += j > 0 ? 3.6f : 5.2f; } const V3 g = Town::colour(Town::PLAIN, 3); const float c = Town::code(Town::PLAIN, 3, 0, false, false); add(cx - 5, cx + 5, y[4], y[4] + 6, cz - 5, cz + 5, g, c); add(cx - .5f, cx + .5f, y[4] + 6, y[4] + 42, cz - .5f, cz + .5f, g, c); return; }
-  switch ((int)(rnd() * 6)) {
+  switch ((int)(rnd() * 8)) {
+    case 6: lots(x0, x1, z0, z1, 2 + 4 * up); break;
+    case 7: { const float m = cz + (rnd() < .5f ? 4.f : 8.f); one(x0, x1, z0, m); lots(x0, x1, m + 5, z1, 2 + 3 * up, true); break; }
     case 0: one(x0, x1, z0, z1); break;
     case 1: { const float m = cx + (rnd() - .5f) * 18; one(x0, m - 2.5f, z0, z1); one(m + 2.5f, x1, z0, z1); break; }
     case 2: { const float m = cz + (rnd() - .5f) * 14; one(x0, x1, z0, m - 2.5f); one(x0, x1, m + 2.5f, z1); break; }

@@ -16,7 +16,7 @@ void Proto::pole(V3 a, V3 d, float L, float len, int look) {
 }
 // The way a house wears them: a row of the same flag over its door, evenly to both sides of the middle, each screwed to a pillar. On tall ones sometimes another row further up. Never on glass towers
 void Proto::hoist(float x0, float x1, float z0, float z1, size_t from) {
-  static const V3 N[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}; static const float LIKE[8] = {.45f, .80f, .35f, 0, 0, .45f, .45f, 0}; const size_t end = all.size();
+  static const V3 N[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}; static const float LIKE[Town::KINDS] = {.45f, .80f, .35f, 0, 0, .45f, .45f, 0, .45f, 0, 0, .55f, .80f, 0}; const size_t end = all.size();
   for (size_t q = from; q < end; q++) { const Box b = all[q]; if (b.pad < .5f || !(((int)b.pad - 1) & 8)) continue; const int kind = Town::kind(b.pad), back_ = (((int)b.pad - 1) >> 15) & 3, look = (int)(some() * 7.99f); const float in = Town::deep(kind), sy = b.s.y / (2 * std::max(1.f, std::floor(b.s.y / Town::TH + .5f)));
     for (int s = 0; s < 4; s++) { const float dice = some(), high = some(); if (back_ && back_ == s - 1) continue; const V3 n = N[s], r{n.z, 0, -n.x}; const float half = s < 2 ? b.s.x / 2 : b.s.z / 2, edge = s == 0 ? x1 : s == 1 ? x0 : s == 2 ? z1 : z0; if (std::fabs((s < 2 ? b.p.x : b.p.z) + (s & 1 ? -half : half) - edge) > .05f || dice > LIKE[kind] * (s < 2 ? 1 : .55f)) continue;
       const float full = s < 2 ? b.s.z : b.s.x, W = full - 2 * in; const int NU = std::max(1, (int)std::floor(full / Town::TW + .5f)); if (NU < 2) continue; std::vector<int> at; if (NU & 1) at = {NU / 2, NU / 2 + 1}; else if (NU >= 6) at = {NU / 2 - 2, NU / 2, NU / 2 + 2}; else if (NU == 4) at = {1, 3}; else at = {1};
@@ -45,7 +45,7 @@ void Proto::crane(V3 p) {
 }
 // a piece of a house with a front on it. foot: it stands on the street; crown: it ends in a cornice, which a hand can hold
 void Proto::wall(float x0, float x1, float y0, float y1, float z0, float z1, Look k, bool foot, bool crown) {
-  add(x0, x1, y0, y1, z0, z1, Town::colour(k.kind, k.tint), Town::code(k.kind, k.tint, ((seed >> 9) & 63) + (foot ? rear : 0) * 64, foot, crown)); const float o = Town::brow(k.kind) - Town::deep(k.kind); if (!crown || o < .3f) return; const float a = y1 - .30f, b = y1 - .02f;
+  add(x0, x1, y0, y1, z0, z1, Town::colour(k.kind, k.tint), Town::code(k.kind, k.tint, (k.roof < 0 ? (seed >> 9) & 63 : ((seed >> 9) & 56) + k.roof) + (foot ? rear : 0) * 64, foot, crown)); const float o = Town::brow(k.kind) - Town::deep(k.kind); if (!crown || o < .3f) return; const float a = y1 - .30f, b = y1 - .02f;
   for (auto q : {std::array<float, 4>{x0 - o, x1 + o, z1, z1 + o}, {x0 - o, x1 + o, z0 - o, z0}, {x1, x1 + o, z0, z1}, {x0 - o, x0, z0, z1}}) { brow.push_back(solid.size() / 6); for (float v : {q[0], a, q[2], q[1], b, q[3]}) solid.push_back(v); fronts.push_back(0); }
 }
 void Proto::rim(float x0, float x1, float z0, float z1, float y, int tint) { const float w = .4f, k = 1, c = Town::code(Town::PLAIN, tint, 0, false, false); const V3 g = Town::colour(Town::PLAIN, tint); add(x0, x1, y, y + k, z0, z0 + w, g, c); add(x0, x1, y, y + k, z1 - w, z1, g, c); add(x0, x0 + w, y, y + k, z0 + w, z1 - w, g, c); add(x1 - w, x1, y, y + k, z0 + w, z1 - w, g, c); }
@@ -57,6 +57,10 @@ static const V3 ROOMS[5] = {{.52f, .27f, .19f}, {.46f, .38f, .28f}, {.40f, .24f,
 void Proto::house(float x0, float x1, float z0, float z1, float h, Look k) {
   h = storeys(h); float y = 0; int tiers = h > 95 ? 3 : h > 50 && rnd() < .6f ? 2 : 1; if (k.kind == Town::GLASS || k.kind == Town::BRONZE) tiers = 1; for (int t = 0; t < tiers; t++) {
     const float top = t == tiers - 1 ? h : y + std::min(storeys((h - y) * (.5f + .15f * rnd())), h - y - 2 * Town::TH); wall(x0, x1, y, top, z0, z1, k, !t && shops, true); rim(x0, x1, z0, z1, top, k.tint & 3); y = top; float in = std::min(6.f, std::min(x1 - x0, z1 - z0) * .17f); if (t < tiers - 1) { x0 += in; x1 -= in; z0 += in; z1 -= in; } }
+  top(x0, x1, z0, z1, y, h, k);
+}
+// what stands on a roof
+void Proto::top(float x0, float x1, float z0, float z1, float y, float h, Look k) {
   roofs.push_back({x0, x1, z0, z1, y, h, k.kind}); const bool mine = std::fabs(x0 + x1 - 224) < 1 && std::fabs(z0 + z1 - 247.5f) < 1; const size_t was[6] = {all.size(), solid.size(), fronts.size(), roles.size(), street_.puts.size(), town_.tops.size()}; const float cx = mix(x0, x1, .35f + .3f * rnd()), cz = mix(z0, z1, .35f + .3f * rnd()), r = std::min(x1 - x0, z1 - z0) * .14f, c = Town::code(Town::PLAIN, 3, 0, false, false); const V3 g = Town::colour(Town::PLAIN, 3); const int door = (seed >> 11) & 3; const bool big = r > 2.05f; if (big) set({{cx, y, cz}, Street::PENT, door == 1 ? PI / 2 : door == 2 ? PI : door == 3 ? -PI / 2 : 0, ROOMS[(seed >> 13) % 5]}); else add(cx - r, cx + r, y, y + 3.2f, cz - r, cz + r, g, c); if (!big && r > 1.0f && std::min(x1 - x0, z1 - z0) > 11) set(door == 0 ? Street::Put{{cx, y, cz + r}, Street::ROOFDOOR, 0} : door == 1 ? Street::Put{{cx - r, y, cz}, Street::ROOFDOOR, PI / 2} : door == 2 ? Street::Put{{cx, y, cz - r}, Street::ROOFDOOR, PI} : Street::Put{{cx + r, y, cz}, Street::ROOFDOOR, -PI / 2});
   // what else a roof needs, clear of the edge, of the stair house and of one another
   for (int again = 0; again <= mine; again++) { const uint32_t keep = seed; std::vector<std::array<float, 3>> had{{cx, cz, big ? 4.6f : r * 1.42f + .8f}}; if (again) { all.resize(was[0]); solid.resize(was[1]); fronts.resize(was[2]); roles.resize(was[3]); street_.puts.resize(was[4]); town_.tops.resize(was[5]); had.clear(); for (float z = 107; z < 123; z += 2) for (float x = 102; x < 123; x += 2) had.push_back({x, z, 2.2f}); for (int k : {Street::HOME, Street::HOMEIN, Street::HOMEBITS, Street::HOMEPANE}) set({{108.2f, y + .16f, 115.2f}, k, -PI / 2, {.50f, .25f, .18f}}); } else if (r > 3.0f && h < 130) {      /* on one of them stands the player's home, and what stood there stands beside it */ const bool wide = x1 - x0 > z1 - z0; const float u = wide ? cx : cz, m = wide ? (x0 + x1) / 2 : (z0 + z1) / 2, v = u + (u < m ? 8.5f : -8.5f); const V3 p = wide ? V3{v, y, cz} : V3{cx, y, v}; if (p.x > x0 + 3.6f && p.x < x1 - 3.6f && p.z > z0 + 3.6f && p.z < z1 - 3.6f) { set({p, Street::CHILLER, wide ? PI / 2 : 0}); had.push_back({p.x, p.z, 2.9f}); } } auto stand = [&](int kind, float rad) { for (int q = 0; q < 12; q++) { const float in = rad + 2.2f, x = mix(x0 + in, x1 - in, rnd()), z = mix(z0 + in, z1 - in, rnd()); bool ok = x1 - x0 > in * 2 && z1 - z0 > in * 2; for (auto& e : had) ok = ok && std::hypot(e[0] - x, e[1] - z) > e[2] + rad + .5f; if (!ok) continue; had.push_back({x, z, rad}); const bool turn = kind == 1 && rnd() < .5f; town_.tops.push_back({{x, y, z}, kind, turn ? PI / 2 : 0});
@@ -64,17 +68,64 @@ void Proto::house(float x0, float x1, float z0, float z1, float h, Look k) {
     if (h < 80 && k.kind != Town::GLASS && k.kind != Town::BRONZE && rnd() < .7f) stand(0, 2.1f); const int a = 1 + (int)(rnd() * 3.5f), b = 2 + (int)(rnd() * 3); for (int q = 0; q < a; q++) stand(1, 1.55f); for (int q = 0; q < b; q++) stand(2, .4f); if (again) seed = keep; }
   if (h > 95) add(cx - .3f, cx + .3f, y + 3.2f, y + 22, cz - .3f, cz + .3f, DARK * 2.f);      // a mast to web round
 }
+// a roof that ends in steps of pale stone, with a mast
+void Proto::crown(float x0, float x1, float z0, float z1, float y) {
+  const float c = Town::code(Town::PLAIN, 6, 0, false, false); const V3 g{.33f, .32f, .29f}; float in = 2.2f; for (int t = 0; t < 4 && std::min(x1 - x0, z1 - z0) - in * 2 > 3; t++) { const float u = t ? 2.6f : 4.2f; add(x0 + in, x1 - in, y, y + u, z0 + in, z1 - in, g, c); add(x0 + in - .18f, x1 - in + .18f, y + u - .34f, y + u - .02f, z0 + in - .18f, z1 - in + .18f, g, c); y += u; in += std::max(1.5f, std::min(x1 - x0, z1 - z0) * .11f); }
+  const float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; add(cx - .2f, cx + .2f, y, y + 11, cz - .2f, cz + .2f, DARK * 2.f);
+}
+// a roof people sit on: hedges in boxes along the edge, tables and chairs
+void Proto::terrace(float x0, float x1, float z0, float z1, float y) {
+  const float W = x1 - x0, D = z1 - z0; if (W < 5 || D < 5) return; const float e = 1.05f; for (int s = 0; s < 4; s++) { const bool x = s < 2; const float L = (x ? W : D) - 3.4f; const int n = (int)(L / 2.05f); for (int k = 0; k < n; k++) { if (rnd() < .3f) continue; const float u = ((k + .5f) - n * .5f) * 2.05f; set({x ? V3{(x0 + x1) / 2 + u, y, s ? z1 - e : z0 + e} : V3{s == 3 ? x1 - e : x0 + e, y, (z0 + z1) / 2 + u}, Street::HEDGE, x ? 0 : PI / 2}); } }
+  const int a = std::min(3, (int)((W - 5) / 4.4f)), b = std::min(3, (int)((D - 5) / 4.4f)); for (int i = 0; i < a; i++) for (int j = 0; j < b; j++) if (rnd() < .6f) set({{(x0 + x1) / 2 + (i - (a - 1) * .5f) * 4.4f, y, (z0 + z1) / 2 + (j - (b - 1) * .5f) * 4.4f}, Street::TABLE, (int)(rnd() * 3.99f) * PI / 2, rnd() < .5f ? V3{.50f, .47f, .40f} : V3{.05f, .22f, .20f}});
+}
+// one building on a large lot. No two of them need look alike: towers on a wide foot, steps, wings round a court, twins, slabs, terraces, crosses
+void Proto::build(float x0, float x1, float z0, float z1, float h, Look k) {
+  using T = Town; const float TH = T::TH, W = x1 - x0, D = z1 - z0; h = storeys(h); const float q = rnd(); if (std::min(W, D) < 23 || h < TH * 4) return house(x0, x1, z0, z1, h, k);
+  const int ledge = k.kind == T::BRICK || k.kind == T::PIERS || k.kind == T::BRONZE ? k.tint & 3 : 4 + (k.tint & 3); auto up = [&](float a, float b, float y0, float y1, float c, float d, Look l) { wall(a, b, y0, y1, c, d, l, y0 < .1f, true); rim(a, b, c, d, y1, ledge); }; auto n = [&](float lo, float hi) { return TH * std::floor(mix(lo, hi + .99f, rnd())); }; auto tile = [&](Look l) { l.roof = 3; return l; }; auto end = [&](float a, float b, float c, float d, float y) { if (y > 57 && rnd() < .4f && std::min(b - a, d - c) > 12) { roofs.push_back({a, b, c, d, y, 999, k.kind}); crown(a, b, c, d, y); } else top(a, b, c, d, y, y, k); };
+  const float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; int s = (int)(q * 9.99f); if (h < TH * 6 && (s == 0 || s == 1 || s == 4 || s == 5)) s = 2 + (s & 1) + (s > 3 ? 4 : 0);
+  switch (s) {
+    case 0: {      // a tower on a wide foot, to one side of it
+      const float p = n(2, 3), w = std::max(16.f, W * mix(.42f, .62f, rnd())), d = std::max(16.f, D * mix(.5f, .7f, rnd())); const bool l = rnd() < .5f, f = rnd() < .5f; const float a = l ? x0 + 2.4f : x1 - 2.4f - w, c = f ? z0 + 2.4f : z1 - 2.4f - d; h = std::min(h * 1.15f, 190.f); h = storeys(h); Look t = k; if (rnd() < .4f) t = {rnd() < .5f ? T::GLASS : T::BALCONIES, k.tint}; up(x0, x1, 0, p, z0, z1, tile(k)); up(a, a + w, p, h, c, c + d, t); end(a, a + w, c, c + d, h); terrace(l ? a + w + .8f : x0, l ? x1 : a - .8f, z0, z1, p); break; }
+    case 1: {      // steps, now on this side and now on that
+      float a = x0, b = x1, c = z0, d = z1, y = 0; const int N = h > 90 ? 5 : 4; for (int t = 0; t < N; t++) { const float y1 = t == N - 1 ? h : std::min(h - TH * (N - 1 - t), y + std::max(TH, storeys((h - y) * (t ? .34f : .42f)))); up(a, b, y, y1, c, d, t && rnd() < .4f ? tile(k) : k); y = y1; if (t == N - 1) break; const float u = 2.6f + rnd() * 1.6f; const int m = (int)(rnd() * 3); if (b - a > 21) { if (m != 0) a += u; if (m != 1) b -= u; } if (d - c > 20) { if (m != 1) c += u; if (m != 2) d -= u; } } end(a, b, c, d, h); break; }
+    case 2: {      // two wings and a court open to the street
+      const float w = std::max(9.f, W * .30f), d = std::max(10.f, D * .40f), low = h - n(1, 2); const bool f = rnd() < .5f; const float c = f ? z0 : z1 - d, e = f ? z0 + d : z0, g = f ? z1 : z1 - d; up(x0, x1, 0, h, c, c + d, k); up(x0, x0 + w, 0, low, e, g, k); up(x1 - w, x1, 0, low, e, g, k); top(x0, x1, c, c + d, h, h, k); for (float a : {x0, x1 - w}) if (rnd() < .6f) terrace(a, a + w, e, g, low); break; }
+    case 3: {      // like an H
+      const float w = W * .34f, in = std::min(7.f, D * .2f), t = h + (rnd() < .5f ? TH : -TH); up(x0, x0 + w, 0, h, z0, z1, k); up(x1 - w, x1, 0, h, z0, z1, k); up(x0 + w, x1 - w, 0, t, z0 + in, z1 - in, k); top(x0, x0 + w, z0, z1, h, h, k); top(x1 - w, x1, z0, z1, h, h, k); break; }
+    case 4: {      // twins
+      if (W < 44) return house(x0, x1, z0, z1, h, k); const float p = n(2, 3), w = W * .34f, in = D * .12f; const Look t = k; up(x0, x1, 0, p, z0, z1, tile(k)); const float h2 = h - n(0, 2); for (int m = 0; m < 2; m++) { const float a = m ? x1 - 2.2f - w : x0 + 2.2f, y = m ? h2 : h; up(a, a + w, p, y, z0 + in, z1 - in, t); end(a, a + w, z0 + in, z1 - in, y); } terrace(x0 + w + 3, x1 - w - 3, z0, z1, p); break; }
+    case 5: {      // a slab across a low hall
+      const float p = n(1, 2), d = std::min(17.f, D * .5f); const bool f = rnd() < .5f; const float c = f ? z0 + 2.4f : z1 - 2.4f - d; up(x0, x1, 0, p, z0, z1, k); up(x0 + 2.4f, x1 - 2.4f, p, h, c, c + d, k); top(x0 + 2.4f, x1 - 2.4f, c, c + d, h, h, k); top(x0, x1, f ? c + d + .6f : z0, f ? z1 : c - .6f, p, p, k); break; }
+    case 6: {      // stairs for giants, each step somebody's garden
+      const int N = 4; const bool l = rnd() < .5f; float y = h; const float u = W / N; for (int t = 0; t < N; t++) { const float a = l ? x0 + t * u : x1 - (t + 1) * u; up(a, a + u, 0, y, z0, z1, t ? tile(k) : k); if (t) terrace(a, a + u, z0, z1, y); else top(a, a + u, z0, z1, y, y, k); y = std::max(TH * (N - t - 1), y - n(1, h > 60 ? 3 : 2)); } break; }
+    case 7: {      // a cross: a tower with four arms, the corners left open
+      const float a = W * .27f, b = D * .27f, e = W * .5f, f = D * .5f, y1 = h - n(1, 3), y2 = std::max(TH * 2, y1 - n(1, 2)); up(cx - a, cx + a, 0, h, cz - b, cz + b, k); end(cx - a, cx + a, cz - b, cz + b, h); const float u = b * .8f, v = a * .8f; up(cx - e, cx - a, 0, y1, cz - u, cz + u, k); up(cx + a, cx + e, 0, y1, cz - u, cz + u, k); up(cx - v, cx + v, 0, y2, cz - f, cz - b, k); up(cx - v, cx + v, 0, y2, cz + b, cz + f, k); break; }
+    case 8: {      // tall, and a low one leaning on it that is not of the same age
+      const float w = W * mix(.5f, .62f, rnd()), p = n(2, 3); const bool l = rnd() < .5f; const float a = l ? x0 : x1 - w; static const int O[5] = {T::BRICK, T::ARCHES, T::IRON, T::WHITE, T::FRAME}; const Look o{O[(int)(rnd() * 4.99f)], (int)(rnd() * 3.99f)}; up(a, a + w, 0, h, z0, z1, k); end(a, a + w, z0, z1, h); house(l ? a + w : x0, l ? x1 : a, z0, z1, p, o); break; }
+    default: house(x0, x1, z0, z1, h, k); }
+}
+// What the new parts of town and the old ones are built of
+Proto::Look Proto::modern(float h, float a, float b) {
+  using T = Town; static const int L[3][16] = {{T::BRICK, T::ARCHES, T::IRON, T::FRAME, T::BRICK, T::WHITE, T::STONE, T::RIBBONS, T::BRICK, T::PIERS, T::ARCHES, T::FRAME, T::IRON, T::BALCONIES, T::BRICK, T::DECO}, {T::PIERS, T::BRICK, T::RIBBONS, T::BRICK, T::DECO, T::BALCONIES, T::WHITE, T::ARCHES, T::FRAME, T::CONCRETE, T::PIERS, T::GLASS, T::RIBBONS, T::BRICK, T::DECO, T::BALCONIES}, {T::PIERS, T::GLASS, T::DECO, T::STONE, T::RIBBONS, T::BRONZE, T::BALCONIES, T::DECO, T::PIERS, T::CONCRETE, T::GLASS, T::RIBBONS, T::PIERS, T::BRONZE, T::BRICK, T::BALCONIES}};
+  const int k = L[h < 34 ? 0 : h < 66 ? 1 : 2][(int)(a * 15.99f)]; return {k, (int)(b * (k > T::PLAIN ? 7.99f : 3.99f))}; }
+// many small houses side by side along two streets, an alley between their backs
+void Proto::lots(float x0, float x1, float z0, float z1, float up, bool one) {
+  const float d = one ? z1 - z0 : (z1 - z0 - 5) / 2; for (int s = one; s < 2; s++) { rear = s ? 2 : 1; float x = x0; while (x < x1 - 1) { float w = 10.5f + rnd() * 11; if (x1 - x - w < 10) w = x1 - x; if (w > 24) w *= .5f; const float h = Town::TH * (2 + (int)(rnd() * rnd() * 6.9f + up * rnd())), a = rnd(), b = rnd(); house(x, x + w - .02f, s ? z1 - d : z0, s ? z1 : z0 + d, h, modern(h, a, b)); x += w; } } rear = 0;
+}
 void Proto::block(float cx, float cz, int i, int j) {
-  float d = std::hypot(cx, cz) / 560, x0 = cx - BW, x1 = cx + BW, z0 = cz - BD, z1 = cz + BD; auto H = [&] { return std::round(22 + (1 - std::min(1.f, d)) * 75 * (.45f + .55f * rnd()) + 28 * rnd()); }; auto one = [&](float x0, float x1, float z0, float z1) { const float h = H(), q = rnd(); house(x0, x1, z0, z1, h, looks(storeys(h), q, seed >> 13)); };
+  float d = std::hypot(cx, cz) / 560, x0 = cx - BW, x1 = cx + BW, z0 = cz - BD, z1 = cz + BD; auto H = [&] { return std::round(22 + (1 - std::min(1.f, d)) * 75 * (.45f + .55f * rnd()) + 28 * rnd()); }; const bool same = i == 1 && j == 1;      /* there you live */ auto one = [&](float x0, float x1, float z0, float z1) { const float h = H(), q = rnd(); if (same) house(x0, x1, z0, z1, h, looks(storeys(h), q, seed >> 13)); else { const float b = rnd(); build(x0, x1, z0, z1, h, modern(storeys(h), q, b)); } };
   if (i == 1 && j == 0) { // the tall one: you can see it from everywhere
     float in = 0; float y[] = {0, 43.2f, 93.6f, 151.2f, 201.6f, 237.6f}; for (int t = 0; t < 5; t++) { wall(x0 + in, x1 - in, y[t], y[t + 1], z0 + in, z1 - in, {Town::STONE, 2}, !t, true); rim(x0 + in, x1 - in, z0 + in, z1 - in, y[t + 1], 2); in += 4.5f; } add(cx - .6f, cx + .6f, 237.6f, 285, cz - .6f, cz + .6f, DARK * 2.f); return; }
-  switch ((int)(rnd() * 5)) {
+  switch ((int)(rnd() * (same ? 5 : 8))) {
+    case 5: lots(x0, x1, z0, z1, 3 * (1 - std::min(1.f, d))); break;
+    case 6: { const float m = cx + (rnd() - .5f) * 8; const bool l = rnd() < .5f; one(l ? x0 : m + 2, l ? m - 2 : x1, z0, z1); lots(l ? m + 2 : x0, l ? x1 : m - 2, z0, z1, 1.5f); break; }      // a big one and four small ones
+    case 7: one(x0, x1, z0, cz + 4); lots(x0, x1, cz + 8.5f, z1, 1, true); break;
     case 0: one(x0, x1, z0, z1); break;                                                                                   // the whole block
     case 1: { float m = cx + (rnd() - .5f) * 16; one(x0, m - 3, z0, z1); one(m + 3, x1, z0, z1); break; }       // two with an alley between
     case 2: { float m = cx + (rnd() - .5f) * 12, n = cz + (rnd() - .5f) * 10; one(x0, m - 2.5f, z0, n - 2.5f); one(m + 2.5f, x1, z0, n - 2.5f); one(x0, m - 2.5f, n + 2.5f, z1); one(m + 2.5f, x1, n + 2.5f, z1); break; }
     case 3: { // a gate: two legs and a slab over them, to swing through
       const float h = storeys(std::max(55.f, H())), a = storeys(h * .55f), q = rnd(); const Look c{q < .34f ? Town::GLASS : q < .67f ? Town::BRONZE : Town::CONCRETE, (int)(seed >> 13) & 3}; wall(x0, x0 + 14, 0, a, z0, z1, c, true, false); wall(x1 - 14, x1, 0, a, z0, z1, c, true, false); wall(x0, x1, a, h, z0, z1, c, false, true); rim(x0, x1, z0, z1, h, c.tint); set({{cx, h, cz}, Street::PENT, 0, ROOMS[(seed >> 13) % 5]}); set({{cx + 9, h, cz}, Street::CHILLER, PI / 2}); break; }
-    default: { const float a = H() * .6f, b = H(), q = rnd(); const Look c = looks(storeys(b), q, seed >> 13); house(x0, x1, z0, cz - 6, b, c); house(x0, x0 + 20, cz - 6, z1, std::max(14.f, a), c); break; }   // an L with an open court
+    default: { const float a = H() * .6f, b = H(), q = rnd(), u = same ? 0 : rnd(); const Look c = same ? looks(storeys(b), q, seed >> 13) : modern(storeys(b), q, u); house(x0, x1, z0, cz - 6, b, c); house(x0, x0 + 20, cz - 6, z1, std::max(14.f, a), c); break; }   // an L with an open court
   }
 }
 // ---- streets, the river, Queens
