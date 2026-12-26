@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints what lies behind the shop windows of the city (src/town.cpp): seven shops, in the order of their signs in tools/walls/walls.py, and the lobby of an office house.
+"""Paints what lies behind the shop windows of the city (src/town.cpp): seven shops, in the order of their signs in tools/walls/walls.py, and the lobby of an office house; then what the small buildings of Queens have besides (src/small.inc): a laundry, a pizzeria, a barber, a diner, and three pages of signs.
 
 usage: shops.py <model/shops.bin> [folder for previews]
 needs numpy, scipy, pillow and astc-encoder-py. Each picture has the back wall of the room in its upper half and what stands in the window, cut out, in its lower half; both are 6.4 by 2.8 m.
@@ -49,8 +49,8 @@ class Pic:
         d = np.minimum(nd.distance_transform_edt(m > .5) / PX / max(fold, .001), 1) if fold else 1; t = 1 + s.n[q] * .05
         if tex == 'cloth': t = t + s.up[q] * 1.3 + .10 * np.sin(s.xy(q)[0] * 38 + 2 * np.sin(s.xy(q)[1] * 3))
         s.lay(q, m, col, z + (np.sqrt(1 - (1 - d) ** 2) * fold if fold else 0), t * (.62 + .38 * np.sqrt(np.clip(1 - (1 - d) ** 2, 0, 1)) if fold else 1) * np.ones(m.shape))
-    def text(s, x, y, size, word, col, font='liberation/LiberationSans-Bold.ttf', z=None, glow=0., wide=None):
-        f = ImageFont.truetype(F + font, max(6, int(size * PY * 1.35 * 2))); b = f.getbbox(word); w, h = b[2] - b[0] + 8, b[3] - b[1] + 8; im = Image.new('L', (w, h)); ImageDraw.Draw(im).text((4 - b[0], 4 - b[1]), word, 255, font=f); w2, h2 = max(1, int(w / 2 * PX / PY)), max(1, h // 2)
+    def text(s, x, y, size, word, col, font='liberation/LiberationSans-Bold.ttf', z=None, glow=0., wide=None, slim=1.):
+        f = ImageFont.truetype(F + font, max(6, int(size * PY * 1.35 * 2))); b = f.getbbox(word); w, h = b[2] - b[0] + 8, b[3] - b[1] + 8; im = Image.new('L', (w, h)); ImageDraw.Draw(im).text((4 - b[0], 4 - b[1]), word, 255, font=f); w2, h2 = max(1, int(w / 2 * PX / PY / slim)), max(1, h // 2)
         if wide and w2 > wide * PX: h2 = max(1, int(h2 * wide * PX / w2)); w2 = int(wide * PX)
         m = np.asarray(im.resize((w2, h2), Image.BOX), np.float32) / 255; a, c = int(x * PX - w2 / 2), int((H - y) * PY - h2 / 2); A, B = max(a, 0), max(c, 0); m = m[B - c:QY - c, A - a:QX - a]
         if m.size == 0 or min(m.shape) < 1: return
@@ -252,17 +252,85 @@ def florist(b, f):
         for k in range(6): bunch(f, x0 + .20 + k * .345, .70, .45, COL[(k * 5 + int(x0)) % 6], .15, .26, 13)
         for x in (x0 + .5, x0 + 1.6): [f.box(x + a, x + a + .004, 2.12, H, .3, C(.35, .28, .18)) for a in (-.1, .1)]; f.cyl(x, .13, 2.0, 2.14, .3, C(.26, .17, .09), lambda k: np.sqrt(np.clip(k, .02, 1)), .1); leaves(f, x, 2.10, .16, .35, C(.055, .18, .045), 80, .34, .024, .2)
     return dict(warm=C(1.06, 1.02, .90), lamps=[(1.2, 2.6, 1., 1.), (3.4, 2.6, 1., 1.), (5.4, 2.6, 1., 1.)], base=.44)
-ALL = [deli, hardware, bookshop, cafe, lobby, tailor, cobbler, florist]
+def laundry(b, f):
+    wall(b, C(.50, .56, .55), C(.40, .47, .47)); [b.box(x, x + .197, y, y + .097, .03, C(.55, .61, .60) * b.r.uniform(.94, 1.04), edge=.10) for y in np.arange(0, 2.2, .10) for x in np.arange(0, W, .20)]
+    b.box(0, W, 2.24, 2.52, .06, C(.04, .16, .30)); b.text(3.2, 2.38, .125, 'WASH   ·   DRY   ·   FOLD', C(.78, .78, .72), z=.07)
+    for r, y in enumerate((.06, 1.10)):
+        for k in range(8):
+            x = .18 + k * .76; b.box(x, x + .72, y, y + 1.0, .5, C(.47, .48, .49) * b.r.uniform(.95, 1.05), 'up', edge=.25); b.box(x + .04, x + .68, y + .84, y + .97, .53, C(.10, .11, .12)); b.box(x + .08, x + .26, y + .875, y + .935, .54, C(.10, .55, .40) * .6, glow=.6); [b.ball(x + q, y + .905, .024, .55, STEEL * 1.3, .5) for q in (.40, .50, .60)]
+            b.ball(x + .36, y + .44, .285, .52, STEEL * 1.25, .5); b.ball(x + .36, y + .44, .225, .55, C(.030, .035, .042), .15)
+            if (k * 5 + r * 3) % 3: [b.ball(x + .36 + b.r.normal(0, .07), y + .37 + b.r.normal(0, .045), b.r.uniform(.05, .10), .53 + b.r.uniform(0, .01), INK[int(b.r.integers(0, 10))] * .55, .05, .7, .1) for _ in range(9)]
+            b.box(x + .585, x + .625, y + .36, y + .52, .60, STEEL * 1.4, edge=.4)
+    b.box(1.5, 4.9, .78, .84, 1.6, C(.60, .58, .52), edge=.3); b.box(1.6, 4.8, .10, .78, 1.5, C(.13, .20, .26)); [b.cut([(x - .19, .84), (x + .19, .84), (x + .17, .84 + h), (x - .17, .84 + h)], 1.65, INK[(i * 3 + 1) % 10] * 1.3, sm=3, fold=.05) for i, (x, h) in enumerate(((1.9, .16), (2.4, .24), (3.3, .12), (3.8, .28), (4.5, .18)))]
+    for x0, x1 in ((.38, 2.5), (3.9, 6.02)):
+        [f.box(x0 + .1 + k * .50, x0 + .52 + k * .50, .42, .48, .5, C(.55, .20, .03), edge=.3) for k in range(4)]; [f.box(x0 + .1 + k * .50, x0 + .52 + k * .50, .52, .92, .45, C(.60, .23, .04), edge=.25) for k in range(4)]; f.box(x0 + .05, x1 - .05, .34, .40, .44, STEEL * .6); [f.box(x, x + .05, 0, .36, .44, STEEL * .6) for x in (x0 + .3, x1 - .4)]
+        f.text((x0 + x1) / 2, 1.98, .20, 'COIN LAUNDRY' if x0 < 3 else 'OPEN 6 - 11', C(.74, .76, .74), z=.6, wide=1.8); f.text((x0 + x1) / 2, 1.72, .085, 'drop off service  ·  same day', C(.70, .72, .70), 'liberation/LiberationSerif-Italic.ttf', z=.6, wide=1.5)
+    return dict(warm=C(.94, 1.0, 1.0), lamps=[(1.2, 2.7, 1.2, 1.1), (3.2, 2.7, 1.2, 1.1), (5.2, 2.7, 1.2, 1.1)])
+def pie(p, x, y, r, z):
+    p.ball(x, y, r, z, C(.42, .22, .07), .2, .34, .08); p.ball(x, y + .008, r * .88, z + .01, C(.55, .10, .02), .1, .30, .1); p.ball(x, y + .012, r * .82, z + .02, C(.66, .46, .14), .25, .28, .16); [p.ball(x + np.cos(a) * r * .55 * q, y + .02 + np.sin(a) * r * .15 * q, r * .11, z + .03, C(.40, .05, .02), .3, .5) for a, q in zip(p.r.uniform(0, 6.28, 9), p.r.uniform(.2, 1.1, 9))]
+def pizza(b, f):
+    wall(b, C(.52, .50, .44), C(.42, .05, .03)); [b.box(x + .10 * (k % 2), x + .10 * (k % 2) + .196, 1.05 + k * .10, 1.146 + k * .10, .03, C(.62, .60, .54) * b.r.uniform(.93, 1.04), edge=.12) for x in np.arange(-.2, W, .20) for k in range(16)]; [b.box(0, W, y, y + .096, .035, C(.44, .05, .03), edge=.1) for y in (1.05, 2.45)]
+    b.box(.25, 2.35, .0, 1.98, .7, STEEL * 1.0, 'up', edge=.2); b.box(.35, 2.25, 1.98, 2.62, .6, STEEL * .8, 'up', edge=.2)      # two ovens over one another
+    for y in (.62, 1.22): b.box(.42, 2.18, y, y + .46, .74, STEEL * 1.25, 'up', edge=.3); b.box(.58, 2.02, y + .10, y + .34, .76, C(.62, .22, .04), glow=.55); b.box(.55, 2.05, y + .36, y + .39, .80, STEEL * 1.6, edge=.4); pie(b, 1.0, y + .16, .26, .77); pie(b, 1.62, y + .16, .26, .77)
+    b.box(2.75, 6.15, 1.62, 2.40, .10, C(.020, .022, .021), edge=.3); b.box(2.72, 6.18, 2.40, 2.44, .12, OAK, 'wood'); b.text(4.45, 2.28, .13, 'PIES & SLICES', C(.72, .20, .08))
+    for k, (t, c) in enumerate((('PLAIN   3', 0), ('GRANDMA   4', 0), ('WHITE   4', 0), ('SICILIAN   4', 1), ('GARLIC KNOTS   3', 1), ('CALZONE   8', 1))): b.text(3.6 + c * 1.7, 2.08 - (k % 3) * .15, .075, t, C(.72, .70, .62), 'freefont/FreeSans.ttf')
+    counter(b, 2.6, 6.4, .95, 1.0, C(.44, .42, .38), STEEL, 6); b.box(2.6, 6.4, 1.0, 1.42, 1.05, C(.20, .19, .17), edge=.2); b.box(2.6, 6.4, 1.40, 1.44, 1.15, STEEL * 1.4, edge=.4); [pie(b, x, 1.12, .30, 1.10) for x in np.arange(2.98, 6.3, .70)]
+    for x in (2.9, 4.4, 5.9): pend(b, x, 2.02, .15, C(.40, .05, .03))
+    for x0, x1 in ((.38, 2.5), (3.9, 6.02)):
+        f.box(x0, x1, .60, .66, .5, STEEL * 1.2, edge=.3)
+        for k in range(6 if x0 < 3 else 4): f.box(x0 + .18, x0 + .66, .66 + k * .055, .71 + k * .055, .5, C(.55, .48, .36) * f.r.uniform(.9, 1.05), edge=.35)
+        f.cyl(x0 + .95, .05, .66, .92, .5, C(.40, .06, .03), lambda k: np.clip(1.5 - k, .3, 1), .5); f.cyl(x0 + 1.10, .035, .66, .84, .5, C(.60, .58, .50), None, .5); pot(f, x1 - .30, .66, .11, .16, .5, C(.33, .13, .06)); leaves(f, x1 - .30, .95, .20, .55, C(.06, .17, .03), 60, .12, .045)
+        a = np.linspace(-.5, .5, 14); f.text((x0 + x1) / 2, 2.02, .27, 'PIZZA' if x0 < 3 else 'SLICES', C(.66, .07, .03), 'liberation/LiberationSerif-BoldItalic.ttf', z=.6, wide=1.5); f.text((x0 + x1) / 2, 1.76, .085, 'brick oven  ·  since 1961', C(.72, .66, .46), 'liberation/LiberationSerif-Italic.ttf', z=.6, wide=1.4)
+    return dict(warm=C(1.15, 1.0, .80), lamps=[(1.2, 2.7, .9, .8), (2.9, 2.1, .9, .8), (4.4, 2.1, .9, .9), (5.9, 2.1, .9, .8)])
+def barber(b, f):
+    wall(b, C(.22, .30, .28), C(.36, .35, .31)); b.box(0, W, .98, 1.06, .30, C(.62, .60, .55), edge=.3); b.box(0, W, .62, .98, .24, WALNUT * 1.6, 'wood'); [b.box(x, x + .50, .66, .94, .26, WALNUT * 2, 'wood', edge=.4) for x in np.arange(.08, W, .56)]
+    for i, x in enumerate((1.05, 3.2, 5.35)):
+        b.box(x - .60, x + .60, 1.14, 2.36, .10, OAK, 'wood', edge=.4); q = b.win(x - .54, x + .54, 1.20, 2.30); X, Y = b.xy(q); b.lay(q, np.ones(X.shape), C(.30, .34, .35), .08, .55 + .5 * st(-.5, .6, (Y - 1.75) + (X - x) * .5) + .25 * np.exp(-((X - x) * .8 + (Y - 1.75) - .1) ** 2 / .006))
+        [b.ball(x + e * .66, y, .045, .2, C(1.7, 1.35, .85), 0) for e in (-1, 1) for y in (1.3, 1.6, 1.9, 2.2)]; bottles(b, x - .5, x + .5, 1.06, .34, .19, .028); b.box(x + .30, x + .40, 1.06, 1.24, .4, C(.05, .22, .34), glow=.2)
+        b.cyl(x, .24, .0, .05, 1.4, STEEL * 1.3, None, .6); b.cyl(x, .05, .05, .42, 1.4, STEEL * 1.4, None, .8); b.box(x - .30, x + .30, .42, .58, 1.45, C(.34, .035, .025), edge=.4); b.cut([(x - .26, .58), (x + .26, .58), (x + .23, 1.14), (x - .23, 1.14)], 1.42, C(.36, .04, .03), sm=4, fold=.07); b.box(x - .13, x + .13, 1.17, 1.33, 1.42, C(.34, .035, .025), edge=.4); [b.box(x + e * .34 - .045, x + e * .34 + .045, .72, .77, 1.5, STEEL * 1.5, edge=.4) for e in (-1, 1)]; b.box(x - .22, x + .22, .14, .20, 1.7, STEEL * 1.4, edge=.4)
+    for x0, x1 in ((.38, 2.5), (3.9, 6.02)):
+        x = x0 + .22 if x0 < 3 else x1 - .22; f.cyl(x, .075, 1.05, 1.75, .5, C(.62, .60, .56), None, .4); q = f.win(x - .075, x + .075, 1.05, 1.75); X, Y = f.xy(q); p = np.mod(Y * 5.2 + (X - x) * 4.5, 1); sh = .5 + .55 * np.sqrt(np.clip(1 - ((X - x) / .075) ** 2, 0, 1)); f.lay(q, (p < .28) * 1., C(.50, .03, .02), .52, sh, .25); f.lay(q, ((p > .5) & (p < .78)) * 1., C(.03, .09, .34), .52, sh, .25); [f.cyl(x, .095, y, y + .10, .53, STEEL * 1.4, None, .7) for y in (.95, 1.75)]; f.ball(x, 1.90, .07, .52, STEEL * 1.4, .7)
+        c = (x0 + x1) / 2; f.text(c, 2.12, .17, 'BARBER' if x0 < 3 else 'HAIRCUTS', C(.70, .52, .20), 'liberation/LiberationSerif-Bold.ttf', z=.6, wide=1.3); f.text(c, 1.90, .075, 'hot towel shaves  ·  walk in', C(.70, .66, .52), 'liberation/LiberationSerif-Italic.ttf', z=.6, wide=1.3)
+        [f.box(x0 + .55 + k * .52, x0 + .98 + k * .52, .40, .46, .45, C(.05, .05, .05), edge=.3) for k in range(3)]; [f.box(x0 + .55 + k * .52, x0 + .98 + k * .52, .48, .86, .42, C(.055, .05, .048), edge=.3) for k in range(3)]; f.box(x0 + .5, x1 - .1, .32, .38, .42, STEEL * .9)
+    return dict(warm=C(1.10, 1.0, .84), lamps=[(1.05, 2.4, .9, .9), (3.2, 2.4, .9, .9), (5.35, 2.4, .9, .9)])
+def diner(b, f):
+    wall(b, C(.46, .53, .50), C(.38, .05, .04)); [b.box(x, x + .148, 1.02 + k * .152, 1.168 + k * .152, .03, C(.58, .60, .56) * b.r.uniform(.93, 1.04), edge=.12) for x in np.arange(0, W, .152) for k in range(4)]; b.box(0, W, 1.63, 1.70, .06, STEEL * 1.4, edge=.4)
+    b.box(.4, 6.0, 1.80, 2.46, .10, C(.60, .56, .46), glow=.25, edge=.1); [b.box(x - .012, x + .012, 1.80, 2.46, .12, STEEL * .8) for x in (1.8, 3.2, 4.6)]
+    for k, t in enumerate(('BURGERS', 'EGGS ALL DAY', 'MALTS', 'PIE & COFFEE')): x = 1.1 + k * 1.4; b.text(x, 2.32, .105, t, C(.45, .04, .03), z=.12, glow=.2, wide=1.2); [b.box(x - .5, x + .5 - .2 * (j % 2), 2.16 - j * .075, 2.175 - j * .075, .12, C(.10, .08, .07), glow=.1, edge=0) for j in range(4)]
+    b.box(0, W, .86, .94, .40, STEEL * 1.3, 'wood', edge=.3); b.box(.3, 1.3, .94, 1.52, .42, STEEL * 1.3, 'up', edge=.35); [b.cyl(x, .16, .94, 1.44, .45, STEEL * 1.5, lambda k: np.clip(1.15 - k * .3, 0, 1), .8) for x in (1.65, 2.05)]; b.box(2.6, 4.1, .94, 1.50, .42, STEEL * 1.2, edge=.3); b.box(2.66, 4.04, .98, 1.46, .43, C(.46, .42, .32), glow=.2, edge=.05); [pie(b, x, y, .17, .46) for x in (2.92, 3.36, 3.80) for y in (1.05, 1.28)]; [b.box(2.66, 4.04, y - .05, y - .04, .47, STEEL * 1.5) for y in (1.05, 1.28)]; bottles(b, 4.4, 6.2, .94, .42, .22, .03)
+    counter(b, 0, W, 1.02, 1.3, C(.42, .05, .035), C(.62, .60, .55), 8); b.box(0, W, .94, 1.01, 1.36, STEEL * 1.5, edge=.5); [b.box(0, W, y, y + .02, 1.34, STEEL * 1.4) for y in (.30, .42, .54)]
+    for x in np.arange(.4, 6.3, .72): b.cyl(x, .17, 0, .04, 1.9, STEEL * 1.2, None, .6); b.cyl(x, .035, .04, .62, 1.9, STEEL * 1.5, None, .8); b.cyl(x, .19, .62, .66, 1.92, STEEL * 1.6, None, .8); b.cyl(x, .185, .66, .76, 1.92, C(.44, .035, .025), lambda k: np.clip(1.1 - k * .22, 0, 1), .5)
+    for x in np.arange(.8, 6.4, 1.2): pend(b, x, 2.18, .13, C(.42, .05, .03))
+    for x in (.0, 1.6, 3.2, 4.8):      # booths along the glass
+        f.cut([(x + .04, .1), (x + .24, .1), (x + .26, 1.02), (x + .06, 1.02)], .6, C(.42, .035, .025), sm=3, fold=.05); f.cut([(x + 1.36, .1), (x + 1.56, .1), (x + 1.54, 1.02), (x + 1.34, 1.02)], .6, C(.42, .035, .025), sm=3, fold=.05); f.box(x + .03, x + .28, 1.0, 1.05, .62, STEEL * 1.4, edge=.4); f.box(x + 1.32, x + 1.57, 1.0, 1.05, .62, STEEL * 1.4, edge=.4); f.box(x + .42, x + 1.18, .72, .765, .66, C(.58, .56, .50), edge=.3); f.box(x + .42, x + 1.18, .70, .725, .67, STEEL * 1.6, edge=.3); f.box(x + .77, x + .83, .1, .70, .5, STEEL); f.cyl(x + .72, .032, .765, .93, .66, C(.46, .04, .02), lambda k: np.where(k > .8, .4, 1.), .4); f.cyl(x + .81, .032, .765, .93, .66, C(.55, .36, .03), lambda k: np.where(k > .8, .4, 1.), .4); f.box(x + .87, x + .97, .765, .90, .65, STEEL * 1.4, edge=.4); f.cyl(x + .56, .045, .765, .85, .66, C(.62, .60, .54), None, .4)
+    return dict(warm=C(1.12, 1.0, .83), lamps=[(x, 2.3, .9, .75) for x in np.arange(.8, 6.4, 1.2)])
+SE, SI, SA, SB = 'liberation/LiberationSerif-Bold.ttf', 'liberation/LiberationSerif-BoldItalic.ttf', 'liberation/LiberationSans-Bold.ttf', 'freefont/FreeSansBold.ttf'; RD, GR, NV, BK, CRM, YL, WH, GD, TL = C(.40, .030, .020), C(.018, .11, .050), C(.018, .040, .13), C(.022, .022, .024), C(.62, .57, .43), C(.68, .42, .035), C(.66, .65, .62), C(.62, .42, .12), C(.02, .20, .21)
+# the signs: for each of the ten shops two names, in the order of the shops (see small.inc), then those that belong to one building
+SIGNS = [('CORNER DELI & GROCERY', 'cold beer  ·  hot coffee  ·  sandwiches', SA, YL, RD), ('MARISOL MARKET', 'fruit  ·  vegetables  ·  meats', SI, GR, YL), ('DITMAS HARDWARE', 'keys cut  ·  paint  ·  plumbing', SA, RD, WH), ('FIVE BOLTS SUPPLY', 'tools and house wares', SB, BK, YL), ('PAPER LANE BOOKS', 'used and rare', SE, NV, CRM), ('THE BACK SHELF', 'books bought and sold', SI, CRM, GR), ('BLUE CUP COFFEE', 'roasted here', SE, CRM, NV), ('MORNING LINE CAFE', 'espresso  ·  pastry', SI, BK, GD),
+    ('STAVROS TAILOR', 'alterations  ·  dry cleaning', SE, WH, RD), ('NEEDLE & THREAD', 'suits  ·  gowns  ·  zippers', SI, NV, GD), ('QUICK HEEL', 'shoe repair while you wait', SB, YL, BK), ('GRAND SHOE REPAIR', 'leather  ·  luggage  ·  shine', SE, BK, RD * 1.7), ('ROSE & FERN', 'flowers for every day', SI, CRM, RD), ('SUNNY FLORIST', 'weddings  ·  funerals  ·  plants', SA, GR, WH), ('BUBBLE BROS LAUNDROMAT', 'open early  ·  big machines', SA, NV, WH), ('SPIN CITY LAUNDRY', 'drop off  ·  wash  ·  fold', SB, TL, WH),
+    ('TONY & LENA PIZZA', 'pies  ·  slices  ·  heros', SI, WH, RD), ('SLICE ON 31ST', 'brick oven', SA, RD, CRM), ('NICK THE BARBER', 'no appointment', SE, BK, WH), ('CLEAN CUT', 'barber shop  ·  est. 1974', SB, WH, NV), ('CASTELLO AUTO REPAIR', 'BRAKES  ·  TIRES  ·  INSPECTION', SA, YL, BK), ('ENGINE 88     LADDER 41', '', SE, RD, GD), ('HARROW & SONS STORAGE', 'SHIPPING    RECEIVING    ALL FREIGHT AT REAR', SA, CRM, BK), ('NORTH SHORE PLUMBING SUPPLY', 'TRADE COUNTER OPEN 6 AM', SB, NV, WH)]
+def boards(i):      # eight of them on a page, 6.4 by .8 m each
+    pic = np.ones((N, N, 4), np.float32)
+    for k in range(8):
+        name, small, font, col, ink = SIGNS[i * 8 + k]; p = Pic(900 + i * 8 + k); p.box(0, W, 0, H, 0, col, edge=0); q = p.win(0, W, 0, H); X, Y = p.xy(q); Y = Y * .8 / H; e = np.minimum(np.minimum(X, W - X), np.minimum(Y, .8 - Y)); p.c *= (1 + .10 * p.cloud / .06 * .5 + .04 * p.n)[..., None]; line = np.clip((.007 - np.abs(e - .055)) * 220, 0, 1); p.c = p.c * (1 - line[..., None]) + ink * line[..., None]; p.c *= (1 - .55 * st(.022, .0, e))[..., None]
+        sy = H / .8; p.text(3.2, (.47 if small else .40) * sy, (.33 if small else .38) * sy, name, ink, font, z=0, wide=5.7, slim=sy)
+        if small: p.text(3.2, .155 * sy, .095 * sy, small, ink * .9 + col * .1, SB if small.isupper() else 'freefont/FreeSans.ttf', z=0, wide=5.2, slim=sy)
+        run = nd.gaussian_filter(p.r.random((QY, QX), np.float32), (160, 2)); run = np.clip((run - run.mean()) / run.std(), 0, 3) * st(.0, .8, .8 - Y); p.c = p.c * (1 - .07 * run[..., None]) + C(.10, .08, .06) * .035 * run[..., None]
+        im = p.c.reshape(QY // 8, 8, QX // 2, 2, 3).mean((1, 3)); pic[k * 128:(k + 1) * 128, :, :3] = im
+    return pic
+ALL = [deli, hardware, bookshop, cafe, lobby, tailor, cobbler, florist, laundry, pizza, barber, diner]; PAGES = len(ALL) + len(SIGNS) // 8
 def half(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 def paint(i):
+    if i >= len(ALL): return boards(i - len(ALL))
     b, f = Pic(100 + i, CREAMY * .9), Pic(200 + i); s = ALL[i](b, f); B, G = b.done(**s), f.done(**{**s, 'base': s.get('base', .42) + .25}, cutout=True); pic = np.zeros((N, N, 4), np.float32)
     for k, p in enumerate((B, G)): p = p.copy(); p[..., :3] *= p[..., 3:]; q = (p[:, ::2] + p[:, 1::2]) / 2; q = (q[::2] + q[1::2]) / 2; pic[k * N // 2:(k + 1) * N // 2] = q      # each metre is 160 dots across and 183 up
     return pic      # colour already times how much of it is there
 if __name__ == '__main__':
     out = sys.argv[1]; show = sys.argv[2] if len(sys.argv) > 2 else None
-    with ProcessPoolExecutor(4) as pool: pics = list(pool.map(paint, range(8)))
+    with ProcessPoolExecutor(4) as pool: pics = list(pool.map(paint, range(PAGES)))
     if show:
-        for i, p in enumerate(pics): B, G = p[:N // 2, :, :3], p[N // 2:]; c = np.vstack([B, B * .8 * (1 - G[..., 3:]) + G[..., :3]]); Image.fromarray((np.clip(srgb(c), 0, 1) * 255).astype(np.uint8)).save(f'{show}/shop{i}.png')
+        for i, p in enumerate(pics[:len(ALL)]): B, G = p[:N // 2, :, :3], p[N // 2:]; c = np.vstack([B, B * .8 * (1 - G[..., 3:]) + G[..., :3]]); Image.fromarray((np.clip(srgb(c), 0, 1) * 255).astype(np.uint8)).save(f'{show}/shop{i}.png')
+    if show: [Image.fromarray((np.clip(srgb(p[..., :3]), 0, 1) * 255).astype(np.uint8)).save(f'{show}/sign{i}.png') for i, p in enumerate(pics[len(ALL):])]
     M = []
     for p in pics:
         r = [p]
@@ -270,6 +338,6 @@ if __name__ == '__main__':
         M.append([np.concatenate([srgb(np.clip(x[..., :3], 0, 1)), x[..., 3:]], -1)[::-1] for x in r])
     def squeeze(a): n = a.shape[0]; ctx = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR_SRGB, 6, 6, 1, 60), 1); return ctx.compress(ac.ASTCImage(ac.ASTCType.U8, n, n, 1, (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8).copy(order='C').tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
     with open(out, 'wb') as f, ThreadPoolExecutor(4) as pool:
-        f.write(b'SHOP' + struct.pack('<iii', N, 8, len(M[0])))
+        f.write(b'SHOP' + struct.pack('<iii', N, PAGES, len(M[0])))
         for l in range(len(M[0])): [f.write(z) for z in pool.map(squeeze, [m[l] for m in M])]
         print(f.tell() / 1e6, 'MB')
