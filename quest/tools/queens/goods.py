@@ -102,7 +102,7 @@ gum = nd.gaussian_filter(np.asarray(im2, np.float32) / 255, .8); crack = nd.gaus
 r_ = .5 + .5 * np.cos(x / 1024 * 48 * 2 * np.pi); rib = st(.25, .75, r_); s_ = np.minimum(x % 512, 511 - x % 512); seam = 1 - st(1.5, 3.5, s_.astype(np.float32)); worn = st(.3, 2., noise(50)); dirt = st(.4, 2.2, noise(26, 60)); g = (.42 + .07 * rib - .05 * (1 - rib)) * (1 - .30 * dirt) * (1 - .7 * seam) + .012 * noise(2); c = g[..., None] * np.array([.86, .80, .54]); c = c * (1 - worn[..., None] * .35) + worn[..., None] * .35 * np.array([.26, .25, .22]); put(c, .66 + .14 * dirt, bumps(rib * 1.8 - seam * 3, .5), (.62 + .38 * rib) * (1 - .5 * seam))
 
 # 26 brushed steel, washed every week and never clean: hairlines along it, a bloom of dust, runs from the roof
-b = noise(110, .6); b2 = noise(26, .9); dust = noise(70, 46); run = st(.6, 2.4, noise(5, 120)); g = .38 + .020 * b + .012 * b2 - .05 * st(0, 2, dust) - .09 * run; put(g[..., None] * np.array([1., .995, .975]), np.clip(.30 + .03 * b + .10 * st(0, 2, dust) + .18 * run, .2, .7), bumps(b * .5 + b2 * .3, .05), 1)
+b = noise(110, .6); b2 = noise(26, .9); dust = noise(70, 46); run = st(.6, 2.4, noise(5, 120)); g = .45 + .020 * b + .012 * b2 - .035 * st(0, 2, dust) - .014 * run; put(g[..., None] * np.array([1., .995, .975]), np.clip(.30 + .03 * b + .10 * st(0, 2, dust) + .03 * run, .2, .7), bumps(b * .5 + b2 * .3, .05), 1)
 
 if show:
     for i, (a, b) in enumerate(L): Image.fromarray((np.hstack([a[..., :3], b[..., :3]]) * 255).astype(np.uint8)).save(f'{show}/goods{i}.png')
