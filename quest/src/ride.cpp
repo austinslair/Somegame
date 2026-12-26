@@ -7,7 +7,7 @@ void Figure::moved(const std::function<V3(V3)>& f) { /* at, off, neck, ik: measu
 void Game::borne(const std::function<V3(V3)>& f, Q4 r, float da) {
   p.pos = f(p.pos); p.vel = r * p.vel; p.stick = r * p.stick; p.keepN = r * p.keepN; turn -= da; rigP = f(rigP); q = (r * q).unit(); if (flip || p.stuck) { wallQ = (r * wallQ * r.inv()).unit(); free = (r * free * r.inv()).unit(); } eyeW = f(eyeW); slide = r * slide;
     for (int h = 0; h < 2; h++) { HandS& H = hs[h]; H.at = f(H.at); if (len(H.wc) > 0) H.wc = f(H.wc); H.rot = (r * H.rot).unit(); H.off = r * H.off; H.lag.p = f(H.lag.p); H.lag.q = (r * H.lag.q).unit(); if (H.pin.on) H.pin.p = f(H.pin.p), H.pin.tp = f(H.pin.tp), H.pin.r = (r * H.pin.r).unit(), H.pin.tr = (r * H.pin.tr).unit(); H.tp = f(H.tp); H.tn = r * H.tn; H.mk = f(H.mk); H.zm = f(H.zm); H.k.p = f(H.k.p); H.k.n = r * H.k.n; H.k.dir = r * H.k.dir; if (Body* b = H.hold; b && (!h || hs[0].hold != b)) b->pos = f(b->pos), b->q = (r * b->q).unit(), b->basis(); }
-    if (bar.on) bar.P = f(bar.P), bar.ax = r * bar.ax, bar.f = r * bar.f, bar.pull = r * bar.pull, bar.D = r * bar.D; me.moved(f); hudAt = f(hudAt); lastWall = f(lastWall);
+    if (bar.on) bar.P = f(bar.P), bar.ax = r * bar.ax, bar.f = r * bar.f, bar.pull = r * bar.pull, bar.D = r * bar.D, bar.at0 = r * bar.at0, barOff[0] = r * barOff[0], barOff[1] = r * barOff[1]; me.moved(f); hudAt = f(hudAt); lastWall = f(lastWall);
 }
 // the big wheel: inside a cabin or on its roof you go up with it and stay level; what holds on to the rim or a spoke goes round
 void Game::wheelRide(float dt) {
