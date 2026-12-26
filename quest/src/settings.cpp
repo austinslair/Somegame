@@ -60,7 +60,7 @@ void Game::pokeSettings(float dt) {
 }
 void Game::drawSettings(Ink& k) const {
   float a = ease(panelK); Col B = BLUE; B.a = 1; auto corner = [](float x0, float y0, float x1, float y1, float c) { return std::vector<P2>{{x0 + c, y0}, {x1 - c, y0}, {x1, y0 + c}, {x1, y1 - c}, {x1 - c, y1}, {x0 + c, y1}, {x0, y1 - c}, {x0, y0 + c}}; }; auto fill = [&](const std::vector<P2>& o, Col c, float kind = 0) { for (size_t i = 1; i + 1 < o.size(); i++) for (P2 p : {o[0], o[i], o[i + 1]}) k.dot(p, kind, p.x, p.y, c); };
-  auto body = std::vector<P2>(); for (P2 p : visor()) body.push_back({std::tan(p.x * PI / 180) * 46, std::tan(p.y * PI / 180) * 46});      // the frame's own shape
+  auto body = std::vector<P2>(); for (P2 p : plate()) body.push_back({std::tan(p.x * PI / 180) * 46, std::tan(p.y * PI / 180) * 46});      // the frame's own shape
   for (int kind : {0, (int)Ink::HEX}) for (size_t i = 0; i < body.size(); i++) for (P2 p : {P2{0, 0}, body[i], body[(i + 1) % body.size()]}) k.dot(p, kind, p.x, p.y, al(kind ? B : DARK, (kind ? .10f : .66f) * a)); k.text("SETTINGS", -25.4f, 14.2f, 3.4f, al(PALE, a)); k.line({{-26, 13.1f}, {26, 13.1f}}, .12f, al(B, .6f * a)); k.line({{-13.6f, 12.3f}, {-13.6f, -16.6f}}, .10f, al(B, .4f * a));
   auto near = [&](const Item& i) { float v = 0; for (V3 s : setSeen) if (s.x > i.x0 && s.x < i.x1 && s.y > i.y0 && s.y < i.y1) v = std::max(v, clamp(1 - s.z / .07f, 0, 1)); return v; };
   if (tab == 3) k.text("GO TO", -12, 1.1f, 2.2f, al(B, a));

@@ -6,9 +6,9 @@
 struct P2 { float x, y; }; struct Col { float r, g, b, a; }; inline Col BLUE{.24f, .72f, 1, 1}; const Col PALE{.86f, .96f, 1, 1}, DARK{.01f, .05f, .10f, 1}, GOOD{.35f, 1, .72f, 1}, WARN{1, .62f, .25f, 1};
 inline Col al(Col c, float a) { c.a *= a; return c; } inline float ease(float t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 struct Ink {
-  std::vector<float> v; float far = 1.15f; bool flat = false;      // flat: in centimetres on a board, not in degrees round your view
+  std::vector<float> v; float far = 1.15f, lift = 0; bool flat = false;      // flat: in centimetres on a board, not in degrees round your view
   enum { FLAT, LINE, TEXT, HEX, WALL };
-  void dot(P2 p, float kind, float a, float b, Col c) { float x = p.x * PI / 180, y = p.y * PI / 180; float q[10] = {flat ? p.x * .01f : std::tan(x) * far, flat ? p.y * .01f : std::tan(y) * far, flat ? 0 : -far, kind, a, b, c.r, c.g, c.b, c.a}; v.insert(v.end(), q, q + 10); }
+  void dot(P2 p, float kind, float a, float b, Col c) { float x = p.x * PI / 180, y = (p.y + lift) * PI / 180; float q[10] = {flat ? p.x * .01f : std::tan(x) * far, flat ? p.y * .01f : std::tan(y) * far, flat ? 0 : -far, kind, a, b, c.r, c.g, c.b, c.a}; v.insert(v.end(), q, q + 10); }
   void quad(P2 a, P2 b, P2 c, P2 d, Col ca, Col cb, Col cc, Col cd) { dot(a, FLAT, 0, 0, ca); dot(b, FLAT, 0, 0, cb); dot(c, FLAT, 0, 0, cc); dot(a, FLAT, 0, 0, ca); dot(c, FLAT, 0, 0, cc); dot(d, FLAT, 0, 0, cd); }
   void box(float x0, float y0, float x1, float y1, Col c) { quad({x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, c, c, c, c); }
   // a line through points, its corners mitred, with soft edges; part: how much of it is drawn yet
