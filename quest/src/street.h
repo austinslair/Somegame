@@ -4,12 +4,13 @@
 #include <functional>
 #include "city.h"
 #include "map.h"
+#include "metro.h"
 #include "math.h"
 #include "world.h"
 // what a lamp overhead gives to a spot at night: p where, n which way it looks
 #define LAMPS "uniform mediump sampler2D uLamps;mediump vec3 lamps(highp vec3 p,mediump vec3 n){if(uSunCol.r>1.2&&uSun.y>.4)return vec3(0.);highp vec2 w=texture(uLamps,vec2((p.x+1000.)/3744.,(p.z+1264.)/4064.)).rg;highp float h=p.y-w.y*31.875;highp vec2 q=abs(p.xz-vec2(-135.,337.5))-vec2(50.,58.);mediump float sq=clamp(1.-max(q.x,q.y)*.038,0.,1.)*clamp(1.15-p.y*.013,0.,1.),hue=.5+.5*sin(p.x*.055+p.z*.083+p.y*.05);return mix(vec3(.95,.42,.50),vec3(.36,.58,1.),hue)*(sq*sq*(uSunCol.r<1.2?.46:.12)*(.75+.25*n.y))+vec3(1.,.66,.34)*(w.x*w.x*(uSunCol.r<1.2?5.6:1.1)*(.62+.38*n.y)*smoothstep(12.5,3.,h)*step(-2.,h));}\n"
 struct Street {
-  enum { LAMP, SIGNAL, HYDRANT, MAILBOX, BASKET, TREE, TALLTREE, SPAN, TOWER, JOINT, RAIL, ROW, FRAME, SEMI, POLE, WIRES, FENCE, ROW2, FRAME2, SEMI2, TUDOR, TUDOR2, HEDGE, BIN, BOARDS, RIG, TABLE, BALL, EL, STOP, STAIR, CHURCH, COURT, DINER, BAY, ROOFDOOR, DOCK, STEPS, WHEEL, TANK, STACK, LIGHTS, GATE, ESCAPE, ESCLOW, ESCTOP, QUAY, BULK, ROCKS, PILE, DOCKSIDE, HANDRAIL, TREE2, TALLTREE2, BENCH, TROUGH, PENT, CHILLER, SHELTER, KIOSK, CART, BIKES, BOXES, GRATE, BACKDOOR, TRAIN, PLAT, PEND, ROOM, KINDS };
+  enum { LAMP, SIGNAL, HYDRANT, MAILBOX, BASKET, TREE, TALLTREE, SPAN, TOWER, JOINT, RAIL, ROW, FRAME, SEMI, POLE, WIRES, FENCE, ROW2, FRAME2, SEMI2, TUDOR, TUDOR2, HEDGE, BIN, BOARDS, RIG, TABLE, BALL, EL, STOP, STAIR, CHURCH, COURT, DINER, BAY, ROOFDOOR, DOCK, STEPS, WHEEL, TANK, STACK, LIGHTS, GATE, ESCAPE, ESCLOW, ESCTOP, QUAY, BULK, ROCKS, PILE, DOCKSIDE, HANDRAIL, TREE2, TALLTREE2, BENCH, TROUGH, PENT, CHILLER, SHELTER, KIOSK, CART, BIKES, BOXES, GRATE, BACKDOOR, TRAIN, PLAT, PEND, ROOM, BEND, RSPAN, RGATE, STOPEND, DOORS, KINDS };
   static constexpr float SHORE = 1244, SIDE = 376, UP0 = 552, UP1 = 702, DOWN0 = 1182, DOWN1 = 1332, DECK = 18, HALF = 80, TRUSS = 10.2f;      // of the first bridge, along x: the bank, where the road climbs and comes down again, how high it runs; half of what one tower carries, and how far to the side its walls of steel stand
   static constexpr float ESCX = 2.45f, ESCZ = 1.10f, ESC0 = .54f;      // a fire escape: half as wide as this, how far out, how high its first landing is above the two storeys it belongs to
   static float top(float x) { return 11 + 31 * std::pow(std::max(0.f, 1 - x / HALF), 1.7f); }      // how high the steel stands above the road, x metres from a tower
@@ -19,7 +20,7 @@ struct Street {
   std::vector<V3> spill;      // where shops light the pavement
   float leafy = 0;      // how much of a tree there is near you
   std::vector<Put> puts; static const std::vector<Hard>& hard(int k); void glow(World& w);
-  void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye); struct Lot { int strip, g, l, put; }; void casters(World& w, V3 u, V3 c, float R, float u0, float u1, int strips, bool far, std::vector<Lot>& out) const; void cast(World& w, const Lot* a, const Lot* b, GLuint buf) const;      // casters: which of them throw a shadow in which strip of the map; cast: draws them there
+  void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye); void trains(World& w, const Metro& m, V3 eye); struct Lot { int strip, g, l, put; }; void casters(World& w, V3 u, V3 c, float R, float u0, float u1, int strips, bool far, std::vector<Lot>& out) const; void cast(World& w, const Lot* a, const Lot* b, GLuint buf) const;      // casters: which of them throw a shadow in which strip of the map; cast: draws them there
   // papers: up to N of them round you
   struct Sheet { V3 p, v, w; Q4 q; int look = 0; float ph = 0, floor = 0, curl = 0; bool on = false, down = false; }; static constexpr int N = 9; Sheet sheets[N]; void blow(World& w, City& c, V3 eye, V3 going, float dt, float& rustle);
   // what else the wind moves: steam, streaks of dust, a whirl of leaves, washing on lines, and the pigeons, who only mind you

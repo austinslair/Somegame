@@ -7,3 +7,5 @@ The clicks of the web shooters. Cut and laid over each other from real recording
 `plate-*`, `irontap-*` and `ironslam-*` are solid metal under a boot, a glove and a whole body, `iron-*` the bars of ladders and fire escapes: put together in `metal.py` from the heavy, single hits in "Impact Sounds" (Kenney, CC0 1.0). `webpane-*`, a web that hits a window, is from the same pack.
 
 `loop-breeze`, `loop-leaves` and `paper-*` are the wind in a street, the wind in a tree and a sheet that flaps: worked out in `../wind/wind.py`.
+
+`loop-rails`, `loop-motor`, `loop-squeal`, `joint-*` and `doors-*` are the trains: worked out from noise and ringing steel in `train.py`.

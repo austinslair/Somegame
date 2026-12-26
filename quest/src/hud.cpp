@@ -27,7 +27,7 @@ static std::vector<P2> even(const std::vector<P2>& p, int n) {      // the same 
 const std::vector<P2>& visor() {
   static std::vector<P2> o; if (o.empty()) { std::vector<P2> all; const int N = 720; for (int i = 0; i < N * 2; i++) { float t = i * PI / N, s = std::sin(t), c = std::cos(t); const float e = 2 / 4.0f; float x = WIDE * std::copysign(std::pow(std::fabs(s), e), s), y = HIGH * std::copysign(std::pow(std::fabs(c), e), c), u = std::fabs(x) / WIDE; if (y > 0) y *= .93f + .11f * u; else y *= 1.02f - .10f * u * u; y += y > 0 ? -2.2f * std::exp(-x * x / 50) : 3.4f * std::exp(-x * x / 60); x *= 1 + .03f * y / HIGH; all.push_back({x, y}); } o = even(all, 144); } return o;
 }
-void Game::open() { coverT = 0; calibrate(); }
+void Game::open() { metroClock = true; coverT = 0; calibrate(); }
 void Game::hudStep(float dt) {
   if (coverT < OPEN) { if (coverT < HOLD && coverT + dt >= HOLD) snd.play("swish", .12f, 0, .7f); coverT += dt; } if (coverT < START) { calK = frameK = 0; wasMenu = in.menu; return; }
   calK = calib ? std::min(1.f, calK + dt / .5f) : 0; frameK = std::min(1.f, frameK + dt / .7f); if (in.menu && !wasMenu && !calib) openSettings(!panels); wasMenu = in.menu; if (calib) panels = false;
