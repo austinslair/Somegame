@@ -1,6 +1,8 @@
 // Impact webs: a fat shot of web that knocks a loose thing back against the nearest wall, or down on the floor, and nets it there.
 #include "game.h"
+#include <algorithm>
 #include <cstring>
+void drawWeb(World& w, Obj* o, std::vector<V3> pts, float width, float loose, float spray, const V3* n, const Hold* box, float spray0 = 0, const V3* n0 = nullptr, const Hold* box0 = nullptr);
 static const V3 X1{1, 0, 0}, Y1{0, 1, 0};
 // Every net is drawn at once: short round pieces of thread, each with the moment it grows. aP: from, width there. aV: to, width there. aK: when
 static const char* NETV = R"(in vec3 position;in vec3 normal;in vec4 aP;in vec4 aV;in vec2 aK;uniform float uTime;uniform mat4 uLight[3];out vec3 vS;out vec3 vP;out vec3 vN;out float vU;
@@ -15,6 +17,16 @@ void Game::putNets(World& w, std::vector<uint8_t>& geo) {
   std::string vs = std::string(HEAD) + NETV, fs = std::string(HEAD) + LOOK + "uniform mat3 uRV;uniform vec3 uRC;uniform vec4 uRT;\n" + CLOUDS + HAZE + NETF; Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 2, 0, 1, 1, 0});
   Obj o{}; o.tag = "net"; o.mat = w.mats.size() - 1; o.geo = w.geos.size() - 1; o.inst = 1; o.ic = -1; o.whole = true; o.lay = 2; w.objs.push_back(o);
 }
+// What a spot is on that moves: a car, 1000 + a cabin, 2000 for the rim, or -1
+int Game::carrier(V3 q) {
+  const Metro& m = proto.metro; for (size_t i = 0; i < m.cars.size(); i++) { const auto& c = m.cars[i]; if (std::fabs(c.p.x - q.x) > 24 || std::fabs(c.p.z - q.z) > 24) continue; const V3 k = c.in(q); if (k.x > -.05f && k.x < Metro::CAR + .05f && std::fabs(k.z) < 1.515f && k.y > 8.1f && k.y < 11.75f) return i; }
+  const Wheel& g = proto.wheel; if (!g.on || len(q - g.o) > 30) return -1; if (int c = g.cabin(q, g.a, .10f); c >= 0) return 1000 + c; return g.rim(q, .10f) ? 2000 : -1;
+}
+Game::Frame Game::frameOf(int who) {
+  if (who >= 2000) return {proto.wheel.o, Q4::axis({0, 0, 1}, proto.wheel.a)}; if (who >= 1000) return {proto.wheel.spot(who - 1000, proto.wheel.a), {}}; const auto& c = proto.metro.cars[who]; return {c.p, Q4::axis(Y1, -c.a)};
+}
+// on which leaf of the sliding doors a spot of a car is: -1 or 1, or 0 for neither; leaves: how wide one is
+static int leaf(V3 k) { if (k.z < 1.30f || k.y > 10.86f || k.y < 8.88f) return 0; for (float x : {3.0f, 8.5f, 14.0f}) if (std::fabs(k.x - x) < .66f) return k.x < x ? -1 : 1; return 0; }
 static float some() { return rand() / (float)RAND_MAX; }
 // Threads from the middle of the thing, tight over its edges and down to the wall all round it, with more threads across them. No body: a splash of web on a bare wall
 void Game::weave(Net& N, Body* b, V3 p, V3 n) {
@@ -33,6 +45,8 @@ void Game::weave(Net& N, Body* b, V3 p, V3 n) {
   float ring[5] = {.09f, .22f, .42f, .63f, .85f}; for (int k = 0; k < 5; k++) for (int s = 0; s < S; s++) { int t = (s + 1) % S; if (P[s].size() < 2 || P[t].size() < 2 || (k && some() < .1f)) continue; float f = ring[k], j = k ? .09f : .02f; V3 a = on(s, L[s] * (f + (some() - .5f) * j)), c = on(t, L[t] * (f + (some() - .5f) * j)), was = a; const int M = 4; for (int q = 1; q <= M; q++) { float x = q / (float)M; V3 z = mix(a, c, x); if (q < M) { float h = dot(z - p, n), sag = .10f * len(c - a) * 4 * x * (1 - x); V3 g = z - n * h, in1 = p - g; float l = len(in1); if (l > sag * 2) g += in1 * (sag / l); z = g + n * std::max(h * .97f, high(g) + lift * .7f); } bit(was, z, k ? .0042f : .0080f, k ? .0042f : .0080f, time + (L[s] * f + .02f * q) / pace); was = z; } }
   for (int k = 0; k < 16; k++) { float a = some() * 6.28f, r = .02f + .05f * some(); V3 d = u * std::cos(a) + v * std::sin(a); V3 g = p + d * r, g2 = p - d * r; bit(g + n * (high(g) + lift + .004f), g2 + n * (high(g2) + lift + .007f), .010f, .006f, time); }      // where the shot hit it is thick
   for (int k = 0; k < 2; k++) { auto& Q = P[(k * 8 + 2) % S]; if (Q.size() > 1) N.loose[k] = Q; } netNew = true;
+  if ((N.ride = carrier(p)) >= 0) { const Frame F = frameOf(N.ride); const float open = N.ride < 1000 ? proto.metro.cars[N.ride].open * .66f : 0; N.open = -1; N.n = F.q.inv() * N.n; if (b) N.pp = F.in(b->pin.p), N.pq = (F.q.inv() * b->pin.q).unit(); for (auto& s : N.loose) for (auto& q : s) q = F.in(q);
+    for (size_t k = 0; k + 9 < N.bits.size(); k += 10) for (int e : {0, 4}) { float* o = &N.bits[k + e]; V3 q = F.in({o[0], o[1], o[2]}); if (open) { if (leaf(q - X1 * open) == 1) q.x -= open; else if (leaf(q + X1 * open) == -1) q.x += open; } o[0] = q.x; o[1] = q.y; o[2] = q.z; } }
 }
 void Game::net(Body* b, V3 p, V3 n) {
   Net* o = nullptr; for (auto& q : nets) if (q.on && b && q.body == b) o = &q; if (!o) for (auto& q : nets) if (!q.on) { o = &q; break; } if (!o) for (auto& q : nets) if (!q.body && (!o || q.t < o->t)) o = &q; if (!o) for (auto& q : nets) if (!o || q.t < o->t) o = &q;
@@ -41,7 +55,7 @@ void Game::net(Body* b, V3 p, V3 n) {
 // two quick presses of grip with nothing in reach
 void Game::impact(int h) {
   HandS& H = hs[h]; if (off) { dry(h); return; } Body* foe = nullptr; Cable* cab = nullptr; float cu = 0; Hit r = castRay(h, &foe, &cab, &cu); Glob* g = nullptr; for (auto& q : globs) if (!q.on || !g || (g->on && q.t > g->t)) g = &q; V3 a = H.fresh ? H.muzzle() : p.pos + H.off, d = H.dir; if (foe) d = norm(foe->pos - a); else if (r) d = norm(r.p - a);
-  { V3 E = head(), T = a - E; float L = len(T); if (L > .05f && city.ray(E, T / L, L + .04f)) { hap(h, .3f, 25); return; } } *g = {}; g->on = true; g->aim = foe; g->id = foe ? foe->id : 0; g->p = a; g->v = d * (58 + std::max(0.f, dot(p.vel, d))); g->q = H.rot; H.kick = 1; float pan = h ? .28f : -.28f; hap(h, 1, 90); snd.play("shot", .75f, pan, .78f); snd.play("payout", .3f, pan, 1.5f, .02f); snd.play("sling", .2f, pan, 1.4f); spray(a, d, 14, 9, .45f, .25f, .0016f, 6, p.vel);
+  { V3 E = head(), T = a - E; float L = len(T); if (L > .05f && city.ray(E, T / L, L + .04f)) { hap(h, .3f, 25); return; } } *g = {}; g->on = true; g->aim = foe; g->id = foe ? foe->id : 0; g->p = a; g->v = d * (58 + std::max(0.f, dot(p.vel, d))) + (rideOn >= 0 ? rideV : V3{}); g->q = H.rot; H.kick = 1; float pan = h ? .28f : -.28f; hap(h, 1, 90); snd.play("shot", .75f, pan, .78f); snd.play("payout", .3f, pan, 1.5f, .02f); snd.play("sling", .2f, pan, 1.4f); spray(a, d, 14, 9, .45f, .25f, .0016f, 6, p.vel);
 }
 void Game::burst(Body& b, V3 at, V3 d) {
   if (b.net) claim(b);
@@ -55,7 +69,28 @@ void Game::impacts(float dt) {
   for (auto& g : globs) if (g.on) { g.t += dt; if (g.aim && (!g.aim->alive || g.aim->id != g.id || g.aim->held)) g.aim = nullptr; float s = len(g.v); if (g.aim) g.v = norm(g.aim->pos - g.p) * s; else if (g.t > .35f) g.v.y -= 14 * dt; V3 d = g.v / std::max(s, .01f); float D = s * dt; Body* hit = nullptr; float m = D;
       for (Body* bp : things.near) { Body& b = *bp; if (!b.alive || b.held || (b.kind == WEB && bp != g.aim)) continue; V3 x = b.pos - g.p; float t = clamp(dot(x, d), 0, D); if (len(x - d * t) > b.r * 1.8f + .1f) continue; for (float k = 0; k <= m; k += .05f) if (surface(b, g.p + d * k).d < .05f) { m = k; hit = bp; break; } if (bp == g.aim && !hit && len(x) < D) { m = len(x); hit = bp; } }
       Hit w = city.ray(g.p, d, D); if (w && w.t < m) { g.on = false; net(nullptr, w.p, w.n); spray(w.p + w.n * .04f, w.n, 14, 5, .95f, .4f); at("splat", 1, w.p, .85f); } else if (hit) { g.on = false; burst(*hit, g.p + d * m, d); } else { g.p += d * D; g.q = (Q4::axis(norm(cross(d, V3{.3f, .8f, .5f})), dt * 14) * g.q).unit(); spray(g.p, -d, 3, 5, .5f, .22f, .0013f, 5, g.v * .35f); if (g.t > 2.2f || g.p.y < -3) g.on = false; } }
-  for (auto& N : nets) if (N.on) { bool gone = N.body ? !N.body->alive || N.body->id != N.id || !N.body->pin.on : time - N.t > 90; if (gone) { N.on = false; netNew = true; } }
-  if (!netObj) return; if (netNew) { netNew = false; static std::vector<float> all; all.clear(); for (auto& N : nets) if (N.on) all.insert(all.end(), N.bits.begin(), N.bits.end()); netObj->count = all.size() / 10; netObj->on = !all.empty(); if (netObj->on) w.raw(*netObj, all.data(), all.size() * 4); }
+  for (auto& N : nets) if (N.on) { bool gone = N.body ? !N.body->alive || N.body->id != N.id || !N.body->pin.on : time - N.t > 90; if (gone) { N.on = false; netNew = true; continue; }
+    if (N.ride < 0) continue; const Frame F = frameOf(N.ride); const float open = N.ride < 1000 ? proto.metro.cars[N.ride].open : 0; if (len(F.o - N.was) > 1e-5f || std::fabs(F.q.w - N.turn.w) + std::fabs(F.q.y - N.turn.y) + std::fabs(F.q.z - N.turn.z) > 1e-6f || open != N.open) netNew = true, N.was = F.o, N.turn = F.q, N.open = open;
+    if (Body* b = N.body) { auto& P = b->pin; P.p = F.out(N.pp); P.q = (F.q * N.pq).unit(); P.n = F.q * N.n; if (P.t >= .07f && !b->held) b->pos = P.p, b->q = P.q, b->basis(); } }
+  if (!netObj) return; if (netNew) { netNew = false; auto& all = netAll; all.clear(); for (auto& N : nets) if (N.on) { const size_t o = all.size(); all.insert(all.end(), N.bits.begin(), N.bits.end()); if (N.ride < 0) continue; const Frame F = frameOf(N.ride); const V3 X = F.q * V3{1, 0, 0}, Y = F.q * V3{0, 1, 0}, Z = F.q * V3{0, 0, 1};      // where it lies on what carries it; what is on a door slides with it, and what went across is torn
+      for (size_t k = o; k + 9 < all.size(); k += 10) { float* a = &all[k]; V3 q[2] = {{a[0], a[1], a[2]}, {a[4], a[5], a[6]}}; if (N.ride < 1000 && N.open > 0) { const int u = leaf(q[0]), v = leaf(q[1]); if (u != v && N.open > .02f) a[3] = a[7] = 0; q[0].x += u * N.open * .66f; q[1].x += v * N.open * .66f; } for (int e = 0; e < 2; e++) { const V3 g = F.o + X * q[e].x + Y * q[e].y + Z * q[e].z; a[e * 4] = g.x; a[e * 4 + 1] = g.y; a[e * 4 + 2] = g.z; } } } netObj->count = all.size() / 10; netObj->on = !all.empty(); if (netObj->on) w.raw(*netObj, all.data(), all.size() * 4); }
 }
-void Game::torn(Body& b) { for (auto& N : nets) if (N.on && N.body == &b) { for (auto& s : N.loose) if (s.size() > 1) drop(s, N.n, true, {}); N.on = false; netNew = true; } spray(b.pos + b.pin.n * (b.r * .6f), b.pin.n, 22, 5, .9f, .45f); at("cloth", .7f, b.pos, 1.5f); at("splat", .5f, b.pos, 1.25f); for (int h = 0; h < 2; h++) if (hs[h].hold == &b) hap(h, 1, 110); }
+void Game::torn(Body& b) { for (auto& N : nets) if (N.on && N.body == &b) { if (N.ride >= 0) { const Frame F = frameOf(N.ride); for (auto& s : N.loose) for (auto& q : s) q = F.out(q); N.n = F.q * N.n; N.ride = -1; } for (auto& s : N.loose) if (s.size() > 1) drop(s, N.n, true, {}); N.on = false; netNew = true; } spray(b.pos + b.pin.n * (b.r * .6f), b.pin.n, 22, 5, .9f, .45f); at("cloth", .7f, b.pos, 1.5f); at("splat", .5f, b.pos, 1.25f); for (int h = 0; h < 2; h++) if (hs[h].hold == &b) hap(h, 1, 110); }
+// Nothing in reach: the web flies all the same. It leaves the wrist as a jet, is cut off, slows down in the air, curls and drifts down with the wind
+constexpr float JET = 230, OUT = .14f, LAST = 2.4f; constexpr int BEADS = 40;
+void Game::miss(int h) {
+  HandS& H = hs[h]; Miss* m = &fired[0]; for (auto& q : fired) if (!q.on) { m = &q; break; } else if (q.t > m->t) m = &q; *m = {}; m->on = true; m->h = h; m->ph = some() * 6.28f; m->d = norm(H.dir); m->v = p.vel + (rideOn >= 0 ? rideV : wheelOn >= 0 ? wheelV : V3{}); m->p.assign(BEADS, H.muzzle()); missT[h] = time;
+  const float pan = h ? .28f : -.28f; H.kick = 1; hap(h, .8f, 45); snd.play("shot", .55f, pan); snd.play("payout", .3f, pan * .7f, 1.5f, .02f); spray(H.muzzle(), m->d, 5, 9, .3f, .2f, .0013f, 6, p.vel);
+}
+void Game::misses(float dt) {
+  for (int i = 0; i < 4; i++) { Miss& m = fired[i]; const size_t at = web.size() - 4 + i; Obj* R = web.size() > 24 ? web[at] : nullptr; if (!R) return; if (!m.on || (m.t += dt) > LAST) { m.on = false; R->on = false; continue; }
+    const V3 a = hs[m.h].muzzle(), u = norm(cross(m.d, std::fabs(m.d.y) > .9f ? X1 : Y1)), v = cross(m.d, u); const V3 tip = m.p[0]; const float s = m.hit ? 0 : JET * std::exp(-std::max(0.f, m.t - OUT) * 14), k = std::min(1.f, std::max(0.f, m.t - .1f) / .7f); const float* A = w.g.uAir; const V3 base = m.v * std::exp(-m.t * 1.2f) + V3{A[0], 0, A[1]} * (A[2] * 2.2f * k) - Y1 * (2.4f * (1 - std::exp(-m.t * 2.2f)));
+    std::vector<V3> P; for (int j = 0; j < BEADS; j++) { const float born = OUT * j / (BEADS - 1), age = m.t - born; if (age <= 0) { m.p[j] = a; continue; } const float d = std::min(dt, age); const float f = .34f * j + m.ph; m.p[j] += (m.d * s + base + (u * (std::sin(f + m.t * 2.1f) + .5f * std::sin(f * 2.7f - m.t * 3)) + v * (std::cos(f * .83f - m.t * 1.7f) + .5f * std::sin(f * 2.1f + m.t * 2.6f))) * (1.5f * k)) * d; const float fl = city.isLand(m.p[j].x, m.p[j].z) ? .03f : -2.9f; m.p[j].y = std::max(m.p[j].y, fl); P.push_back(m.p[j]); }
+    if (!m.hit && len(m.p[0] - tip) > 1e-3f) { const V3 d = m.p[0] - tip; const float L = len(d); if (Hit h = city.ray(tip, d / L, L)) m.hit = true, m.p[0] = h.p; }
+    if (m.t < OUT) P.push_back(a); std::reverse(P.begin(), P.end()); if (P.size() < 2) { R->on = false; continue; } drawWeb(w, R, P, .0052f * std::min(1.f, (LAST - m.t) / .9f), .08f + .5f * k, 0, nullptr, nullptr); }
+}
+// what is fixed to something that moves goes along: the ends of lines tied to it, strands that hang from it
+void Game::carried(const std::function<bool(V3&)>& goes) {
+  for (auto& c : things.cables) if (c.live) { bool on = false; for (End* e : {&c.a, &c.b}) if (!e->b && !e->cab && !e->l && e->rod < 0) on |= goes(e->p); if (on && len(things.end(c.a) - things.end(c.b)) > c.len * 1.25f + 4) things.cut(c); }
+  for (auto& c : cuts) if (c.t < 1.6f && !c.p.empty()) { const V3 was = c.end; if (goes(c.end)) for (size_t k = 0; k < c.p.size(); k++) { const V3 d = c.end - was; c.p[k] += d; c.o[k] += d; } }
+}

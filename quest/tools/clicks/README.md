@@ -8,4 +8,4 @@ The clicks of the web shooters. Cut and laid over each other from real recording
 
 `loop-breeze`, `loop-leaves` and `paper-*` are the wind in a street, the wind in a tree and a sheet that flaps: worked out in `../wind/wind.py`.
 
-`loop-rails`, `loop-motor`, `loop-squeal`, `joint-*` and `doors-*` are the trains: worked out from noise and ringing steel in `train.py`.
+`loop-rails`, `loop-cabin`, `loop-vent`, `loop-motor`, `loop-squeal`, `joint-*`, `doors-*`, `doorshut-*` and `airbrake-*` are the trains, made by `train.py`: what strikes are recordings of heavy metal, plates, doors and latches by Kenney ("Impact Sounds", "RPG Audio", CC0 1.0, from the npm package game-sound-effects); what rolls, hums and hisses is worked out from noise and ringing steel.
