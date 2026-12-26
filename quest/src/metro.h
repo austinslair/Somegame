@@ -13,5 +13,5 @@ struct Metro {
   std::vector<Track> tracks; std::vector<Car> cars, was; double from = 0, now = -1;
   void plan(); void go(double t);
   // what is solid of them: room for it at the end of the list of the city, written anew as they move
-  std::vector<float> codes; int each = 0, plain = 0; void room(std::vector<float>& solid, std::vector<float>& fronts); void solids(City& c, std::vector<float>& solid, V3 near);
+  std::vector<float> codes; int each = 0, plain = 0, pool = -1; void room(std::vector<float>& solid, std::vector<float>& fronts); void solids(City& c, std::vector<float>& solid, V3 near);
 };
