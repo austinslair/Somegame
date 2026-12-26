@@ -1,6 +1,7 @@
 // What you see on the inside of the mask: blue hexagons and the mask's own eyes while the game loads, which open and sweep away when it is done, and from then on a thin frame.
 // The menu button opens the settings (settings.cpp). Everything here is laid out in degrees from the middle of your view, on a pane of glass in front of you
 #include "ink.h"
+#include "fluid.h"
 #include "settings.h"
 Col tintOf(const Game::Set& s);
 #include "files.h"
@@ -68,6 +69,8 @@ void Game::drawHud(int eye) {
     { const V3 l = q * in.q * V3{0, 0, -1}; const float yaw = std::atan2(l.x, -l.z) * 180 / PI, S = .30f, R = 11.5f; static const char* N[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}; for (int d = (int)std::ceil((yaw - R / S) / 15) * 15; d <= yaw + R / S; d += 15) { const float x = (d - yaw) * S, v = clamp((R - std::fabs(x)) / 3.5f, 0, 1) * a, y = 27.0f + x * x * .006f; const int m = ((d % 360) + 360) % 360; const bool name = m % 45 == 0; if (name) k.text(N[m / 45], x, y + .9f, m % 90 ? 1.7f : 2.2f, al(m % 90 ? BLUE : PALE, v), .5f); k.line({{x, y + .45f}, {x, y - (name ? .55f : .05f)}}, name ? .22f : .17f, al(PALE, (name ? .9f : .6f) * v)); } k.line({{-.55f, 25.3f}, {0, 26.1f}, {.55f, 25.3f}}, .22f, al(PALE, .9f * a)); }
     if (set.speed) {      // how fast: a number, and an arc over it that fills
       snprintf(s, 96, "%.0f", speedShow * 2.237f); const float w1 = Ink::wide(s, 3.9f), w2 = Ink::wide("mph", 1.9f), x = -(w1 + w2 + .6f) / 2, f = clamp(speedShow * 2.237f / 120, 0, 1); k.text(s, x, -28.4f, 3.9f, al(PALE, a)); k.text("mph", x + w1 + .6f, -28.4f, 1.9f, al(BLUE, a)); const int m = 30; for (int i = 0; i < m; i++) { const float t = (i + .5f) / m * 2 - 1, u = t * 12.5f, y = -23.0f - u * u * .012f, hh = .55f + .5f * std::fabs(t); const bool on = (i + .5f) / m < f; k.line({{u, y}, {u + t * .18f, y - hh}}, .26f, on ? al(mix1(BLUE, i > m * .75f ? WARN : PALE, (float)i / m), a) : al(BLUE, .22f * a)); } }
+    if (set.fluid) for (int h = 0; h < 2; h++) if (!off && !guns[h].off) {      // how much web is left in each hand: twelve strokes, and the number
+      const float side = h ? 1 : -1, x0 = side * 16.5f, y = -27.6f, f = ammo[h]; const int n = (int)std::ceil(f * Lab::WEBS - .01f), m = 12; const Col c = f < .13f ? WARN : mix1(BLUE, PALE, .35f); { const float a0 = x0 - side * .8f, a1 = x0 + side * 9.6f; k.box(std::min(a0, a1), y - 3.6f, std::max(a0, a1), y + 3.2f, al(DARK, .42f * a)); } for (int i = 0; i < m; i++) { const float x = x0 + side * i * .72f, up = i * .10f; const bool on = f * m > i + .02f; k.line({{x, y + up}, {x + side * .28f, y + 1.35f + up}}, .42f, on ? al(c, a) : al(PALE, .22f * a)); } snprintf(s, 96, "%d", n); k.text(s, side * 16.3f, y - 3.0f, 2.4f, al(f < .13f ? WARN : PALE, a), h ? 0 : 1); }
     if (set.fps) { snprintf(s, 96, "%.0f FPS   %.1f ms", fpsShow, in.gpu); k.text(s, 0, 22.4f, 1.9f, al(fpsShow > in.hz - 4 ? BLUE : WARN, a), .5f); } }
   if (noteT < 3 && !loading && !calib) { float a = ease(noteT < 0 ? 1.f : std::min(noteT * 5, (3 - noteT) * 2)), wd = Ink::wide(note.c_str(), 2.6f) / 2 + 1.6f; float y = panelK > 0 ? -12 : 0; k.box(-wd, y - 17.6f, wd, y - 13.4f, al(DARK, .5f * a)); k.box(-wd, y - 17.6f, wd, y - 17.4f, al(BLUE, a)); k.text(note.c_str(), 0, y - 16.3f, 2.6f, al(PALE, a), .5f); }
   if (!loading && !calib) drawTrial(k);

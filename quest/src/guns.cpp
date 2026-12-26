@@ -4,7 +4,7 @@
 static const V3 Y1{0, 1, 0}, MID{0, 0, .0475f}, RING{0, 0, .048f};      // MID: the middle of it, in the space of its glove; RING: where the bracelet is, seen from there
 // where it sits on the wrist. now: with this frame's hands, before they are posed
 void Game::gunSeat(int o, V3& at, Q4& r, bool now) const { const HandS& O = hs[o]; const Q4 g = now ? (q * O.rq).unit() : O.worn; const V3 T = now ? rigP + q * in.h[o].p + O.ease : O.at, c{0, .001f, .062f}; r = (g * O.wrist).unit(); at = T + g * c + r * (MID - c); }
-bool Game::noGun(int h) const { return off || guns[h].off; }
+bool Game::noGun(int h) const { return off || guns[h].off || (set.fluid && ammo[h] <= 0); }
 void Game::unclip(int h) {      // by hand h, from the other
   const int o = 1 - h; Gun& G = guns[o]; HandS& H = hs[h]; V3 at; Q4 r; gunSeat(o, at, r, false); if (!G.b) G.b = things.add(GUN, at); Body& b = *G.b; if (std::find(things.near.begin(), things.near.end(), &b) == things.near.end()) things.near.push_back(&b);
   b.alive = b.held = b.seen = b.nigh = true; b.sleep = b.towed = b.hasPq = false; b.gum = 0; b.pin.on = false; b.nock = {}; b.vel = p.vel; b.w = {}; b.pos = at; b.q = r; b.rest = 0; b.basis(); G.off = true; G.tug = G.away = false; G.lost = 0; H.hold = &b; H.heldB = nullptr; H.used = true; hs[o].want = hs[o].zw = 0;

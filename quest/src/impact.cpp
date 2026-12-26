@@ -54,8 +54,8 @@ void Game::net(Body* b, V3 p, V3 n) {
 }
 // two quick presses of grip with nothing in reach
 void Game::impact(int h) {
-  HandS& H = hs[h]; if (off) { dry(h); return; } Body* foe = nullptr; Cable* cab = nullptr; float cu = 0; Hit r = castRay(h, &foe, &cab, &cu); Glob* g = nullptr; for (auto& q : globs) if (!q.on || !g || (g->on && q.t > g->t)) g = &q; V3 a = H.fresh ? H.muzzle() : p.pos + H.off, d = H.dir; if (foe) d = norm(foe->pos - a); else if (r) d = norm(r.p - a);
-  { V3 E = head(), T = a - E; float L = len(T); if (L > .05f && city.ray(E, T / L, L + .04f)) { hap(h, .3f, 25); return; } } *g = {}; g->on = true; g->aim = foe; g->id = foe ? foe->id : 0; g->p = a; g->v = d * (58 + std::max(0.f, dot(p.vel, d))) + (rideOn >= 0 ? rideV : V3{}); g->q = H.rot; H.kick = 1; float pan = h ? .28f : -.28f; hap(h, 1, 90); snd.play("shot", .75f, pan, .78f); snd.play("payout", .3f, pan, 1.5f, .02f); snd.play("sling", .2f, pan, 1.4f); spray(a, d, 14, 9, .45f, .25f, .0016f, 6, p.vel);
+  HandS& H = hs[h]; if (noGun(h)) { if (!guns[h].off) dry(h); return; } Body* foe = nullptr; Cable* cab = nullptr; float cu = 0; Hit r = castRay(h, &foe, &cab, &cu); Glob* g = nullptr; for (auto& q : globs) if (!q.on || !g || (g->on && q.t > g->t)) g = &q; V3 a = H.fresh ? H.muzzle() : p.pos + H.off, d = H.dir; if (foe) d = norm(foe->pos - a); else if (r) d = norm(r.p - a);
+  { V3 E = head(), T = a - E; float L = len(T); if (L > .05f && city.ray(E, T / L, L + .04f)) { hap(h, .3f, 25); return; } } *g = {}; g->on = true; g->aim = foe; g->id = foe ? foe->id : 0; g->p = a; g->v = d * (58 + std::max(0.f, dot(p.vel, d))) + (rideOn >= 0 ? rideV : V3{}); g->q = H.rot; H.kick = 1; float pan = h ? .28f : -.28f; hap(h, 1, 90); snd.play("shot", .75f, pan, .78f); snd.play("payout", .3f, pan, 1.5f, .02f); snd.play("sling", .2f, pan, 1.4f); spray(a, d, 14, 9, .45f, .25f, .0016f, 6, p.vel); spend(h, 2);
 }
 void Game::burst(Body& b, V3 at, V3 d) {
   if (b.net) claim(b);
@@ -79,6 +79,7 @@ void Game::torn(Body& b) { for (auto& N : nets) if (N.on && N.body == &b) { if (
 // Nothing in reach: the web flies all the same. It leaves the wrist as a jet, is cut off, slows down in the air, curls and drifts down with the wind
 constexpr float JET = 230, OUT = .14f, LAST = 2.4f; constexpr int BEADS = 40;
 void Game::miss(int h) {
+  spend(h, 1);
   HandS& H = hs[h]; Miss* m = &fired[0]; for (auto& q : fired) if (!q.on) { m = &q; break; } else if (q.t > m->t) m = &q; *m = {}; m->on = true; m->h = h; m->ph = some() * 6.28f; m->d = norm(H.dir); m->v = p.vel + (rideOn >= 0 ? rideV : wheelOn >= 0 ? wheelV : V3{}); m->p.assign(BEADS, H.muzzle()); missT[h] = time;
   const float pan = h ? .28f : -.28f; H.kick = 1; hap(h, .8f, 45); snd.play("shot", .55f, pan); snd.play("payout", .3f, pan * .7f, 1.5f, .02f); spray(H.muzzle(), m->d, 5, 9, .3f, .2f, .0013f, 6, p.vel);
 }
