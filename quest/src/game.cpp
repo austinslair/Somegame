@@ -57,8 +57,8 @@ bool Game::load() {
 bool Game::warm() { heavy = false; if (!w.ready()) { w.compile(w.compiled++); return false; } proto.settle(w, false); if (proto.halloran.prepare(w)) return true; heavy = true; return false; }      // heavy: enough for this picture
 float Game::loaded() const { return w.progs.empty() ? 0 : .7f * w.compiled / w.progs.size() + (w.ready() ? .3f * (1 - std::min(1.f, (proto.halloran.shown || proto.halloran.left() ? proto.halloran.left() : 20) / 20.f)) : 0); }
 void Game::goTo(int n) {
-  static const V3 P[] = {{0, 20, 24}, {-45, 300, 112}, {135, 236, 20}, {0, 10, 400}, {0, 10, -600}, {38, 10, -70}, {-135, 3, 334}, {1696, 3, 66}};   // the yard, a roof beside it, a ledge of the tall tower, down an avenue, the shore, in front of the Halloran, the middle of Times Square, the corner by the elevated line
-  place = (n % 8 + 8) % 8; V3 q = P[place]; Hit h = city.ray(q, {0, -1, 0}, 600); p.place(h ? h.p + V3{0, .05f, 0} : q); p.grounded = true; flip = turnover.on = false; free = {}; wallQ = {}; spin = {}; slide = {}; hasHead = false; for (int h = 0; h < 2; h++) { if (hs[h].fix) dropFix(h); hs[h].climb = hs[h].own = false; hs[h].haul = -1; p.lines[h].body = nullptr; } for (auto& c : cuts) c.t = 9;
+  static const V3 P[] = {{0, 20, 24}, {-45, 300, 112}, {135, 236, 20}, {0, 10, 400}, {0, 10, -600}, {38, 10, -70}, {-135, 3, 334}, {1696, 3, 66}, {110.6f, 43.4f, 117.4f}};   // the yard, a roof beside it, a ledge of the tall tower, down an avenue, the shore, in front of the Halloran, the middle of Times Square, the corner by the elevated line, home
+  place = (n % 9 + 9) % 9; V3 q = P[place]; Hit h = city.ray(q, {0, -1, 0}, 600); p.place(h ? h.p + V3{0, .05f, 0} : q); p.grounded = true; flip = turnover.on = false; free = {}; wallQ = {}; spin = {}; slide = {}; hasHead = false; for (int h = 0; h < 2; h++) { if (hs[h].fix) dropFix(h); hs[h].climb = hs[h].own = false; hs[h].haul = -1; p.lines[h].body = nullptr; } for (auto& c : cuts) c.t = 9;
 }
 void Game::look(V3 at, V3 to) { V3 d = norm(to - at); q = {}; in.p = {}; in.q = Q4::axis(Y1, std::atan2(-d.x, -d.z)) * Q4::axis(X1, std::asin(clamp(d.y, -1, 1))); rigP = at; }
 
