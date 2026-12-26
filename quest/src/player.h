@@ -13,6 +13,8 @@ struct Perch { bool on = false; V3 p, lip, n; Cable* c = nullptr; float u = 0; b
 struct Player {
   struct { bool on = false, went = false; Perch to; int hand = 0; float t = 0, best = 1e9f, lift = 0, still = 0, boost = 1, jump = 0, top = 0; } zip; struct { bool on = false; Perch to; int hand = 0; float got = 0, yaw = 0; bool seen = false; } aimed; Perch perch(V3 o, V3 d, const Perch& was); void zipTo(const Perch& q, int hand); void zipEnd(); bool zipping(float dt, In& i);
   City& city; V3 pos, vel, safe; Line lines[2]; const char* state = "air"; bool grounded = false, onG = false, climbing = false, sliding = false, stuck = false; int rod = -1; float rodS = 0;      // the flagpole you stand on
+  // what is under your feet when it is slim: the line along its top, for the feet to stand on. under: the box you stand on, though your middle may be beside it (off: how to get back over it)
+  struct { bool on = false; V3 a, b; } beam; int under(V3& off); V3 footing() { V3 o; return grounded && !stuck && !tilted() && under(o) >= 0 ? pos + o : pos; } void balance();
   V3 stick; bool keep = false; V3 keepN; V3 bodyU{0, 1, 0}; float bodyL = 1.78f, rad = .4f, air = 0, wallT = 0, step = 0, fell = 0, stair = 0, safeT = 0, bank = 0, span = 0, sea = -4; V3 wv, wf{0, 1, 0}; float wrT = 0, wish = 0; bool wrOff = false; int turnN = 0; std::vector<Ev> ev; float yaw = 0;
   explicit Player(City& c) : city(c) {} void emit(const char* k, float v = 0, int i = 0) { ev.push_back({k, v, i}); }
   float speed() const { return len(vel); } bool swinging() const { return lines[0].on || lines[1].on; } bool tilted() const { return bodyU.y < .985f; } float reachOf(float c) const { return std::fabs(c) * (bodyL / 2 - .17f) + .17f; } bool running() const { return stuck && wr.on; }
