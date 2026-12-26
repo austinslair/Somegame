@@ -9,15 +9,16 @@
 #include <vector>
 // one moment of somebody: every joint as it stands, gloves, webs, and the poles they bend
 struct Snap {
-  static constexpr int J = 15, PTS = 10, CABS = 3; float t = 0; V3 root, v; V3 p[J]; Q4 q[J]; float k[J] = {}, tw[2] = {}; V3 hp[2]; Q4 hq[2]; float cur[2][5] = {}, knuckle[2][5] = {}, over[2] = {};
-  struct Web { bool on = false, stuck = false; V3 n, pt[PTS]; } web[2]; int cabs = 0; V3 cab[CABS][3]; int rods = 0, rod[2] = {}; V3 rodQ[2];
+  static constexpr int J = 15, PTS = 10, CABS = 8, BLOBS = 8; float t = 0; V3 root, v; V3 p[J]; Q4 q[J]; float k[J] = {}, tw[2] = {}; V3 hp[2]; Q4 hq[2]; float cur[2][5] = {}, knuckle[2][5] = {}, over[2] = {};
+  struct Web { bool on = false, stuck = false; V3 n, pt[PTS]; } web[2]; int cabs = 0; V3 cab[CABS][3], cabN[CABS][2]; struct Blob { int id = 0; bool shot = false; float r = 0; V3 p; } blob[BLOBS]; int blobs = 0; double line = -1; int rods = 0, rod[2] = {}; V3 rodQ[2];
 };
+struct Shot { enum { MISS, SPLAT }; int kind = 0, id = 0, h = 0; float t = 0; V3 p, d, v; };      // a web that flew past everything, or that burst on a wall: where, which way, and how fast whoever shot it was
 struct Moved { int id = 0; uint16_t cnt = 0; bool asleep = false, pinned = false; int hand = -1; V3 p, v, n; Q4 q; };      // a loose thing; hand: held in that glove, and p and q are seen from it
-struct Pal { bool on = false, wrong = false; uint32_t id = 0, ip = 0; uint16_t port = 0; Door::At pub; uint32_t key = 0; int name = 0; float heard = 0, off = 1e9f; std::deque<Snap> snaps; std::deque<std::pair<float, std::vector<Moved>>> moved; };
+struct Pal { bool on = false, wrong = false; uint32_t id = 0, ip = 0; uint16_t port = 0; Door::At pub; uint32_t key = 0; int name = 0; float heard = 0, off = 1e9f; std::deque<Snap> snaps; std::deque<std::pair<float, std::vector<Moved>>> moved; std::deque<Shot> shots; std::deque<int> had; };
 struct Lan {
   static constexpr int MOST = 3, PORT = 47811, NAMES = 16; static const char* const NAME[NAMES];
   Pal pals[MOST]; uint32_t id = 0, world = 0; int name = 0, port = PORT; bool on = false; std::vector<std::pair<uint32_t, uint16_t>> seeds;      // seeds: tests only, where to look
-  void start(); void stop(); void pump(float now); void send(const Snap& s); void send(const std::vector<Moved>& m, float t); int count() const { int n = 0; for (auto& p : pals) n += p.on && !p.wrong; return n; }
+  void start(); void stop(); void pump(float now); void send(const Snap& s); void send(const std::vector<Moved>& m, float t); void send(const std::deque<Shot>& s, float t); int count() const { int n = 0; for (auto& p : pals) n += p.on && !p.wrong; return n; }
   // friends in other houses. A code is an address, a key and a check: 15 letters, none that look alike
   static constexpr int CODE = 15; static const char* const LETTERS; enum Way { SHUT, ASKING, OPEN, HARD, NOWAY }; Way way = SHUT; std::string code; int calls = 0; bool failed = false; void online(bool yes); bool call(const std::string& code); bool typo(const std::string& code) const; bool away(const Pal& p) const { return !homely(p.ip); }
   bool wifi() const { return mine != 0; } bool full = false, other = false; std::vector<int> came, went; ~Lan() { stop(); }      // other: somebody is there with another version of the game

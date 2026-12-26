@@ -33,6 +33,6 @@ public:
   struct Heap { V3 lo, hi; int a, b; }; struct Patch { V3 lo, hi; std::vector<int> i; }; std::vector<Box> near, away, slabs; std::vector<Heap> heaps; std::vector<Patch> patches; std::vector<int> round; V3 heaped{1e9f, 0, 0}, waved{1e9f, 0, 0}; void gather(V3 eye); void hide(World& w); void whole(World& w);
   // the shadow map: three squares, one above the other. Two take turns to hold what is round you, sharp: the one is in use while the other is painted anew a strip at a time; the third holds all of the city, coarse
   static constexpr int SN = 4096, STRIPS = 32; static constexpr float SR = 700; struct Plan { V3 c; M4 m; std::vector<float> box[STRIPS]; std::vector<Street::Lot> lots; std::array<int, STRIPS + 1> from{}; } plan; void prepare(V3 c); void paint(World& w, int strip); void use(World& w); void follow(World& w, V3 eye); std::vector<float> throws; std::vector<int> lit; M4 farM; int slot = 0, strip = -1; bool planning = false; std::atomic<bool> planned{false}; std::thread planner; V3 shadeC{1e9f, 0, 0}, wasEye; float wasWhen = 0; GLuint stripT = 0, stripF = 0, atlasF = 0, castP = 0, castV = 0, castB = 0;
-  M4 sunQ; World* world = nullptr; Obj *boxes = nullptr, *street[2] = {}, *sea = nullptr;      // street: seen from below the clouds, and from among them
+  M4 sunQ; World* world = nullptr; Obj *boxes = nullptr, *street[2][3] = {}, *sea = nullptr;      // street: seen from below the clouds, and from among them; Manhattan, the boroughs, all the rest
   V3 sorted{1e9f, 0, 0};
 };

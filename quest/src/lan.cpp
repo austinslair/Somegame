@@ -6,11 +6,12 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <algorithm>
 #include <sys/socket.h>
 #include <unistd.h>
 const char* const Lan::NAME[NAMES] = {"FALCON", "COMET", "ECHO", "NOVA", "RIVET", "DRIFT", "ONYX", "PIXEL", "ROGUE", "SPARK", "TALON", "VIPER", "WISP", "ZEPHYR", "BOLT", "GHOST"};
 namespace {
-constexpr uint32_t MAGIC = 0x4c4e4731; constexpr uint8_t VERSION = 2; enum { HELLO = 1, REPLY, BYE, POSE, THINGS };
+constexpr uint32_t MAGIC = 0x4c4e4731; constexpr uint8_t VERSION = 3; enum { HELLO = 1, REPLY, BYE, POSE, THINGS, SHOTS };
 // Everything goes over the air as whole numbers, so nothing that arrives can be infinite or no number at all; whatever is too short or out of range is thrown away
 struct Out { uint8_t b[1400]; int n = 0; void u8(int v) { if (n < 1400) b[n++] = (uint8_t)clamp(v, 0, 255); } void u16(int v) { u8(v & 255); u8(v >> 8 & 255); } void u32(uint32_t v) { u16(v & 65535); u16(v >> 16); } void i16(float v) { u16((int)std::lround(clamp(v, -32767, 32767)) & 65535); } void s8(float v) { u8((int)std::lround(clamp(v, -1, 1) * 127) + 128); }
   void at(V3 p) { for (int i = 0; i < 3; i++) u32((uint32_t)(int32_t)std::lround(clamp(p[i], -20000, 20000) * 1000)); } void near(V3 p, float s) { for (int i = 0; i < 3; i++) i16(p[i] / s); } void dir(V3 p) { for (int i = 0; i < 3; i++) s8(p[i]); } void turn(Q4 q) { for (float v : {q.x, q.y, q.z, q.w}) i16(v * 32767); } };
@@ -66,10 +67,14 @@ void Lan::pump(float now) {
 void Lan::send(const Snap& s) {
   if (!on || !count()) return; Out o; head(o, POSE, id); o.u32((uint32_t)(s.t * 1000)); o.at(s.root); o.near(s.v, .01f); for (int i = 0; i < Snap::J; i++) { o.near(s.p[i] - s.root, FINE); o.turn(s.q[i]); o.u8((int)(s.k[i] * 100 + .5f)); } for (float v : s.tw) o.i16(v * 5000);
   for (int h = 0; h < 2; h++) { o.near(s.hp[h] - s.root, FINE); o.turn(s.hq[h]); for (int k = 0; k < 5; k++) { o.s8(s.cur[h][k] / 2); o.s8(s.knuckle[h][k] / 2); } o.u8((int)(s.over[h] * 255)); }
-  for (auto& w : s.web) { o.u8(w.on + 2 * w.stuck); if (w.on) { o.dir(w.n); for (V3 p : w.pt) o.near(p - s.root, FAR); } } o.u8(s.cabs); for (int i = 0; i < s.cabs; i++) for (V3 p : s.cab[i]) o.near(p - s.root, FAR); o.u8(s.rods); for (int i = 0; i < s.rods; i++) { o.u16(s.rod[i]); o.near(s.rodQ[i], FINE); } toAll(o.b, o.n);
+  for (auto& w : s.web) { o.u8(w.on + 2 * w.stuck); if (w.on) { o.dir(w.n); for (V3 p : w.pt) o.near(p - s.root, FAR); } } o.u8(s.cabs); for (int i = 0; i < s.cabs; i++) { for (V3 p : s.cab[i]) o.near(p - s.root, FAR); for (V3 n : s.cabN[i]) o.dir(n); } o.u8(s.blobs); for (int i = 0; i < s.blobs; i++) { auto& q = s.blob[i]; o.u8(q.id & 255); o.u8((int)(q.r * 200) & 127 | q.shot << 7); o.near(q.p - s.root, FAR); } o.u32((uint32_t)std::llround(std::max(0., s.line) * 1000)); o.u8(s.rods); for (int i = 0; i < s.rods; i++) { o.u16(s.rod[i]); o.near(s.rodQ[i], FINE); } toAll(o.b, o.n);
 }
 void Lan::send(const std::vector<Moved>& m, float t) {
   if (!on || !count()) return; for (size_t a = 0; a < m.size(); a += 32) { Out o; head(o, THINGS, id); o.u32((uint32_t)(t * 1000)); int n = std::min<size_t>(32, m.size() - a); o.u8(n); for (int i = 0; i < n; i++) { const Moved& q = m[a + i]; o.u16(q.id); o.u16(q.cnt); o.u8(q.asleep + 2 * q.pinned + 4 * (q.hand + 1)); o.at(q.p); o.turn(q.q); o.near(q.v, .01f); o.dir(q.n); } toAll(o.b, o.n); }
+}
+// a shot is told several times over, because a packet may get lost and it happens only once
+void Lan::send(const std::deque<Shot>& s, float t) {
+  if (!on || !count() || s.empty()) return; Out o; head(o, SHOTS, id); o.u32((uint32_t)(t * 1000)); const int n = std::min<size_t>(12, s.size()); o.u8(n); for (int i = 0; i < n; i++) { const Shot& q = s[s.size() - n + i]; o.u16(q.id); o.u8(q.kind * 2 + q.h); o.u32((uint32_t)(q.t * 1000)); o.at(q.p); o.near(q.d, 1 / 32767.f); o.near(q.v, .01f); } toAll(o.b, o.n);
 }
 void Lan::read(const uint8_t* b, int n, uint32_t ip, uint16_t from, float now) {
   In8 r{b, n}; if (r.u32() != MAGIC) return; int ver = r.u8(), kind = r.u8(); uint32_t who = r.u32(); if (who == id || !who) return; Pal* p = nullptr; for (auto& q : pals) if (q.on && q.id == who) p = &q; bool near = homely(ip), called = false; for (auto& c : dial) called |= c.to.ip == ip; if (!near && way == SHUT) return;
@@ -81,7 +86,8 @@ void Lan::read(const uint8_t* b, int n, uint32_t ip, uint16_t from, float now) {
   float t = r.u32() / 1000.f, off = now - t; if (off < p->off || off > p->off + .4f) p->off = off; else p->off += .0002f + (off - p->off) * .02f;      // how far their clock is behind yours; the quickest packet tells it best, and after somebody's game stood still it is found again
   if (kind == POSE) { Snap s; s.t = t; s.root = r.at(); s.v = r.near(.01f); for (int i = 0; i < Snap::J; i++) { s.p[i] = s.root + r.near(FINE); s.q[i] = r.turn(); s.k[i] = clamp(r.u8() / 100.f, .3f, 2.5f); } for (float& v : s.tw) v = r.i16() / 5000;
     for (int h = 0; h < 2; h++) { s.hp[h] = s.root + r.near(FINE); s.hq[h] = r.turn(); for (int k = 0; k < 5; k++) { s.cur[h][k] = r.s8() * 2; s.knuckle[h][k] = r.s8() * 2; } s.over[h] = r.u8() / 255.f; }
-    for (auto& w : s.web) { int f = r.u8(); w.on = f & 1; w.stuck = f & 2; if (w.on) { w.n = r.dir(); for (V3& q : w.pt) q = s.root + r.near(FAR); } } s.cabs = r.u8(); if (s.cabs > Snap::CABS) return; for (int i = 0; i < s.cabs; i++) for (V3& q : s.cab[i]) q = s.root + r.near(FAR); s.rods = r.u8(); if (s.rods > 2) return; for (int i = 0; i < s.rods; i++) { s.rod[i] = r.u16(); s.rodQ[i] = r.near(FINE); if (float l = len(s.rodQ[i]); l > 2) s.rodQ[i] *= 2 / l; } if (!r.ok) return;
+    for (auto& w : s.web) { int f = r.u8(); w.on = f & 1; w.stuck = f & 2; if (w.on) { w.n = r.dir(); for (V3& q : w.pt) q = s.root + r.near(FAR); } } s.cabs = r.u8(); if (s.cabs > Snap::CABS) return; for (int i = 0; i < s.cabs; i++) { for (V3& q : s.cab[i]) q = s.root + r.near(FAR); for (V3& q : s.cabN[i]) q = r.dir(); } s.blobs = r.u8(); if (s.blobs > Snap::BLOBS) return; for (int i = 0; i < s.blobs; i++) { auto& q = s.blob[i]; q.id = r.u8(); const int k = r.u8(); q.r = (k & 127) / 200.f; q.shot = k >> 7; q.p = s.root + r.near(FAR); } s.line = r.u32() / 1000.; s.rods = r.u8(); if (s.rods > 2) return; for (int i = 0; i < s.rods; i++) { s.rod[i] = r.u16(); s.rodQ[i] = r.near(FINE); if (float l = len(s.rodQ[i]); l > 2) s.rodQ[i] *= 2 / l; } if (!r.ok) return;
     auto& Q = p->snaps; if (!Q.empty() && s.t < Q.back().t - 2) Q.clear(); if (!Q.empty() && s.t <= Q.back().t) return; Q.push_back(s); if (Q.size() > 24) Q.pop_front(); }
   if (kind == THINGS) { int m = r.u8(); if (m > 32) return; std::vector<Moved> v(m); for (auto& q : v) { q.id = r.u16(); q.cnt = r.u16(); int f = r.u8(); q.asleep = f & 1; q.pinned = f & 2; q.hand = std::min(f >> 2 & 3, 2) - 1; q.p = r.at(); q.q = r.turn(); q.v = r.near(.01f); q.n = r.dir(); } if (!r.ok) return; p->moved.push_back({t, std::move(v)}); if (p->moved.size() > 90) p->moved.pop_front(); }
+  if (kind == SHOTS) { const int m = r.u8(); if (m > 12) return; for (int i = 0; i < m; i++) { Shot q; q.id = r.u16(); const int k = r.u8(); q.h = k & 1; q.kind = k >> 1; q.t = r.u32() / 1000.f; q.p = r.at(); q.d = r.near(1 / 32767.f); q.v = r.near(.01f); const float l = len(q.d); if (!r.ok || k > 3 || l < .5f || q.t > t + .1f || q.t < t - 2) return; q.d = q.d / l; if (std::find(p->had.begin(), p->had.end(), q.id) != p->had.end()) continue; p->had.push_back(q.id); if (p->had.size() > 64) p->had.pop_front(); p->shots.push_back(q); if (p->shots.size() > 24) p->shots.pop_front(); } }
 }
