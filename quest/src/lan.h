@@ -9,7 +9,8 @@
 #include <vector>
 // one moment of somebody: every joint as it stands, gloves, webs, and the poles they bend
 struct Snap {
-  static constexpr int J = 15, PTS = 10, CABS = 8, BLOBS = 8; float t = 0; V3 root, v; V3 p[J]; Q4 q[J]; float k[J] = {}, tw[2] = {}; V3 hp[2]; Q4 hq[2]; float cur[2][5] = {}, knuckle[2][5] = {}, over[2] = {};
+  static constexpr int J = 15, PTS = 10, CABS = 8, BLOBS = 8; float t = 0; V3 root, v; V3 p[J]; Q4 q[J]; float k[J] = {}, tw[2] = {}; V3 hp[2]; Q4 hq[2]; float cur[2][5] = {}, knuckle[2][5] = {}; Q4 thumb[2];      // thumb: which way it stands, round a bar, over a fist or on the phone
+  struct Tel { int by = -1, app = 0, last = 1, lie = 0; bool two = false, wide = false, turned = false, follow = true, goal = false; float loud = 0, vol = 0, span = 620; V3 mid, spot; } tel;      // the phone. by: the glove it is in, -1 the pocket; two: both hold it, wide: on its side, turned: with its top to the left; app: what is open, last: what was; vol: how much of the volume bar shows; and what the map on it is looking at. Where it is, the gloves and the leg tell
   struct Web { bool on = false, stuck = false; V3 n, pt[PTS]; } web[2]; int cabs = 0; V3 cab[CABS][3], cabN[CABS][2]; struct Blob { int id = 0; bool shot = false; float r = 0; V3 p; } blob[BLOBS]; int blobs = 0; double line = -1; int rods = 0, rod[2] = {}; V3 rodQ[2];
 };
 struct Shot { enum { MISS, SPLAT }; int kind = 0, id = 0, h = 0; float t = 0; V3 p, d, v; };      // a web that flew past everything, or that burst on a wall: where, which way, and how fast whoever shot it was
