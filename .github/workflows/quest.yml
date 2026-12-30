@@ -15,20 +15,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # what the web game gives is made again only when the web game or the tools have changed
+      - uses: actions/cache@v4
+        id: data
+        with: { path: quest/data, key: "data-${{ hashFiles('index.html', 'style.css', 'serve.mjs', 'src/**', 'vendor/**', 'quest/tools/**') }}" }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ccache, key: 'ccache-${{ github.run_id }}', restore-keys: 'ccache-' }
       - name: Write the gloves, body, webs and sounds down from the web game
+        if: steps.data.outputs.cache-hit != 'true'
         timeout-minutes: 15
         shell: bash
         run: |
           ( pip install playwright && python3 -m playwright install --with-deps chromium-headless-shell
             (PORT=8099 node serve.mjs > /dev/null 2>&1 < /dev/null &) ; sleep 2; mkdir -p quest/data
             python3 quest/tools/bake.py http://localhost:8099/index.html quest/data && node quest/tools/sounds.mjs quest/data && ls -la quest/data ) 2>&1 | tee build.log
-      - name: Check that it moves like the web game
+      - name: Build, and check that it moves like the web game
         shell: bash
-        run: sudo apt-get install -y -qq libegl-dev libgles-dev > /dev/null; node quest/test/feel.mjs 2>&1 | tee -a build.log
-      - name: Build
-        shell: bash
-        env: { BUILD_NUMBER: '${{ github.run_number }}' }
-        run: quest/build-apk.sh 2>&1 | tee -a build.log
+        env: { BUILD_NUMBER: '${{ github.run_number }}', CCACHE_COMPILERCHECK: content, CCACHE_MAXSIZE: 300M, CCACHE_DIR: /home/runner/.cache/ccache }
+        run: |
+          (sudo apt-get install -y -qq ccache || (sudo apt-get update -qq; sudo apt-get install -y -qq ccache)) > /dev/null
+          node quest/test/feel.mjs > feel.log 2>&1 & feel=$!
+          ok=0; quest/build-apk.sh 2>&1 | tee -a build.log || ok=1
+          wait $feel || ok=1; tee -a build.log < feel.log; exit $ok
       - name: Put it in Releases
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |

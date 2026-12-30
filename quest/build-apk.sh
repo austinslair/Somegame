@@ -8,7 +8,12 @@ curl -fsSL -o $O/loader.aar "https://repo1.maven.org/maven2/org/khronos/openxr/o
 unzip -q $O/loader.aar -d $O/loader; LIB=$(find $O/loader -path '*arm64-v8a*' -name libopenxr_loader.so | head -1); INC=$(dirname "$(dirname "$(find $O/loader -name openxr.h | head -1)")")
 CXX=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++); GLUE="$NDK/sources/android/native_app_glue"
 "${CXX%++}" -O2 -c "$GLUE/android_native_app_glue.c" -o $O/glue.o
-"$CXX" -DBUILD="${BUILD_NUMBER:-1}" -std=c++20 -O3 -ffast-math -fno-exceptions -fno-rtti -fvisibility=hidden -Wall -Wno-unused-function -march=armv8.2-a+fp16 -shared -static-libstdc++ -I"$GLUE" -I"$INC" src/*.cpp $O/glue.o "$LIB" -u ANativeActivity_onCreate -Wl,--no-undefined -landroid -llog -lEGL -lGLESv3 -laaudio -o $O/apk/lib/arm64-v8a/liblongline.so
+# every file by itself, as many at once as there are cores; with ccache only what changed since the last build. The build's number goes only into the files that show it, or nothing would ever be the same twice
+CC1=$(command -v ccache || true); mkdir -p $O/o; export CXX GLUE INC O CC1 BUILD_NUMBER="${BUILD_NUMBER:-1}"
+one() { local n=""; grep -qw BUILD "$1" && n="-DBUILD=$BUILD_NUMBER"; $CC1 "$CXX" $n -std=c++20 -O3 -ffast-math -fno-exceptions -fno-rtti -fvisibility=hidden -fPIC -Wall -Wno-unused-function -march=armv8.2-a+fp16 -I"$GLUE" -I"$INC" -c "$1" -o "$O/o/$(basename "$1" .cpp).o"; }; export -f one
+ls -S src/*.cpp | xargs -P "$(nproc)" -I{} bash -c 'one {}'
+"$CXX" -shared -static-libstdc++ -march=armv8.2-a+fp16 $O/o/*.o $O/glue.o "$LIB" -u ANativeActivity_onCreate -Wl,--no-undefined -landroid -llog -lEGL -lGLESv3 -laaudio -o $O/apk/lib/arm64-v8a/liblongline.so
+[ -z "$CC1" ] || ccache -s || true
 "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip $O/apk/lib/arm64-v8a/liblongline.so
 cp "$LIB" $O/apk/lib/arm64-v8a/; cp icon.png $O/res/drawable/icon.png; mkdir -p $O/apk/assets; [ -d data ] && cp -r data/. $O/apk/assets/; cp model/gannet.bin model/stars.bin model/walls.bin model/things.bin model/city.bin model/queens.bin model/ads.bin model/shops.bin model/home.bin model/homelight.bin $O/apk/assets/
 "$BT/aapt2" compile --dir $O/res -o $O/res.zip
