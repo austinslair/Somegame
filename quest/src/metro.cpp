@@ -29,6 +29,8 @@ void Metro::plan() {
   for (int q = 0; q < 2; q++) { Track& t = tracks[q]; for (auto& w : t.way) t.len += w.L; const float s4 = t.way[0].L + t.way[1].L + t.way[2].L + t.way[3].L; for (float z : west()) t.stops.push_back(q ? ZS - R - z - STOP : z - ZN - R); for (float z : east()) t.stops.push_back(s4 + (q ? z - ZN - R : ZS - R - z - STOP)); t.trains = 8; t.time(); }
   // the line to the south: down on one track and back on it, the doors on the same side; there and back is one long way
   for (int q = 0; q < 2; q++) { Track t; t.ring = false; tracks.push_back(t); const float a = q ? -H : H; const float z0 = south().front(), z1 = south().back(); put({XE, 0, q ? z1 + STOP : z0}, a, z1 - z0 + STOP, 0); Track& T = tracks.back(); T.len = z1 - z0; for (float z : south()) T.stops.push_back(q ? z1 - z : z - z0); T.trains = 1; T.time(); }
+  // the line under the park goes the same way
+  for (int q = 0; q < 2; q++) { Track t; t.ring = false; tracks.push_back(t); const float a = q ? -H : H, z0 = Hills::STATION[0] - STOP / 2, z1 = Hills::STATION[1] - STOP / 2; put({Hills::LINE, Hills::DROP, q ? z1 + STOP : z0}, a, z1 - z0 + STOP, 0); Track& T = tracks.back(); T.len = z1 - z0; T.stops = {0, T.len}; T.trains = 1; T.time(); }
   for (int q = 0; q < (int)tracks.size(); q++) for (int k = 0; k < tracks[q].trains; k++) for (int c = 0; c < 3; c++) { Car w; w.track = q; w.train = k; cars.push_back(w); } was = cars;
 }
 void Metro::go(double t) {
@@ -52,5 +54,5 @@ void Metro::solids(City& c, vector<float>& solid, V3 near) {
     if (!k.square && used < CLOSE && pool >= 0) if (const V3 n = k.in(near); n.x > -3 && n.x < CAR + 3 && std::fabs(n.z) < 5) {
       const int o = pool + used++ * (int)F.C.size(); for (size_t q = 0; q + 1 < F.from.size(); q++) { V3 lo{1e9f, 1e9f, 1e9f}, hi = lo * -1.f; for (int e = F.from[q]; e < F.from[q + 1]; e++) { auto& h = F.C[e]; put(o + e, h.lo, h.hi, h.hi.y < 8.9f || h.lo.y > 10.99f ? 0 : .03f); c.who[o + e] = there(h.only) ? h.who : 0; const float* s = &solid[(size_t)(o + e) * 6]; for (int d = 0; d < 3; d++) lo[d] = std::min(lo[d], s[d]), hi[d] = std::max(hi[d], s[d + 3]); } c.live.push_back({lo, hi, o + F.from[q], o + F.from[q + 1]}); } continue; }
     int a = k.box, b; if (k.square) { b = a + plain; for (int q = 0; q < plain; q++) { put(a + q, H[q].lo, H[q].hi); c.who[a + q] = there(H[q].only) ? H[q].who : 0; } } else { a += plain; b = k.box + each; for (int q = a; q < b; q++) { auto& h = C[q - a]; put(q, h.lo, h.hi); c.who[q] = there(h.only) ? h.who : 0; } }
-    V3 lo{1e9f, 7.9f, 1e9f}, hi{-1e9f, 11.7f, -1e9f}; for (float x : {-.1f, CAR + .1f}) for (float z : {-1.6f, 1.6f}) { const V3 p = k.p + X * x + Z * z; lo.x = std::min(lo.x, p.x); lo.z = std::min(lo.z, p.z); hi.x = std::max(hi.x, p.x); hi.z = std::max(hi.z, p.z); } c.live.push_back({lo, hi, a, b}); }
+    V3 lo{1e9f, k.p.y + 7.9f, 1e9f}, hi{-1e9f, k.p.y + 11.7f, -1e9f}; for (float x : {-.1f, CAR + .1f}) for (float z : {-1.6f, 1.6f}) { const V3 p = k.p + X * x + Z * z; lo.x = std::min(lo.x, p.x); lo.z = std::min(lo.z, p.z); hi.x = std::max(hi.x, p.x); hi.z = std::max(hi.z, p.z); } c.live.push_back({lo, hi, a, b}); }
 }

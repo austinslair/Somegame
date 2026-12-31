@@ -50,7 +50,7 @@ const V3 HOME{110.6f, 0, 117.4f};
 }
 void Game::chartStart() {
   arcade.load();
-  const auto t0 = std::chrono::steady_clock::now(); chart.bake(proto); LOG("map: %.0f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); chart.spots = {{HOME, "Home"}, {{House::CX, 0, House::CZ}, "The Halloran"}, {{-135, 0, 334}, "Times Square"}, {proto.wheel.o, "Ferris wheel"}}; { static const char* const N[7] = {"The sundial", "The stage", "The obelisk", "The lighthouse", "The tall ship", "The castle", "The bow bridge"}; for (size_t i = 0; i < proto.sights.size() && i < 7; i++) if (proto.sights[i].x || proto.sights[i].z) chart.spots.push_back({proto.sights[i], N[i]}); }
+  const auto t0 = std::chrono::steady_clock::now(); chart.bake(proto); LOG("map: %.0f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); chart.spots = {{HOME, "Home"}, {{House::CX, 0, House::CZ}, "The Halloran"}, {{-135, 0, 334}, "Times Square"}, {proto.wheel.o, "Ferris wheel"}}; { static const char* const N[7] = {"The sundial", "The stage", "The obelisk", "The lighthouse", "The tall ship", "The castle", "The bow bridge"}; for (size_t i = 0; i < proto.sights.size() && i < 7; i++) if (proto.sights[i].x || proto.sights[i].z) chart.spots.push_back({proto.sights[i], N[i]}); } for (int k = 0; k < 4; k++) { float x, z; Hills::gate(k, x, z); chart.spots.push_back({{x, 0, z}, "Subway"}); }
 }
 // The map on the phone: a finger pushes it about, the round buttons bring it nearer or back to you, and a tap marks a spot
 void Game::chartStep(float dt) {
