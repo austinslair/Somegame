@@ -37,7 +37,7 @@ inline void bottle(Kit& K) {
 }
 // the sloping front of the hotplate: x to the right, up the slope, and how far off it
 inline F face(V3 p) { const V3 n = norm(V3{0, .054f, .036f}), s = cross(n, X); return {V3{0, .040f, .083f} + X * p.x + s * p.y + n * (p.z + .0002f), X, s, n}; }
-inline float turnOf(float k) { return (k - .5f) * 4.54f; }                   // what the knob and the needle do between nothing and all: clockwise from the top
+constexpr float SWEEP = 4.54f; inline float turnOf(float k) { return (k - .5f) * SWEEP; }                   // what the knob and the needle do between nothing and all: clockwise from the top
 inline void arc(Kit& K, F q, float k0, float k1, int mat) { std::vector<Kit::Loop> L; for (int j = 0; j <= 14; j++) { const float a = turnOf(mix(k0, k1, j / 14.f)); const V3 r = q.X * std::sin(a) + q.Y * std::cos(a); Kit::Loop l; for (auto [d, h] : {std::pair{.0128f, .0011f}, {.0150f, .0011f}, {.0150f, .0014f}, {.0128f, .0014f}}) l.push_back(q.o + r * d + q.Z * h); L.push_back(l); } K.skin(L, mat); }
 inline void band(Kit& K) { arc(K, face(GAUGE), COOL, HOT, STRIPE); }
 inline void needle(Kit& K) { const F q{{}, X, Y, Z}; K.block(F{{0, .0050f, 0}, X, Y, Z}, .0006f, .0098f, .0004f, 2, {{0, .0018f}, {.0002f, .0025f}}, Kit::RED); K.turned(q, {{.0026f, .0012f}, {.0026f, .0030f}, {.0018f, .0036f}}, 16, Kit::DARK); }
