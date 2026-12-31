@@ -301,7 +301,7 @@ const char* const LOOK = R"(uniform vec3 uSun,uSunCol,uTop,uHor,uAmb,uBounce,uGl
 mediump vec4 sRGBTransferOETF(mediump vec4 v){return vec4(mix(pow(v.rgb,vec3(.41666))*1.055-.055,v.rgb*12.92,vec3(lessThanEqual(v.rgb,vec3(.0031308)))),v.a);}
 mediump vec4 outc(mediump vec4 v){return sRGBTransferOETF(v);}
 mediump vec3 tone(mediump vec3 c){c=min(c,vec3(60.));c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
-mediump float l=dot(c,vec3(.25,.65,.10));c=max(mix(vec3(l),c,1.05),0.);c=mix(c,c*sqrt(c),.32*(1.-l));return min(c*mix(vec3(.93,1.,1.10),vec3(1.05,1.,.93),smoothstep(.0,.42,l)),1.);}      // as film has it: deep shadows a little blue, the lights a little gold
+mediump float l=dot(c,vec3(.25,.65,.10));c=max(mix(vec3(l),c,mix(1.20,1.06,uNight)),0.);c=mix(c,c*sqrt(c),.32*(1.-l));return min(c*mix(vec3(.93,1.,1.10),vec3(1.05,1.,.93),smoothstep(.0,.42,l)),1.);}      // as film has it: deep shadows a little blue, the lights a little gold
 // the light from all round, on a side that looks along n: the sky from above, the street from below, and more of it from where the sun or the moon stands than from behind you
 mediump vec3 hemi(mediump vec3 n){mediump vec2 s=uSun.xz*inversesqrt(max(dot(uSun.xz,uSun.xz),.001));mediump float d=dot(n.xz,s);return mix(uBounce,uAmb,n.y*.5+.5)*(1.+.42*d-.16*abs(d))+uHor*(.13*max(d,0.));}
 // thin air above, thick air along the horizon; uGlow is the horizon with the sun behind you
@@ -350,7 +350,7 @@ mediump float s_=rain_*smoothstep(14.,4.,D)*gloss;n=normalize(n+vec3(k_.x,0.,k_.
 #endif
 gl*=1.-.92*turf;      // grass and sand do not shine
 #if GROUND<2
-if(n.y>.5){if(gloss>.01)gl+=sky(vec3(r.x,abs(r.y),r.z))*(gloss*(.035+.40*fr)*o);if(D<26.&&high!=0.){highp vec3 X=dFdx(vP),Y=dFdy(vP);highp float a_=dFdx(high),b_=dFdy(high),k_=X.x*Y.z-X.z*Y.x;if(abs(k_)>1e-9){mediump vec2 g_=clamp(vec2(a_*Y.z-b_*X.z,b_*X.x-a_*Y.x)/k_*.0035,-.6,.6)*smoothstep(26.,12.,D);n=normalize(n-vec3(g_.x,0.,g_.y));nl=max(dot(n,S),0.);s=hemi(n);r=reflect(v,n);r.y=abs(r.y);}}}      // every stone has a bright side and a dark one
+if(n.y>.5){if(gloss>.01)gl+=sky(vec3(r.x,abs(r.y),r.z))*(gloss*(.030+.30*fr)*o);if(D<26.&&high!=0.){highp vec3 X=dFdx(vP),Y=dFdy(vP);highp float a_=dFdx(high),b_=dFdy(high),k_=X.x*Y.z-X.z*Y.x;if(abs(k_)>1e-9){mediump vec2 g_=clamp(vec2(a_*Y.z-b_*X.z,b_*X.x-a_*Y.x)/k_*.0035,-.6,.6)*smoothstep(26.,12.,D);n=normalize(n-vec3(g_.x,0.,g_.y));nl=max(dot(n,S),0.);s=hemi(n);r=reflect(v,n);r.y=abs(r.y);}}}      // every stone has a bright side and a dark one
 #endif
 #endif
 c=c*(s*((.16+1.32*o)*low)+SC*(vec3(1.,.93,.84)*(b*.85*low)+nl*sh)+lamps(vP,n))+gl;if(sh>0.){mediump float sp=max(dot(r,S),0.);sp*=sp;sp*=sp;sp*=sp;sp*=sp;sp*=sh*(.10+.9*fr);
@@ -361,10 +361,10 @@ c+=SC*sp;}
 #if KIND==1
 if(GROUND==2&&vC.y>5.5&&vC.y<6.5&&vP.y<-1.5){mediump float k=smoothstep(-3.0,-3.7,vP.y);c+=sky(vec3(r.x,abs(r.y),r.z))*(k*(.05+.5*fr)*o);}      // wet sand
 if(n.y>.5&&uNight+uRain>.02&&fr>.004){      // the streets are damp at night: every lamp and every screen lies in them, drawn out towards you 
-mediump float wet=max(.85*step(.5,uNight),max(uNight*2.,.6)*rain_);highp vec2 q=r.xz/max(r.y,.035);highp float L=length(q)*8.;q*=min(1.,70./max(L,.1));mediump vec3 e=lamplit(vP,glow(vec3(vP.x+q.x*8.,vP.y,vP.z+q.y*8.),n)*2.);
+mediump float wet=max(.16*step(.5,uNight),max(uNight*1.3,.6)*rain_);highp vec2 q=r.xz/max(r.y,.035);highp float L=length(q)*8.;q*=min(1.,70./max(L,.1));mediump vec3 e=lamplit(vP,glow(vec3(vP.x+q.x*8.,vP.y,vP.z+q.y*8.),n)*2.);
 // the lamps themselves, upside down: where the mirrored look comes up to their height the map tells how far off the next one hangs. Sharp in a puddle, a long smear on wet stone
 if(uNight>.02){highp vec2 h_=r.xz/max(r.y,.06)*8.5;highp float L_=length(h_);h_*=min(1.,80./max(L_,.1));highp vec4 w_=texture(uLamps,(vP.xz+h_+vec2(1000.,1264.))/vec2(3744.,4064.));highp vec2 l_=(w_.zw-.50196)*51.8,d_=h_/max(length(h_),.01);highp float s_=l_.x*d_.y-l_.y*d_.x,a_=dot(l_,d_),t_=L_*L_;s_*=s_;a_*=a_;
-c+=vec3(1.,.70,.40)*(uNight*smoothstep(.45,.80,w_.x)*(.035+.965*fr)*(6.*gloss*exp(-s_/(.10+t_*.0004)-a_/(.16+t_*.012))+(.35+1.3*max(rain_,gloss))*exp(-s_/(.7+t_*.0016)-a_/(9.+t_*.12))))*damp(vP.xz,vC);}
+c+=vec3(1.,.70,.40)*(uNight*smoothstep(.45,.80,w_.x)*(.035+.965*fr)*(3.6*gloss*max(rain_,.25)*exp(-s_/(.10+t_*.0004)-a_/(.16+t_*.012))+(.03+.80*rain_)*exp(-s_/(.7+t_*.0016)-a_/(9.+t_*.12))))*damp(vP.xz,vC);}
 c+=(e*(.10*(.03+1.25*fr))+sky(vec3(r.x,abs(r.y),r.z))*(.13*fr*o)+(uAmb*1.2+e*.5)*(ring_*.16))*wet*damp(vP.xz,vC);}
 #endif
 }
@@ -542,7 +542,7 @@ void Proto::update(World& w, V3 eye) {
 // ------------------------------------------------------------------ time of day, and light that has been somewhere before it reaches you
 // day, sunset or night: where the sun or moon stands, its colour and the sky's. The shadows are drawn again and the light let round the houses again
 void Proto::light(World& w, int d) {
-  if (d == day) return; day = d; sorted = waved = {1e9f, 0, 0}; struct T { float up; V3 sun, top, hor, away, amb, bounce; float cover, fire, wisp; }; static const T L[3] = {{.60f, {3.9f, 3.15f, 2.25f}, {.040f, .150f, .47f}, {.42f, .57f, .74f}, {.31f, .49f, .73f}, {.345f, .385f, .445f}, {.375f, .330f, .270f}, .555f, 0, .45f}, {.235f, {5.4f, 2.25f, .68f}, {.045f, .085f, .30f}, {1.02f, .40f, .14f}, {.33f, .19f, .33f}, {.315f, .270f, .345f}, {.300f, .195f, .135f}, .55f, .50f, .50f}, {.62f, {.34f, .47f, .78f}, {.0035f, .007f, .021f}, {.050f, .044f, .070f}, {.030f, .034f, .064f}, {.050f, .080f, .165f}, {.060f, .046f, .040f}, .635f, 0, .06f}}; const T& l = L[d < 0 || d > 2 ? 0 : d];
+  if (d == day) return; day = d; sorted = waved = {1e9f, 0, 0}; struct T { float up; V3 sun, top, hor, away, amb, bounce; float cover, fire, wisp; }; static const T L[3] = {{.60f, {2.95f, 2.36f, 1.62f}, {.026f, .112f, .370f}, {.285f, .410f, .575f}, {.175f, .335f, .580f}, {.275f, .290f, .325f}, {.262f, .224f, .176f}, .555f, 0, .45f}, {.235f, {5.4f, 2.25f, .68f}, {.045f, .085f, .30f}, {1.02f, .40f, .14f}, {.33f, .19f, .33f}, {.315f, .270f, .345f}, {.300f, .195f, .135f}, .55f, .50f, .50f}, {.62f, {.34f, .47f, .78f}, {.0035f, .007f, .021f}, {.050f, .044f, .070f}, {.030f, .034f, .064f}, {.050f, .080f, .165f}, {.060f, .046f, .040f}, .635f, 0, .06f}}; const T& l = L[d < 0 || d > 2 ? 0 : d];
   float k = std::sqrt((1 - l.up * l.up) / 5); Globals& g = w.g; g.uSun = sun = {2 * k, l.up, k}; g.uSunCol = l.sun;  g.uTop = l.top; g.uHor = l.hor; g.uAmb = l.amb; g.uBounce = l.bounce; g.uGlow = l.away; g.uNight = d == 2; { const V3 F[7] = {l.sun, l.top, l.hor, l.away, l.amb, l.bounce, {}}; std::copy(F, F + 7, fair); } for (const char* t : {"sky", "stars"}) for (Obj* o : w.tagged(t)) { Mat& m = w.mats[o->mat]; m.set("uSkyK", {(float)d, l.cover, l.fire, l.wisp}); m.set("uGal", {gal[0].x, gal[1].x, gal[2].x, gal[0].y, gal[1].y, gal[2].y, gal[0].z, gal[1].z, gal[2].z}); if (t[1] == 't') o->on = d > 0; else o->on = (d == 2) == (o != w.tagged(t)[0]); } settle(w, true); shadows(w); cast(w); whole(w); halloran.shadow(w, sun, [&](GLint) { glBindVertexArray(boxes->vao); glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, (void*)(intptr_t)w.geos[boxes->geo].io, boxes->count); glBindVertexArray(0); }); { std::vector<float> t; for (auto& b : all) if (b.kind < .5f && std::fabs(b.p.x - House::CX) < 900 && std::fabs(b.p.z - House::CZ) < 900) { V3 a = b.p - b.s * .5f, c = b.p + b.s * .5f; for (float v : {a.x, a.y, a.z, c.x, c.y, c.z, b.col.x, b.col.y, b.col.z}) t.push_back(v); } halloran.light(w, sun, day, std::move(t)); } weather(w, wet, flash); w.share(); clouds.light(w, sun, d); busy = true; ready = false; job = std::thread([this] { bounce(); ready = true; }); if (seen.empty()) settle(w, true);
 }
 // Rain takes the sun away, makes the sky one grey lid and the light come from everywhere; a flash far off lights that lid for a moment
