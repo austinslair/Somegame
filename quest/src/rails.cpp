@@ -28,5 +28,5 @@ void Proto::rail() {
 }
 // whether something tall would stand in its way
 bool Proto::under(const Street::Put& q) const {
-  float r = 0; switch (q.k) { case S::LAMP: r = 9.8f; break; case S::TREE: case S::TREE2: case S::TALLTREE: case S::TALLTREE2: r = 11; break; case S::POLE: r = 8.2f; break; case S::LIGHTS: case S::GATE: r = 15; break; case S::WIRES: { const V3 d{std::cos(q.a), 0, std::sin(q.a)}; for (int k = 0; k <= 10; k++) { const V3 p = q.p + d * (k * 3.f); if (Metro::off(p.x, p.z) < 8.2f) return true; } return false; } default: return false; } return Metro::off(q.p.x, q.p.z) < r;
+  float r = 0; switch (q.k) { case S::LAMP: case S::CROOK: r = 9.8f; break; case S::TREE: case S::TREE2: case S::TALLTREE: case S::TALLTREE2: r = 11; break; case S::POLE: r = 8.2f; break; case S::LIGHTS: case S::GATE: r = 15; break; case S::WIRES: { const V3 d{std::cos(q.a), 0, std::sin(q.a)}; for (int k = 0; k <= 10; k++) { const V3 p = q.p + d * (k * 3.f); if (Metro::off(p.x, p.z) < 8.2f) return true; } return false; } default: return false; } return Metro::off(q.p.x, q.p.z) < r;
 }

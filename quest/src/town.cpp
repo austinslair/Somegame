@@ -109,7 +109,7 @@ gl=gl*(uSunCol.r<1.2?(h.z<.22?.10:.80):uSun.y<.4?.90:.80)*(1.-F)+e*F;}mediump fl
 mediump float dark=1.-smoothstep(.30,1.2,uSunCol.r),dusk=uSun.y<.4?1.:0.,hz=h.z,on;if(work){highp vec3 fl=dice(vec2(floor(vU.y*2.)*1.7+vH.z*11.,vH.z*2.3+vK.w*.0+4.));hz=fl.x>.62?.50+.5*h.z+.06:fl.x>.40?h.z*.80:h.z*.56;h.x=mix(h.x,fl.y,.8);h.y=mix(h.y,.5,.6);}on=max(dark*step(.52,hz),dusk*step(.80,hz));      /* offices: a floor is at work, or it has gone home */
 if(!shop){mediump float up2=fract(vU.y*2.),pow_=on*(.55+.95*h.y)*mix(.55,1.15,dark)*(work?.72:1.);mediump vec3 warm=work?mix(vec3(1.,.90,.74),vec3(.86,.95,1.),step(.45,h.x)):mix(vec3(1.,.68,.40),vec3(1.,.82,.60),h.x),mean=warm*(pow_*(.20+.26*up2));
 #ifndef FAR
-highp float px=length(vec2(dFdx(vU.x),dFdy(vU.x)))*6.4;mediump float away=smoothstep(.055,.16,px);if(away<.99&&vH.y>-10.5){mediump float W=work?6.4:3.2;highp vec2 at=vec2(fract(vU.x*6.4/W)*W,up2*3.0);mediump vec3 rm=roomin(at,vec3(dot(v,vec3(vN.z,0.,-vN.x)),v.y*.84,-dot(v,vN)),W,work?8.+floor(h.y*3.99):floor(h.y*7.99),h.x>.5,on*(.62+.60*fract(h.z*9.7))*mix(.6,1.,dark),li,px,D);
+highp float px=length(vec2(dFdx(vU.x),dFdy(vU.x)))*6.4;mediump float away=smoothstep(.055,.16,px);if(away<.99&&vH.y>-10.5){mediump float W=work?6.4:3.2;highp vec2 at=vec2(fract(vU.x*6.4/W)*W,up2*3.0);mediump vec3 rm=vec3(0.);if(cloth<.99)rm=roomin(at,vec3(dot(v,vec3(vN.z,0.,-vN.x)),v.y*.84,-dot(v,vN)),W,work?8.+floor(h.y*3.99):floor(h.y*7.99),h.x>.5,on*(.62+.60*fract(h.z*9.7))*mix(.6,1.,dark),li,px,D);
 rm=mix(rm,c*(li*.8+warm*(pow_*(.75+.5*up2))),cloth)+vec3(.006)*li;gl=mix(rm*(1.-F)*(k==3?vec3(.72,.86,.90):k==4?vec3(.86,.72,.52):vec3(.90,.94,.93))+e*F+SC*(sp*sp*sh*self*2.5),gl+mean*(1.-fr),away);}else
 #endif
 gl+=mean*(1.-fr);}lit=mix(lit,gl,g);}

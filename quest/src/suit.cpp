@@ -27,6 +27,7 @@ float w1=fing.y,w2=normal.w;if(w1+w2>.004){int i=int(fing.x+.5),f=i/8,g=i-f*8;ve
 done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);vK=slot.x==9.?9.+.4*uCurl[0]:slot.x;vU.xy+=slot.yz*(smoothstep(.3,1.4,uCurl[4])/60.);})";
 // red with thin black web lines, dark satin blue without. vU: which line you are between (round, along), how far inside the red, how open to the sky
 static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;in highp vec4 vF;
+)" LAMPS R"(
 #RIPPLE
 
 // a line at every whole x, as wide as w pixels of its own: the same thickness wherever the web is drawn wide or narrow
@@ -67,7 +68,7 @@ mediump float red=smoothstep(-2.*e,0.,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90
 mediump vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);mediump float gl=mix(.26,.075,red);
 if(vK>1.5){c=vec3(.011);gl=.22;}else if(vK>.5){c=vec3(.25,.265,.28);gl=.5;}
 fr*=fr;mediump vec3 r=reflect(-v,n),lo=uBounce*.6,hi=uHor;
-c*=soft(n)*ao+SC*(d*mix(ao,1.,.5));
+c*=soft(n)*ao+SC*(d*mix(ao,1.,.5))+lamps(vP,n)*ao;
 if(d>0.){mediump vec3 h=normalize(v+S);mediump float s=max(dot(n,h),0.);s*=s;s*=s;s*=s;c+=SC*mix(vec3(.16,.42,.55),vec3(1.),max(red,step(.5,vK)))*((s*.22+s*s*.25)*gl*d);}
 c+=mix(lo,hi,smoothstep(-.3,.4,r.y))*(gl*(.12+fr*fr)*ao);if(distance(cameraPosition,vP)>4.)c=hazed(c,vP);frag=outc(vec4(tone(c),1.));})";
 void Suit::put(World& w, std::vector<uint8_t>& geo) {
