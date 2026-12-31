@@ -33,7 +33,7 @@ jobs:
         shell: bash
         env: { BUILD_NUMBER: '${{ github.run_number }}', CCACHE_COMPILERCHECK: content, CCACHE_MAXSIZE: 300M, CCACHE_DIR: /home/runner/.cache/ccache }
         run: |
-          (sudo apt-get install -y -qq ccache || (sudo apt-get update -qq; sudo apt-get install -y -qq ccache)) > /dev/null
+          get="sudo apt-get install -y -qq ccache libegl-dev libgles-dev"; ($get || (sudo apt-get update -qq; $get)) > /dev/null      # the last two: the movement check reads their headers
           node quest/test/feel.mjs > feel.log 2>&1 & feel=$!
           ok=0; quest/build-apk.sh 2>&1 | tee -a build.log || ok=1
           wait $feel || ok=1; tee -a build.log < feel.log; exit $ok
