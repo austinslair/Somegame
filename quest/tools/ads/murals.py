@@ -1,83 +1,115 @@
 #!/usr/bin/env python3
-"""Paints the murals on the warehouses of Brooklyn and adds them to model/ads.bin, behind the 24 pictures of ads.py (run it after that one; run again, it replaces its own).
+"""Paints the murals of the city and adds them to model/ads.bin, behind the 24 pictures of ads.py (run it after that one; run again, it replaces its own).
 
 usage: murals.py <model/ads.bin> [folder for previews]
 """
 import sys, os, struct, math
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ads import text, wash, mips, fit, N
+from ads import text, fit, N
 import astc_encoder as ac
 from concurrent.futures import ThreadPoolExecutor
-W, H, FIRST = 2048, 1024, 24; rng = np.random.default_rng(11)
-def bez(p, n=40): t = np.linspace(0, 1, n)[:, None]; p = [np.array(q, float) for q in p]; return [tuple(v) for v in (1 - t) ** 3 * p[0] + 3 * t * (1 - t) ** 2 * p[1] + 3 * t * t * (1 - t) * p[2] + t ** 3 * p[3]]
-def blob(d, cx, cy, r, a, col, k=.45):      # a leaf or a petal
-    c, s = math.cos(a), math.sin(a); f = lambda x, y: (cx + x * c - y * s, cy + x * s + y * c); d.polygon(bez([f(0, 0), f(r * .3, -r * k), f(r * .8, -r * k), f(r, 0)]) + bez([f(r, 0), f(r * .8, r * k), f(r * .3, r * k), f(0, 0)]), fill=col)
-def birds():
-    im = wash(W, H, (12, 44, 74), (232, 128, 84), (0, 1), (54, 128, 150)); d = ImageDraw.Draw(im); d.ellipse([1380, 260, 1940, 820], fill=(250, 206, 110)); d.ellipse([1430, 310, 1890, 770], fill=(252, 224, 150))
-    def swallow(x, y, k, a, col, chest):
-        c, s = math.cos(a), math.sin(a); f = lambda u, v: (x + (u * c - v * s) * k, y + (u * s + v * c) * k)
-        d.polygon(bez([f(-20, 10), f(-90, -160), f(-250, -230), f(-420, -190)]) + bez([f(-420, -190), f(-260, -170), f(-110, -40), f(60, 40)]), fill=col); d.polygon(bez([f(30, 10), f(120, -190), f(60, -340), f(-60, -430)]) + bez([f(-60, -430), f(30, -280), f(-20, -100), f(-60, 20)]), fill=col)
-        d.polygon(bez([f(210, -16), f(120, -70), f(-60, -40), f(-200, 40)]) + [f(-430, 120), f(-300, 84), f(-400, 210)] + bez([f(-190, 80), f(-40, 90), f(130, 60), f(210, -16)]), fill=col); d.polygon(bez([f(196, -6), f(120, 40), f(0, 74), f(-150, 70)]) + bez([f(-150, 70), f(-20, 30), f(100, 10), f(196, -6)]), fill=chest); d.ellipse([*f(144, -26), *[v + 12 * k for v in f(144, -26)]], fill=(250, 240, 220))
-        for i in range(6): d.line(bez([f(-40 - i * 44, -60 - i * 20), f(-110 - i * 40, -130 - i * 12), f(-170 - i * 34, -170 - i * 6), f(-220 - i * 32, -196)], 12), fill=(66, 132, 170), width=int(7 * k))
-    swallow(1290, 520, 1.25, -.25, (16, 26, 52), (222, 92, 60)); swallow(560, 640, .95, -.05, (20, 38, 70), (240, 214, 180)); swallow(430, 250, .5, -.4, (16, 26, 52), (222, 92, 60))
-    for k in range(7): d.line(bez([(0, 930 - k * 26), (600, 780 - k * 30), (1300, 1080 - k * 22), (W, 860 - k * 30)], 80), fill=[(12, 44, 74), (24, 82, 110), (240, 190, 120)][k % 3], width=12)
+W, H, FIRST = 2048, 1024, 24; M_ = 1024      # a mural is square and M_ dots wide; the old sign is painted W by H
+Y, X = np.mgrid[0:M_, 0:M_].astype(np.float32); X = (X + .5) / M_; Y = (Y + .5) / M_      # from the upper left, 0 to 1
+def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def mix(a, b, t): return a + (b - a) * t
+def C(*c): return np.array(c, np.float32) / 255
+def noise(f, seed, oct=4, x=None, y=None):      # soft clouds, 0 to 1
+    x = X if x is None else x; y = Y if y is None else y; r = np.zeros_like(x); a, n = 1., 0.
+    for o in range(oct):
+        g = np.random.default_rng(seed * 31 + o).uniform(0, 1, (64, 64)).astype(np.float32); u, v = x * f * 2 ** o, y * f * 2 ** o; i, j = np.floor(u).astype(int), np.floor(v).astype(int); fu, fv = u - i, v - j; fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv); G = lambda a, b: g[(j + b) & 63, (i + a) & 63]
+        r += a * mix(mix(G(0, 0), G(1, 0), fu), mix(G(0, 1), G(1, 1), fu), fv); n += a; a *= .5
+    return r / n
+def over(im, col, a): return im + (col - im) * (a[..., None] if a.ndim == 2 else a)
+def grad(t, *cs): t = np.clip(t, 0, 1) * (len(cs) - 1); i = np.minimum(t.astype(int), len(cs) - 2); cs = np.stack(cs); return mix(cs[i], cs[i + 1], (t - i)[..., None])
+def petal(im, cx, cy, a, L, k, base, tip, shade=1.):      # one petal with its hollow, its veins, a light edge, and the shadow it throws
+    m = L * 1.15; x0, x1, y0, y1 = [int(np.clip(v * M_, 0, M_)) for v in (cx - m, cx + m, cy - m, cy + m)]
+    if x1 <= x0 or y1 <= y0: return
+    x, y, q = X[y0:y1, x0:x1] - cx, Y[y0:y1, x0:x1] - cy, im[y0:y1, x0:x1]; c, s = math.cos(a), math.sin(a)
+    for ox, soft in ((.035 * L, 1), (0, 0)):
+        xx, yy = x - ox * .6, y - ox; u, v = (xx * c + yy * s) / L, (-xx * s + yy * c) / L; w = k * np.clip(np.sin(np.pi * np.clip(u, 0, 1) ** .72), 0, 1) ** .75 + 1e-4; e = np.abs(v) / w; px = 1.6 / (M_ * L * k)
+        if soft: q[:] = over(q, q * .35, (1 - ss(.80, 1.12, e)) * ss(0, .08, u) * (1 - ss(.94, 1.04, u)) * .75)
+        else:
+            z = np.sign(v) * e; l = .60 + .55 * ss(.05, .95, u) - .30 * (1 - ss(0, .22, np.abs(v) / w)) + .16 * z * (-s * .4 + c * -.9) + .05 * np.sin(z * 17 + u * 3); col = mix(base, tip, ss(.0, 1., u)[..., None]) * (l * shade)[..., None] + (ss(.80, .97, e) * .20 * ss(.3, .9, u))[..., None]
+            q[:] = over(q, np.clip(col, 0, 1), (1 - ss(1 - px, 1 + px, e)) * (u > 0) * (u < 1))
+def dahlia(im, cx, cy, r, base, tip, seed):
+    g = np.random.default_rng(seed); a0 = g.uniform(0, 6)
+    for ring, (l, n) in enumerate(((1, 15), (.84, 14), (.68, 13), (.52, 11), (.37, 9), (.23, 7))):
+        for i in range(n): petal(im, cx, cy, a0 + ring * .37 + i * 2 * math.pi / n + g.uniform(-.05, .05), r * l * g.uniform(.95, 1.04), .24 + .03 * ring, base, tip, .80 + .05 * ring)
+    d = np.hypot(X - cx, Y - cy) / r; im[:] = over(im, grad(d / .10, C(255, 226, 120), C(214, 140, 40), C(90, 46, 22)), 1 - ss(.085, .10, d))
+def leaf(im, cx, cy, a, L, dark, light): petal(im, cx, cy, a, L, .20, dark, light, .95)
+def garden():
+    im = grad(Y * .6 + .4 * noise(3, 5), C(16, 26, 52), C(24, 52, 70), C(12, 30, 44)); g = np.random.default_rng(4)
+    for _ in range(150): leaf(im, g.uniform(-.05, 1.05), g.uniform(-.05, 1.05), g.uniform(0, 6.28), g.uniform(.14, .30), *((C(10, 58, 50), C(56, 150, 104)) if g.uniform() < .6 else (C(20, 44, 74), C(66, 132, 160))))
+    for k, (x, y, r, b, t) in enumerate(((.14, .16, .20, C(126, 28, 74), C(250, 150, 170)), (.90, .20, .19, C(196, 84, 20), C(255, 214, 110)), (.10, .80, .22, C(190, 70, 24), C(255, 190, 96)), (.88, .86, .23, C(120, 24, 80), C(246, 130, 178)), (.62, .10, .13, C(170, 160, 150), C(255, 250, 240)), (.34, .94, .14, C(60, 50, 130), C(176, 160, 250)), (.50, .50, .37, C(150, 14, 36), C(255, 112, 92)))): dahlia(im, x, y, r, b, t, 20 + k)
     return im
-def koi():
-    im = wash(W, H, (6, 60, 72), (4, 28, 48)); d = ImageDraw.Draw(im); [d.arc([x - r, y - r * .5, x + r, y + r * .5], 0, 360, fill=(24, 104, 116), width=7) for x, y in rng.uniform((0, 0), (W, H), (16, 2)) for r in (40, 84, 130)]
-    def fish(cx, cy, k, a, body, patch):
-        c, s = math.cos(a), math.sin(a); P = lambda t: (cx + ((t - .4) * 1100 * c - math.sin(t * 5) * 90 * s) * k, cy + ((t - .4) * 1100 * s + math.sin(t * 5) * 90 * c) * k); R = lambda t: k * 118 * math.sin(math.pi * min(1, (t + .03) ** .62)) + 7
-        for t, e in ((.30, 1), (.30, -1), (.62, 1), (.62, -1)): x, y = P(t); blob(d, x, y, 260 * k * (1 if t < .5 else .6), a + e * 1.15 + .15, tuple(int(v * .82) for v in body), .34)
-        x, y = P(.97); [blob(d, x, y, 330 * k, a + e, tuple(int(v * .86) for v in body), .22) for e in (-.42, -.12, .2, .5)]
-        for i in range(260): t = i / 259; x, y = P(t); r = R(t); d.ellipse([x - r, y - r, x + r, y + r], fill=body)
-        for t0, t1, o in patch:
-            for i in range(60): t = t0 + (t1 - t0) * i / 59; x, y = P(t); r = R(t) * .72 * math.sin(math.pi * (i + 1) / 61) ** .5; q = o * R(t) * .3; d.ellipse([x - r - q * s, y - r + q * c, x + r - q * s, y + r + q * c], fill=(222, 62, 28))
-        for i in range(9, 84, 4):
-            t = i / 90; x, y = P(t); r = R(t) * .8; [d.arc([x + e * r * .5 * -s - 17 * k, y + e * r * .5 * c - 17 * k, x + e * r * .5 * -s + 17 * k, y + e * r * .5 * c + 17 * k], 0, 360, fill=tuple(int(v * .9) for v in body), width=3) for e in (-1, 0, 1)]
-        x, y = P(.07); [d.ellipse([x - e * s * 62 * k - 13 * k, y + e * c * 62 * k - 13 * k, x - e * s * 62 * k + 13 * k, y + e * c * 62 * k + 13 * k], fill=(12, 14, 20)) for e in (-1, 1)]
-    fish(700, 400, 1.05, .25, (244, 234, 220), [(.08, .26, .2), (.38, .56, -.4), (.66, .82, .3)]); fish(1430, 640, .92, 3.45, (240, 150, 60), [(.2, .4, .3), (.55, .75, -.2)])
-    for x, y, r in ((170, 850, 170), (1850, 180, 200), (1130, 120, 120), (1010, 930, 140)): d.pieslice([x - r, y - r * .8, x + r, y + r * .8], 30, 345, fill=(40, 128, 74)); [d.line([(x, y), (x + r * .9 * math.cos(a), y + r * .72 * math.sin(a))], fill=(66, 160, 96), width=5) for a in np.linspace(.8, 5.8, 9)]
+def astronaut():      # somebody in a helmet, the city in the glass of it, flowers round the collar
+    n = noise(2.2, 8, 5); im = grad(.15 + Y * .55 + .5 * (n - .5), C(20, 14, 58), C(74, 30, 112), C(214, 66, 120), C(255, 150, 96)); g = np.random.default_rng(3)
+    for _ in range(260): x, y, r = g.uniform(), g.uniform(0, .7), g.uniform(.0008, .0030); x0, y0 = int(x * M_), int(y * M_); q = np.s_[max(0, y0 - 12):y0 + 12, max(0, x0 - 12):x0 + 12]; im[q] = over(im[q], C(255, 244, 226), np.exp(-((X[q] - x) ** 2 + (Y[q] - y) ** 2) / r ** 2))
+    d = np.hypot(X - .80, Y - .17); im = over(im, grad(np.clip((X - .72) * 5, 0, 1) * .5 + .5 * noise(9, 6), C(255, 226, 168), C(236, 150, 110), C(150, 70, 110)), 1 - ss(.118, .121, d)); im = im + (np.exp(-np.maximum(d - .12, 0) * 16) * .16 * (d > .12))[..., None] * C(255, 200, 150)
+    # the suit: shoulders, the ring of the neck, straps
+    sh = np.abs(X - .5) / .47; top = .80 + .20 * np.clip(sh, 0, 1) ** 2.4; a = ss(top - .002, top + .002, Y) * (sh < 1.02); l = .50 + .5 * np.clip(1 - np.abs(X - .36) * 1.5, 0, 1) + .10 * np.sin((Y - top) * 74 + np.abs(X - .5) * 13) - .35 * ss(.0, .20, Y - top); im = over(im, C(236, 232, 226) * l[..., None], a)
+    for s_ in (-1, 1): b = np.abs(X - .5 - s_ * (.20 + (Y - .8) * .25)); im = over(im, C(232, 92, 48) * (.7 + .5 * (1 - b / .026))[..., None], a * (1 - ss(.024, .027, b)))
+    e = np.hypot((X - .5) / .27, (Y - .79) / .062); im = over(im, C(150, 156, 170) * (.45 + .75 * np.clip(1.1 - np.abs(X - .40) * 2.6, 0, 1))[..., None], 1 - ss(.99, 1.01, e)); im = over(im, C(40, 44, 58), 1 - ss(.86, .88, e))
+    # the helmet and its glass
+    x, y = (X - .5) / .305, (Y - .485) / .315; r = np.hypot(x, y); z = np.sqrt(np.clip(1 - r * r, 0, 1)); l = np.clip(-.50 * x - .55 * y + .67 * z, 0, 1); im = over(im, C(244, 240, 234) * (.26 + .86 * l)[..., None] + C(255, 120, 130) * (.25 * (1 - z) ** 2 * ss(0, .5, x))[..., None], 1 - ss(.995, 1.005, r))
+    vx, vy = x / .80, (y + .02) / .72; p = (np.abs(vx) ** 2.7 + np.abs(vy) ** 2.7) ** (1 / 2.7); im = over(im, C(206, 158, 66) * (.5 + .8 * l)[..., None], 1 - ss(1.07, 1.085, p)); bx, by = vx * (1 + .22 * vy * vy), vy * (1 + .28 * vx * vx)
+    gl = grad((by + 1) * .52, C(18, 26, 78), C(70, 60, 160), C(236, 104, 120), C(255, 196, 110)); h = np.random.default_rng(12)
+    for lay, (q, c0, c1) in enumerate(((22, C(122, 60, 130), C(196, 96, 130)), (15, C(48, 34, 92), C(92, 54, 122)), (10, C(16, 18, 52), C(40, 30, 78)))):
+        i = np.floor((bx + 1.2) * q / 2).astype(int); tall = h.uniform(.1, .74 - .13 * lay, 64); roof = .52 + .12 * lay - tall[i % 64]; fx = (bx + 1.2) * q / 2 - i; gl = over(gl, mix(c0, c1, np.clip(fx, 0, 1)[..., None]), ss(-.006, .006, by - roof)); win = (np.abs(np.mod(fx * 5, 1) - .5) < .27) * (np.abs(np.mod(by * 34, 1) - .5) < .27) * (h.uniform(0, 1, (64, 64))[np.floor(by * 34).astype(int) % 64, (i * 5 + np.floor(fx * 5).astype(int)) % 64] > .55) * (by > roof + .03) * (fx > .1) * (fx < .9); gl = over(gl, C(255, 212, 130), win * .85)
+    gl = gl * (1 - .55 * ss(.72, 1., p))[..., None]; gl = gl + (np.exp(-(((vx + .52) / .10) ** 2 + ((vy + .20) / .42) ** 2) ** 1.4) * .62)[..., None] + (np.exp(-(((vx + .30) / .045) ** 2 + ((vy + .52) / .16) ** 2) ** 1.4) * .4)[..., None]; im = over(im, np.clip(gl, 0, 1), 1 - ss(.99, 1.005, p))
+    for k, (cx, cy, r, b, t) in enumerate(((.10, .93, .17, C(150, 18, 50), C(255, 120, 110)), (.90, .95, .18, C(200, 90, 20), C(255, 214, 110)), (.29, 1.0, .13, C(70, 50, 150), C(180, 170, 255)), (.70, 1.01, .13, C(160, 30, 90), C(255, 160, 190)))):
+        for i in range(7): leaf(im, cx, cy, -2.8 + i * .42, r * 1.5, C(8, 60, 60), C(60, 170, 130))
+        dahlia(im, cx, cy, r, b, t, 60 + k)
     return im
-def words():
-    im = wash(W, H, (246, 226, 190), (240, 196, 130)); d = ImageDraw.Draw(im); C = [(214, 58, 48), (240, 160, 40), (34, 120, 128), (24, 44, 84)]
-    for i in range(26): a0, a1 = i * 2 * math.pi / 26, (i + .5) * 2 * math.pi / 26; d.polygon([(1024, 1000), (1024 + 2400 * math.cos(a0), 1000 + 2400 * math.sin(a0)), (1024 + 2400 * math.cos(a1), 1000 + 2400 * math.sin(a1))], fill=(248, 210, 130))
-    for y, s in ((300, 'STAY'), (720, 'LOUD')):
-        h = fit(s, 'black', W * .80 if s == 'STAY' else W * .86); h = min(h, 560)
-        for k in range(44, 0, -1): text(im, (1024 + k * 1.5, y + k * 1.5), s, 'black', h, C[3] if k > 22 else C[2], 'mm')
-        text(im, (1024, y), s, 'black', h, C[0] if s == 'STAY' else C[1], 'mm')
-    a = np.asarray(im).copy(); return Image.fromarray(a)
-def hills():
-    im = wash(W, H, (250, 176, 120), (250, 226, 180)); d = ImageDraw.Draw(im)
-    for r, c in ((330, (246, 120, 82)), (270, (248, 150, 92)), (205, (250, 184, 110)), (140, (252, 216, 140))): d.ellipse([1240 - r, 400 - r, 1240 + r, 400 + r], fill=c)
-    for i, c in enumerate(((196, 110, 122), (142, 84, 124), (84, 72, 122), (40, 66, 108), (18, 46, 74))):
-        y0, x = 520 + i * 95, 0; P = [(0, H)]; r = np.random.default_rng(30 + i)
-        while x < W + 200: P.append((x, y0 + r.uniform(-130, 10))); x += r.uniform(110, 230); P.append((x, y0 + r.uniform(20, 90))); x += r.uniform(90, 190)
-        P.append((W, H)); d.polygon(P, fill=c)
-        for a, b, e in zip(P[1:], P[2:], P[3:]):
-            if a[1] < b[1] and b[0] < W: d.polygon([a, b, (a[0] + (b[0] - a[0]) * .25, H)], fill=tuple(int(v * .86) for v in c))
-    for k in range(9): d.line([(0, 90 + k * 26), (260 + k * 120, 90 + k * 26)], fill=(250, 226, 180), width=8)
-    return im
-def flowers():
-    im = Image.new('RGB', (W, H), (26, 40, 66)); d = ImageDraw.Draw(im); C = [(232, 84, 100), (246, 182, 70), (244, 232, 214), (236, 128, 160), (96, 150, 210)]
-    for _ in range(120): x, y = rng.uniform((0, 0), (W, H)); blob(d, x, y, rng.uniform(120, 260), rng.uniform(0, 6.28), [(30, 98, 78), (46, 128, 92), (20, 74, 74)][rng.integers(3)], .3)
-    for x, y, r in ((330, 380, 300), (900, 640, 340), (1500, 380, 320), (1890, 800, 250), (560, 890, 210), (1230, 150, 180), (1290, 930, 190), (60, 850, 190), (1820, 110, 170)):
-        c = C[rng.integers(5)]; a0 = rng.uniform(0, 6)
-        for ring, n, k in ((1, 11, 1.), (.72, 9, .86), (.46, 7, .74)): [blob(d, x, y, r * ring, a0 + ring * 2 + i * 2 * math.pi / n, tuple(int(v * k * (1 - .08 * (i & 1))) for v in c), .34) for i in range(n)]
-        q = r * .15; d.ellipse([x - q, y - q, x + q, y + q], fill=(70, 40, 30)); [d.ellipse([x + q * .7 * math.cos(a) - 6, y + q * .7 * math.sin(a) - 6, x + q * .7 * math.cos(a) + 6, y + q * .7 * math.sin(a) + 6], fill=(250, 210, 90)) for a in np.linspace(0, 6.28, 12)]
-    return im
+def ribbons():      # bands of colour that roll over one another
+    wx, wy = noise(1.6, 21, 3), noise(1.6, 22, 3); f = noise(1.25, 23, 3, X + .75 * wx, Y * .8 + .75 * wy) * 1.0 + .55 * X - .25 * Y; f = (f - f.min()) / (f.max() - f.min()) * 13; i = np.floor(f).astype(int); u = f - i
+    P = np.stack([C(18, 34, 88), C(24, 110, 160), C(70, 200, 196), C(250, 238, 214), C(255, 190, 70), C(244, 104, 62), C(214, 40, 86), C(110, 30, 110)]); c = P[(i * 3) % 8]; l = .52 + .62 * np.sin(np.pi * np.clip(u, 0, 1) ** .62) - .42 * ss(.72, 1., u); im = np.clip(c * l[..., None] + (.32 * np.exp(-((u - .30) / .07) ** 2))[..., None], 0, 1)
+    gy, gx = np.gradient(f); w = np.hypot(gx, gy) + 1e-5; return over(im, C(12, 16, 40), 1 - ss(1.2, 2.6, np.minimum(u, 1 - u) / w))
+def koi():      # two carp from above, each of its scales painted
+    n = noise(3, 31, 4); im = grad(.5 * Y + .6 * n, C(4, 40, 62), C(8, 92, 104), C(24, 150, 140)); v = noise(5, 33, 3, X + .12 * noise(4, 34, 2), Y); im = im + (np.exp(-np.abs(v - .5) * 46) * .20)[..., None] * C(170, 255, 236); g = np.random.default_rng(6)
+    def pad(cx, cy, r, a):
+        d, t = np.hypot(X - cx, Y - cy) / r, np.angle(np.exp(1j * (np.arctan2(Y - cy, X - cx) - a))); sh = np.hypot(X - cx - .02, Y - cy - .03) / r; im[:] = over(im, im * .4, (1 - ss(.9, 1.1, sh)) * .8); im[:] = over(im, grad(d * .8 + .2 * noise(12, 40), C(150, 206, 96), C(60, 150, 76), C(18, 88, 62)) * (.82 + .18 * np.cos(t * 22))[..., None], (1 - ss(.99, 1.01, d)) * ss(.12, .15, np.abs(t)))
+    def fish(cx, cy, k, a, base, spot, seed):
+        S = np.linspace(0, 1, 90); px = (S - .45) * 1.0; py = .11 * np.sin(S * 5.2 + .6); c, s = math.cos(a), math.sin(a); P = np.stack([cx + (px * c - py * s) * k, cy + (px * s + py * c) * k], 1); T = np.gradient(P, axis=0); T /= np.hypot(*T.T)[:, None]; R = k * .115 * np.sin(np.pi * np.clip(S * .97 + .03, 0, 1) ** .58) ** .8 + .004
+        for off in (1, 0):
+            best = np.full(X.shape, 9., np.float32); tt = np.zeros_like(X); sd = np.zeros_like(X); xx, yy = X - off * .025, Y - off * .045
+            for q in range(90): dx, dy = xx - P[q, 0], yy - P[q, 1]; d = np.hypot(dx, dy) / R[q]; m = d < best; best = np.where(m, d, best); tt = np.where(m, S[q], tt); sd = np.where(m, (-dx * T[q, 1] + dy * T[q, 0]) / R[q], sd)
+            if off: im[:] = over(im, im * .30, (1 - ss(.8, 1.35, best)) * .85); continue
+            for t0, e, L, w in ((.26, 1, .30, .9), (.26, -1, .30, .9), (.58, 1, .17, .8), (.58, -1, .17, .8), (.97, .55, .30, .22), (.97, -.5, .30, .22), (.97, .12, .25, .2)):
+                q = int(t0 * 89); b = math.atan2(T[q, 1], T[q, 0]) + (e * 1.0 if t0 < .9 else e); petal(im, P[q, 0], P[q, 1], b, k * L, .26 if t0 < .9 else .18, base * .75, np.clip(base * 1.15, 0, 1), .95)
+            z = np.sqrt(np.clip(1 - sd * sd, 0, 1)); pt = ss(.50, .56, noise(5.5 / k, seed, 3, xx, yy)); col = mix(np.broadcast_to(base, im.shape), spot, (pt * (tt < .93))[..., None]); u, w = tt * 34, np.arcsin(np.clip(sd, -1, 1)) * 5.2; row = np.floor(u); r = np.hypot(u - row - .1, np.mod(w + .5 * np.mod(row, 2), 1) - .5); col = col * (1 - .30 * ss(.42, .60, r) * (tt > .20) * (tt < .92))[..., None]; l = .34 + .74 * z - .22 * sd * (c * .8); col = np.clip(col * l[..., None] + (.38 * np.exp(-((sd + .28) / .13) ** 2) * (tt > .03) * (tt < .9))[..., None], 0, 1); im[:] = over(im, col, 1 - ss(.97, 1.03, best))
+            for e in (-1, 1): q = 6; ex, ey = P[q, 0] - T[q, 1] * e * R[q] * .62, P[q, 1] + T[q, 0] * e * R[q] * .62; d = np.hypot(X - ex, Y - ey) / k; im[:] = over(im, C(14, 14, 20), 1 - ss(.0125, .0145, d)); im[:] = over(im, C(255, 255, 255), 1 - ss(.003, .005, np.hypot(X - ex + .003, Y - ey + .004) / k))
+    pad(.12, .12, .15, .8); pad(.90, .90, .17, 3.6); pad(.94, .10, .10, 2.2); fish(.40, .36, .78, .55, C(250, 240, 228), C(226, 58, 26), 71); fish(.60, .70, .74, 3.55, C(255, 168, 50), C(200, 50, 20), 72); pad(.10, .92, .13, 5.4); return im
+def edt(m, far=20):      # how far each dot that is set lies from one that is not, up to far
+    r = np.where(m, float(far), 0.).astype(np.float32); g = [(x, y, math.hypot(x, y)) for y in range(-far, far + 1) for x in range(-far, far + 1) if 0 < math.hypot(x, y) < far]
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1)); ys, xs = np.nonzero(edge)
+    for x, y, d in g: v, u = np.clip(ys + y, 0, M_ - 1), np.clip(xs + x, 0, M_ - 1); r[v, u] = np.minimum(r[v, u], d + .5)
+    return np.where(m, r, 0)
+def words():      # letters as big as a floor, a morning in them
+    a = np.arctan2(Y - 1.05, X - .5); im = grad(.5 + .5 * np.sin(a * 26), C(20, 30, 92), C(34, 60, 150)); im = over(im, C(250, 110, 90), (np.hypot(np.mod(X * 46, 1) - .5, np.mod(Y * 46, 1) - .5) < .46 * np.clip(Y * 1.1 - .15, 0, 1)) * .9); K = Image.new('L', (M_, M_), 0); I = Image.new('RGB', (M_, M_))
+    for y, t in ((.24, 'NEW'), (.68, 'YORK')): text(I, (M_ * .47, M_ * y), t, 'black', min(fit(t, 'black', M_ * .80), 470), (255, 255, 255), 'mm')
+    m = np.asarray(I)[..., 0] > 127; out = np.zeros_like(m); N_ = 66
+    for k in range(N_, 0, -1): o = np.roll(np.roll(m, k, 0), k, 1); f = k / N_; im = over(im, mix(C(255, 120, 60), C(110, 14, 70), f), o.astype(np.float32)); out |= o
+    ring = edt(~(m | out)); im = over(im, C(250, 244, 232), (1 - ss(11, 13, ring)) * (~(m | out))); din = edt(m); y = np.where(Y < .46, (Y - .06) / .36, (Y - .50) / .36); face = grad(y, C(255, 246, 200), C(255, 206, 90), C(250, 120, 80), C(196, 40, 120), C(90, 30, 140)); hill = .62 + .10 * np.sin(X * 19) + .05 * np.sin(X * 43 + 1); face = over(face, grad((y - hill) * 3, C(60, 26, 110), C(24, 16, 70)), ss(-.005, .005, y - hill)); gy, gx = np.gradient(np.minimum(din, 16.)); face = np.clip(face * (1 + .55 * (gx + gy) * (din < 15))[..., None], 0, 1); return over(im, face, m.astype(np.float32))
 def ghost():      # a sign painted a hundred years ago, most of it gone
     im = Image.new('RGB', (W, H), (52, 46, 42)); d = ImageDraw.Draw(im); w = (206, 196, 172); d.rectangle([34, 34, W - 34, H - 34], outline=w, width=14); text(im, (W / 2, 210), 'BREMER & SONS', 'serifb', fit('BREMER & SONS', 'serifb', W * .84), w, 'mm'); d.rectangle([34, 350, W - 34, 640], fill=(150, 116, 58)); text(im, (W / 2, 495), 'PIANOS', 'slab', 300, (44, 36, 30), 'mm', .12); text(im, (W / 2, 750), 'UPRIGHT  AND  GRAND', 'serifb', 120, w, 'mm', .04); text(im, (W / 2, 905), 'FACTORY AND WAREROOMS   EST. 1889', 'serifb', 74, w, 'mm', .06); return im
-def worn(im, k, course=22):      # the wall comes through: joints, rain, flakes
-    a = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), np.float32); y, x = np.mgrid[0:H, 0:W]; n = lambda s, q: np.asarray(Image.fromarray(np.random.default_rng(q).uniform(0, 255, (max(2, H // s), max(2, W // s))).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255
-    flake = np.clip((n(5, 1) * .35 + n(24, 2) * .35 + n(110, 3) * .5 - (1.02 - k)) * 9, 0, 1)[..., None]; wall = np.array((112, 66, 50), np.float32) * (.75 + .5 * n(60, 5)[..., None]); a = a * (1 - flake) + wall * flake; a *= (.86 + .22 * n(160, 6))[..., None]; run = np.asarray(Image.fromarray(np.random.default_rng(8).uniform(0, 255, (3, W // 9)).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255; a *= (1 - .22 * np.clip(run - .55, 0, 1) * (1 - y / H))[..., None]
-    row = y // course; j = (y % course < 2) | ((x + (row % 2) * course * 1.5) % (course * 3) < 2); a[j] *= .74; return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+def worn(a, k, big=1.):      # paint on a wall: rain, dust, and how much of it still holds (the last channel). The bricks are the wall's own: the game lays the paint over them
+    h, w = a.shape[:2]; n = lambda s, q: np.asarray(Image.fromarray(np.random.default_rng(q).uniform(0, 255, (max(2, h // s), max(2, w // s))).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255
+    run = np.asarray(Image.fromarray(np.random.default_rng(9).uniform(0, 255, (6, w // 16)).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255; a = np.clip(a * (.90 + .16 * n(150, 6) - .06 * run)[..., None], 0, 1); hold = 1 - np.clip((n(4, 1) * .35 + n(18, 2) * .35 + n(90, 3) * .5 - (1.02 - k)) * 7, 0, 1); return np.dstack([a, hold])
+def sizes(a):      # smaller and smaller, the holes with them
+    im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA'); a = np.dstack([np.asarray(im.convert('RGB').resize((N, N), Image.LANCZOS)), np.asarray(im.getchannel('A').resize((N, N), Image.LANCZOS))]).astype(np.float32)[::-1] / 255; c, h = a[..., :3], a[..., 3:]; x = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); r = []
+    while True:
+        r.append(np.dstack([np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 0, None) ** (1 / 2.4) - .055), h]).astype(np.float32))
+        if x.shape[0] <= 4: return r
+        x, h = [(q[::2, ::2] + q[1::2, ::2] + q[::2, 1::2] + q[1::2, 1::2]) / 4 for q in (x, h)]
 if __name__ == '__main__':
-    out = sys.argv[1]; show = sys.argv[2] if len(sys.argv) > 2 else None; A = [worn(f(), k) for f, k in ((birds, .10), (koi, .10), (words, .13), (hills, .10), (flowers, .08), (ghost, .36))]
-    if show: os.makedirs(show, exist_ok=True); [a.save(os.path.join(show, f'mural{k}.png')) for k, a in enumerate(A)]
+    out = sys.argv[1]; show = sys.argv[2] if len(sys.argv) > 2 else None; A = [worn(f(), k) for f, k in ((garden, .06), (astronaut, .05), (ribbons, .07), (koi, .06), (words, .08))] + [worn(np.asarray(ghost(), np.float32) / 255, .34)]
+    if show: os.makedirs(show, exist_ok=True); [Image.fromarray((np.clip(a[..., :3] * a[..., 3:] + (1 - a[..., 3:]) * .45, 0, 1) * 255).astype(np.uint8)).save(os.path.join(show, f'mural{k}.png')) for k, a in enumerate(A)]
     b = open(out, 'rb').read(); n, layers, levels, B = struct.unpack('<iiii', b[4:20]); assert n == N; at = 20; old = []
     for m in range(levels): q = ((n >> m) + B - 1) // B; z = q * q * 16; old.append(b[at:at + z * FIRST]); at += z * layers
     def squeeze(a): k = a.shape[0]; ctx = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR, B, B, 1, 60), 1); return ctx.compress(ac.ASTCImage(ac.ASTCType.U8, k, k, 1, (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8).copy(order='C').tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
-    M = [mips(a) for a in A]
+    M = [sizes(a) for a in A]
     with ThreadPoolExecutor(4) as pool: new = [list(pool.map(squeeze, [m[k] for m in M])) for k in range(levels)]
     with open(out, 'wb') as f: f.write(b'ADS1' + struct.pack('<iiii', N, FIRST + len(A), levels, B)); [(f.write(o), [f.write(l) for l in l_]) for o, l_ in zip(old, new)]; print(FIRST + len(A), 'pictures', f.tell() / 1e6, 'MB')
