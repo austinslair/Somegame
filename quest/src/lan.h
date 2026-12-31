@@ -2,6 +2,7 @@
 #pragma once
 #include "door.h"
 #include "math.h"
+#include "meet.h"
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -23,8 +24,10 @@ struct Lan {
   void start(); void stop(); void pump(float now); void send(const Snap& s); void send(const std::vector<Moved>& m, float t); void send(const std::deque<Shot>& s, float t); int count() const { int n = 0; for (auto& p : pals) n += p.on && !p.wrong; return n; }
   // friends in other houses. A code is an address, a key and a check: 15 letters, none that look alike
   static constexpr int CODE = 15; static const char* const LETTERS; enum Way { SHUT, ASKING, OPEN, HARD, NOWAY }; Way way = SHUT; std::string code; int calls = 0; bool failed = false; void online(bool yes); bool call(const std::string& code); bool typo(const std::string& code) const; bool away(const Pal& p) const { return !homely(p.ip); }
+  // or a room: a short code you make up together, 3 to 8 letters and numbers, the same for everybody. meet.h finds who else has typed it
+  static constexpr int SHORT = 3, LONG = 8; static const char* const KEYS; std::string room; Meet meet; void setRoom(const std::string& r); bool lost() const { return way != SHUT && way != ASKING && !meet.heard && now0 - roomT > 20; }
   bool wifi() const { return mine != 0; } bool full = false, other = false; std::vector<int> came, went; ~Lan() { stop(); }      // other: somebody is there with another version of the game
 private:
-  struct Call { Door::At to; uint32_t key; float until, next; bool typed; }; std::vector<Call> dial; std::shared_ptr<Door> door; Door::At pub, ask[2], told[2]; uint32_t key = 0, doorAt = 0; float now0 = 0, doorT = 0, askT = -99; uint8_t tx[12] = {}; void setPub(Door::At a); bool answer(const uint8_t* b, int n, Door::At from); void add(Door::At to, uint32_t key, float secs, bool typed); static bool parse(const std::string& c, Door::At& a, uint32_t& key);
+  struct Call { Door::At to; uint32_t key; float until, next; bool typed; }; std::vector<Call> dial; std::shared_ptr<Door> door; Door::At pub, ask[2], told[2]; uint32_t key = 0, doorAt = 0, roomKey = 0; float roomT = 0; float now0 = 0, doorT = 0, askT = -99; uint8_t tx[12] = {}; void setPub(Door::At a); bool answer(const uint8_t* b, int n, Door::At from); void add(Door::At to, uint32_t key, float secs, bool typed); static bool parse(const std::string& c, Door::At& a, uint32_t& key);
   int fd = -1; uint32_t mine = 0, cast = 0; float helloT = -9, sweepT = -9, homeT = -99, otherT = -99; int sweepAt = 255, sweeps = 0; void hello(uint32_t ip, uint16_t port, int kind, uint32_t key = 0); void home(); void toAll(const uint8_t* b, int n); void read(const uint8_t* b, int n, uint32_t ip, uint16_t port, float now);
 };
