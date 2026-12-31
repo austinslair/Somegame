@@ -4,7 +4,7 @@
 constexpr float HARDEST = 130, LEAD = 1.6f;      // a web's hardest pull (m/s2), and how far winding may run ahead of you
 constexpr float G_ = 18.5f, R0 = .4f, HT = 1.78f, STEP = .65f, BR = .17f;
 void Player::place(V3 p) { pk.on = false; pk.run = pk.want = 0; pk.n = 0; unhold(0); unhold(1); offWire(); pos = safe = p; vel = {}; drop(); stuck = keep = false; }
-void Player::drop() { if (draw.on || pend.on) { if (pend.l) pend.l->who = nullptr; draw = {}; pend = {}; } sl.on = fl.on = false; for (auto& l : lines) { l.on = l.kept = l.going = false; l.by = -1; } }
+void Player::drop() { if (draw.on || pend.on) { if (pend.l) pend.l->who = nullptr; draw = {}; pend = {}; } thrum(); sl.on = fl.on = false; for (auto& l : lines) { l.on = l.kept = l.going = false; l.by = -1; } }
 void Player::tilt(V3 u, float L) {
   V3 o = bodyU, c0 = mid(); float d = (L - bodyL) / 2, y0 = reachOf(o.y); bool was = tilted(), turned = std::fabs(o.x - u.x) + std::fabs(o.y - u.y) + std::fabs(o.z - u.z) > 1e-5f; bodyL = L;
   if (!stuck) { pos.x += o.x * d; pos.z += o.z * d; if (!grounded) pos.y += y0 + o.y * d - reachOf(u.y); }
@@ -163,7 +163,7 @@ Perch Player::perch(V3 o, V3 d, const Perch& was) {
   return best;
 }
 void Player::zipTo(const Perch& q, int hand) {
-  if (fl.on) return; if (stuck) leave(vel + stick * 3); keep = false; letAll(); draw = {}; pend = {}; offWire(); wire = nullptr; sl.on = webbed.on = over.on = wr.on = false; for (int k = 0; k < 2; k++) { lines[k].kept = lines[k].going = false; if (lines[k].on && k != hand) letGo(k); } Line& l = lines[hand]; l.pts.clear(); l.p = l.a; l.by = -1; l.tail = 0; aimed.on = false;
+  if (fl.on) return; if (stuck) leave(vel + stick * 3); keep = false; letAll(); if (pend.l) pend.l->who = nullptr; draw = {}; pend = {}; offWire(); wire = nullptr; sl.on = webbed.on = over.on = wr.on = false; for (int k = 0; k < 2; k++) { lines[k].kept = lines[k].going = false; if (lines[k].on && k != hand) letGo(k); } Line& l = lines[hand]; l.pts.clear(); l.p = l.a; l.by = -1; l.tail = 0; aimed.on = false;
   zip = {}; zip.on = true; zip.to = q; zip.hand = hand;
 }
 void Player::zipEnd() { zip.on = false; wrT = .35f; if (lines[zip.hand].on) letGo(zip.hand); }
@@ -195,7 +195,7 @@ void Player::update(float dt, In& i) {
 }
 void Player::vr(float dt, In& i, bool W) {
   V3& v = vel; arm = i.arm; if (i.climbing) { v = mix(v, i.climb, climbing ? 1 : .3f); climbing = true; state = "climb"; grounded = false; air = 1; return move(dt); }
-  climbing = false; bool sw = swinging(); if (!grounded) sliding = false; if (over.on) { over.t -= dt; if (pos.y > over.top + .02f) { v.x = -over.n.x * 3.4f; v.z = -over.n.z * 3.4f; over.on = false; } else { v.x = -over.n.x * 1.5f; v.z = -over.n.z * 1.5f; if (over.t < 0) over.on = false; } }
+  climbing = false; whirl(dt); bool sw = swinging(); if (!grounded) sliding = false; if (over.on) { over.t -= dt; if (pos.y > over.top + .02f) { v.x = -over.n.x * 3.4f; v.z = -over.n.z * 3.4f; over.on = false; } else { v.x = -over.n.x * 1.5f; v.z = -over.n.z * 1.5f; if (over.t < 0) over.on = false; } }
   if (grounded && !i.jump && ((i.flip && (bodyU.y < .85f || i.slide)) || (i.palm && std::hypot(v.x, v.z) > (sliding ? 1.f : 2.5f)))) slide(dt, i, W);
   else if (grounded) { sliding = false; float s = std::hypot(v.x, v.z), k = 1 - std::exp(-dt * (s > 9 ? 1.5f : W ? 9 : 12)), go = stair > 0 ? 3.6f : 6.5f; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; state = W ? "run" : "idle"; if (i.jump) { v.y = 9.5f + (ride.c ? std::max(0.f, ride.l->v.y) * .9f : 0); grounded = false; emit("jump"); } }
   else if (i.glide && !sw && air > .22f) { air += dt; glide(dt, i, W); }
@@ -219,6 +219,12 @@ void Player::drawSling(float dt, In& i) {
 }
 void Player::sling(V3 d, float c, bool any) { float y = any ? clamp(d.y, -.96f, .96f) : clamp(d.y, .3f, .96f), h = std::max(std::hypot(d.x, d.z), 1e-3f), k = std::sqrt(1 - y * y) / h; sl.on = webbed.on = false; fl.on = true; fl.t = 0; fl.T = .14f + .12f * c; fl.d = {d.x * k, y, d.z * k}; fl.s = 15 + 41 * c; fl.c = c; for (auto& l : lines) { l.going = false; l.hauled = 0; } grounded = onG = false; pos.y += .06f; air = 0; emit("sling", c); }
 void Player::fling(float dt) { fl.t += dt; float u = std::min(1.f, fl.t / fl.T), s = fl.s * (.22f + .78f * u * u * (3 - 2 * u)); vel = fl.d * s; state = "air"; air += dt; if (shot.l) { V3 e = pos + shot.o - restAt(*shot.c, shot.u); if (dot(e, fl.d) < 0) shot.l->d = e; else thrum(); } for (auto& l : lines) if (l.on) { l.t += dt; l.tension = 90 * fl.c * (1 - u); l.stretch = fl.c * .5f * (1 - u); } move(dt); if (u < 1 && speed() > s * .4f && !grounded) return; fl.on = false; thrum(); for (int i = 0; i < 2; i++) if (lines[i].on) { lines[i].on = false; lines[i].by = -1; emit("snap", 0, i); } }
+// A web on the ring of a mast: the ring runs on rollers, so the web is always on your side of it, and once you are off the ground it keeps you going round
+void Player::whirl(float dt) {
+  for (auto& l : lines) { if (!l.on || !l.bond || l.body || l.cab) continue; if (l.ring == -2) { l.ring = -1; for (auto& r : city.rings) if (std::fabs(l.p.y - r.c.y) < .5f && std::hypot(l.p.x - r.c.x, l.p.z - r.c.z) < r.r + .35f) l.ring = &r - &city.rings[0]; } if (l.ring < 0) continue;
+    const auto& r = city.rings[l.ring]; V3 u{pos.x - r.c.x, 0, pos.z - r.c.z}; const float d = len(u); if (d < .4f) continue; u = u / d; l.p = r.c + u * r.r; l.n = u; if (!l.pts.empty()) { l.len = std::max(l.len, len(pos + V3{0, 1.2f, 0} - l.p)); l.max = std::max(l.max, l.len); l.pts.clear(); } l.a = l.p;
+    if (grounded || d < 1.2f) continue; const V3 t{-u.z, 0, u.x}; const float v = dot(vel, t), way = std::fabs(v) > .8f ? sgn(v) : 1; if (v * way < 15) vel += t * (way * std::min(7.f * dt, 15 - v * way)); return; }
+}
 void Player::spring(Line& l, int q, float h) {
   int w = l.by >= 0 ? l.by : q; if (!handOk[w]) return; V3 d3 = pos + handsO[w] - l.a; float d = std::max(len(d3), 1e-6f); V3 n = d3 / d; float ho = dot(handsV[w], n); l.pull = ho; float r = dot(vel, n); auto add = [&](float a) { vel += n * a; r += a; }; if (ho < .7f && l.t > .2f) l.armed = true; l.hauled = std::max(0.f, l.hauled - h);
   bool up = l.by >= 0 || l.cl > 0 || l.tail > .1f; if (!sl.on && l.armed && ho > (up ? 3.4f : onG ? 1.7f : 1.9f)) { l.hauled = .45f; float want = -std::min(6 + arm * 5, ho * arm); if (r > want) { add(std::max(-(onG ? 200 : 25 + arm * 12) * h, (want - r) * std::min(1.f, h * 10))); if (onG && vel.y > 1.2f) { onG = false; pos.y += .02f; } } }
@@ -246,7 +252,7 @@ void Player::move(float dt) {
   if (was && !grounded && tilted() && v.y <= .1f && !swinging()) { V3 c = mid(), at = p; p.y -= .06f; collide(was); whole(c, &at); if (!grounded) p.y = at.y; }
   if (was && !grounded && !tilted() && !stuck && !climbing && v.y <= .1f && (!swinging() || onG)) if (V3 o; under(o) >= 0) { float d = std::hypot(o.x, o.z); const bool leaving = d > .001f && v.x * o.x + v.z * o.z < -.3f * d; Hit g; if (leaving) g = city.ray({p.x, p.y + .3f, p.z}, {0, -1, 0}, .9f); if (!g) { grounded = true; v.y = 0; if (!leaving && d > .001f) { V3 c = o * std::min(1 - std::exp(-dt * 6), .6f * dt / d); City::As body(city, City::WALK); for (int e : {0, 2}) { V3 to = p; to[e] += c[e]; bool ok = true; city.query(to.x - rad, p.y + STEP, to.z - rad, to.x + rad, p.y + bodyL, to.z + rad, [&](int) { ok = false; }); if (ok) p = to; } } } }      // back over it, but never into something
   if (was && !grounded && !tilted() && v.y <= .1f && (!swinging() || onG)) if (Hit g = city.ray({p.x, p.y + .5f, p.z}, {0, -1, 0}, 1.1f)) { float d = p.y - g.p.y; if (d > .02f) step = std::max(-.3f, step - d); p.y = g.p.y; grounded = true; v.y = 0; }
-  balance(); if (grounded) { if (!was) { fell = -fall; emit("land", -fall); air = 0; } if (p.y > -1 && (safeT += dt) > 1) { safeT = 0; safe = p; } } if (p.y < sea - .6f) { emit("splash"); place(safe + V3{0, .1f, 0}); }
+  balance(); if (grounded) { if (!was) { fell = -fall; emit("land", -fall); air = 0; } if (p.y > -1 && !wire && !on && (safeT += dt) > 1) { safeT = 0; safe = p; } } if (p.y < sea - .6f) { emit("splash"); place(safe + V3{0, .1f, 0}); }
 }
 int Player::under(V3& off) {
   City::As body(city, City::WALK); const V3 p = pos; const float* b = city.cb; int best = -1; float m = 1e9f; off = {}; city.query(p.x - rad, p.y - .015f, p.z - rad, p.x + rad, p.y + .015f, p.z + rad, [&](int o) { if (std::fabs(b[o + 4] - p.y) > .012f) return; float x = clamp(p.x, b[o], b[o + 3]) - p.x, z = clamp(p.z, b[o + 2], b[o + 5]) - p.z, d = std::hypot(x, z); if (d >= m) return; m = d; best = o; });

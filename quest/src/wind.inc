@@ -33,6 +33,36 @@ a*=.34;
 a*=.42;
 #endif
 vec3 c=vec3(.85,.83,.78)*(uAmb*1.3+uSunCol*.22)+.012;vec4 o=outc(vec4(fine(tone(c)),1.));o.a=a;frag=o;})";
+// falling drops. uGone: how far they have come down, uBlow: how fast they go past you (w: how hard it rains), uRoof: how high the houses stand, two metres to a dot, uDry: how high the cover over your head is
+const char* const RAINV = R"(in vec3 position;in mat4 instanceMatrix;uniform vec3 uCam;uniform vec3 uGone;uniform vec4 uBlow;uniform float uDry;uniform highp sampler2D uRoof;out highp vec2 vQ;flat out mediump vec4 vF;)" LAMPS R"(
+#ifdef MANY
+const vec3 B=vec3(54.,28.,54.);
+#else
+const vec3 B=vec3(13.5,14.,13.5);
+#endif
+void main(){vec4 s=instanceMatrix[3];vec3 d=uBlow.xyz;float v=length(d);d/=max(v,.01);vec3 o=uCam+vec3(0.,1.,0.)*(B.y*.18),P=o+mod(s.xyz*B+uGone-o,B)-B*.5,e=abs(P-o)/(B*.5);float k=step(s.w,uBlow.w)*(1.-smoothstep(.75,1.,max(e.x,max(e.y,e.z))));
+if(P.y<texelFetch(uRoof,ivec2((P.xz-vec2(-1000.,-1264.))*.5),0).r*510.||(P.y<uDry&&length(P.xz-uCam.xz)<2.6))k=0.;
+float L=
+#ifdef MANY
+min(v*.030,.9);
+#else
+min(v*.017,.6);
+#endif
+vec3 c=P+d*(position.x*L),V=c-cameraPosition;float D=length(V);vec3 u=cross(d,V/D);u/=max(length(u),.05);c+=u*(position.y*(.0011+D*.00062));vQ=position.xy;
+#ifdef MANY
+k*=smoothstep(5.,9.,D);
+#else
+k*=smoothstep(.35,1.1,D);
+#endif
+vF=vec4(uAmb*1.25+uHor*.35+uSunCol*.10+lamplit(P,glow(P,vec3(0.,.7,0.)))*1.1,k);gl_Position=k<.01?vec4(2.,2.,2.,1.):projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
+const char* const RAINF = R"(in highp vec2 vQ;flat in mediump vec4 vF;void main(){mediump float a=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y)*vF.w*.52;vec4 o=outc(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
+// where a drop comes down: a small crown of water that rises and falls. instanceMatrix[3]: where, and when it came
+const char* const SPLASHV = R"(in vec3 position;in mat4 instanceMatrix;uniform float uTime;uniform vec4 uBlow;out highp vec2 vQ;flat out mediump vec4 vF;)" LAMPS R"(
+void main(){vec4 s=instanceMatrix[3];float t=(uTime-s.w)/.20,h=fract(s.x*7.31+s.z*3.17);vec3 V=s.xyz-cameraPosition;float D=length(V);vec3 r=normalize(vec3(-V.z,1e-4,V.x));float R=(.018+.030*h)*(.45+.75*t);vec3 c=s.xyz+r*(position.x*R)+vec3(0.,1.,0.)*((position.y*.5+.5)*R*1.5+.004);vQ=position.xy;
+vF=vec4(uAmb*1.35+uHor*.35+lamplit(s.xyz,glow(s.xyz,vec3(0.,.8,0.)))*.9,t<0.||t>1.?-1.:t);gl_Position=vF.w<0.?vec4(2.,2.,2.,1.):projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
+const char* const SPLASHF = R"(in highp vec2 vQ;flat in mediump vec4 vF;void main(){highp float x=vQ.x,y=vQ.y*.5+.5,t=vF.w,up=3.2*t*(1.-t);
+highp float edge=up*(.45+.55*x*x)*(.80+.20*sin(x*17.+vF.x*90.)),body=smoothstep(.10,.0,abs(y-edge*.75))*smoothstep(1.,.8,abs(x)),foot=smoothstep(.16,.0,y)*(1.-x*x)*.8,dots=0.;for(int i=0;i<3;i++){highp float a=float(i)*.62-.62;dots+=smoothstep(.11,.04,length(vec2(x-a*(.4+.9*t),(y-up*(1.05-.25*abs(a)))*.8)));}
+mediump float a=min(1.,body*.55+foot+dots*.8)*(1.-t)*.62;if(a<.01)discard;vec4 o=outc(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
 // leaves that go round one another. uWhirl: where, and how much of it there is
 const char* const WHIRLV = R"(in vec3 position;in vec3 normal;in mat4 instanceMatrix;uniform mat3 uRV;uniform vec3 uRC;uniform vec4 uWhirl;uniform float uTime;out highp vec3 vP;out highp vec3 vA;out vec3 vN;out vec2 vQ;flat out vec3 vC;
 void main(){vec4 s=instanceMatrix[3];float t=uTime,y=fract(s.x+t*(.10+.10*s.y)),r=(.35+1.15*y)*(.6+.8*s.z),f=t*(5.2-2.2*y)*(.8+.4*s.y)+s.w*6.283;vec3 P=uWhirl.xyz+vec3(cos(f)*r,.05+2.6*y*uWhirl.w,sin(f)*r);float a=t*(3.+3.*s.w)+s.x*30.,b=t*(2.+2.*s.y)+s.w*50.;vec3 X=vec3(cos(a),sin(a)*sin(b),sin(a)*cos(b)),Y=vec3(0.,cos(b),-sin(b));Y=normalize(Y-X*dot(X,Y));float k=uWhirl.w*smoothstep(0.,.08,y)*smoothstep(1.,.8,y);
@@ -93,7 +123,7 @@ static Shape_ pigeon() {
 template <class P, class K> void airy(World& w, vector<uint8_t>& geo, P& prog, K& keep) {
   auto grid = [&](int a, int b, float half) { vector<V3> v; vector<uint16_t> ix; for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++) { v.push_back({((float)i / a * 2 - 1) * half, ((float)j / b * 2 - 1) * half, 0}); v.push_back(Z1); } for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { const int o = j * (a + 1) + i; for (int q : {0, 1, a + 2, 0, a + 2, a + 1}) ix.push_back(o + q); } const int n = v.size() * 12, vo = keep(geo, v.data(), n), io = keep(geo, ix.data(), ix.size() * 2); Geo G{'H', io, (int)ix.size(), (int)v.size() / 2}; G.a = {{0, 3, 'f', 24, vo, n, 0}, {1, 3, 'f', 24, vo + 12, n, 0}}; w.geos.push_back(G); return (int)w.geos.size() - 1; };
   auto one = [&](const char* tag, int m, int g, bool clear, float a = 0) { if (clear) { Mat& M = w.mats[m]; M.transp = 1; M.depthW = 0; } Obj o{}; o.tag = tag; o.mat = m; o.geo = g; o.order = clear ? 0 : 1; o.inst = 2; o.ic = -1; o.whole = true; o.num = {a}; w.objs.push_back(o); };
-  const int flat1 = grid(1, 1, 1); one("steam", prog("", STEAMV, STEAMF, 2), flat1, true); one("streak", prog("#define LONG\n", STREAKV, STREAKF, 2), grid(14, 1, 1), true, 0); one("streak", prog("", STREAKV, STREAKF, 2), flat1, true, 1); one("whirl", prog("", WHIRLV, LEAFF, 2), flat1, false); one("wash", prog("", WASHV, WASHF, 2), grid(8, 6, .5f), false);
+  const int flat1 = grid(1, 1, 1); one("steam", prog("", STEAMV, STEAMF, 2), flat1, true); one("streak", prog("#define LONG\n", STREAKV, STREAKF, 2), grid(14, 1, 1), true, 0); one("streak", prog("", STREAKV, STREAKF, 2), flat1, true, 1); one("rain", prog("", RAINV, RAINF, 2), flat1, true, 0); one("rain", prog("#define MANY\n", RAINV, RAINF, 2), flat1, true, 1); one("splash", prog("", SPLASHV, SPLASHF, 2), flat1, true); one("whirl", prog("", WHIRLV, LEAFF, 2), flat1, false); one("wash", prog("", WASHV, WASHF, 2), grid(8, 6, .5f), false);
   { const Shape_ s = pigeon(); const int Z = sizeof(U), n = s.v.size() * Z, vo = keep(geo, s.v.data(), n), io = keep(geo, s.ix.data(), s.ix.size() * 2); LOG("pigeon: %zu triangles", s.ix.size() / 3); Geo G{'H', io, (int)s.ix.size(), (int)s.v.size()}; G.a = {{0, 3, 'f', Z, vo, n, 0}, {1, 3, 'f', Z, vo + 12, n, 0}, {9, 4, 'f', Z, vo + 24, n, 0}, {10, 4, 'f', Z, vo + 40, n, 0}}; w.geos.push_back(G); one("dove", prog("", DOVEV, DOVEF, 2), w.geos.size() - 1, false); }
   { const Shape_ s = panes_(); const int Z = sizeof(U), n = s.v.size() * Z, vo = keep(geo, s.v.data(), n), io = keep(geo, s.ix.data(), s.ix.size() * 2); Geo G{'H', io, (int)s.ix.size(), (int)s.v.size()}; G.rad = 3.2f; G.a = {{0, 3, 'f', Z, vo, n, 0}, {1, 3, 'f', Z, vo + 12, n, 0}, {10, 4, 'f', Z, vo + 40, n, 0}}; w.geos.push_back(G); one("panes", prog("", PANEV, PANEF, 2), w.geos.size() - 1, true); }
 }
@@ -104,6 +134,11 @@ void Street::windy(World& w, City& c, V3 eye, V3 going, float dt) {
   if (len(eye - steamed) > 5) { steamed = eye; vector<std::pair<float, const Put*>> near; for (auto& p : puts) if (p.k == GRATE || p.k == WORKS) if (const float d = len(p.p - eye); d < 75) near.push_back({d, &p}); std::sort(near.begin(), near.end()); M.clear(); for (size_t i = 0; i < near.size() && i < 4; i++) { const Put& p = *near[i].second; const bool x = std::fabs(std::cos(p.a)) > .5f, up = p.k == WORKS; const float sd = fract(p.p.x * .317f + p.p.z * .193f); const int n = i < 2 ? 15 : 8; for (int k = 0; k < n; k++) put({up ? .25f : x ? 2.6f : 0.f, 0, up ? .25f : x ? 0.f : 2.6f, (k + .3f * sd) / n + sd, 0, 1, 0, .65f + .35f * sd, 0, 0, 1, 0, p.p.x, p.p.y + (up ? 2.85f : 0), p.p.z, fract(sd * 9 + k * .377f)}); } w.instances(*steam, M.data(), M.size() / 16); steam->on = !M.empty(); }
   // streaks: the long ones in a gust, the short ones when enough air goes past you
   const V3 rel = air - going; const float gust = clamp((A[2] - .42f) * 2.6f, 0, 1), v = len(rel); if (!streak[0]->count) for (int l = 0; l < 2; l++) { M.clear(); for (int k = 0; k < (l ? 44 : 9); k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*streak[l], M.data(), M.size() / 16); } streak[0]->on = gust > .02f; streak[1]->on = v > 3.2f; for (Obj* o : {streak[0], streak[1]}) if (o->on) { w.mats[o->mat].set("uGone", {blown.x, blown.y, blown.z}); w.mats[o->mat].set("uBlow", {rel.x, rel.y, rel.z, gust}); }
+  // rain: two boxes of drops round you, a close one and a wide one, and a crown of water wherever one comes down near you
+  { const float r = w.g.uRain; for (Obj* o : drops) o->on = r > .02f; splash->on = r > .02f; if (r > .02f) { const V3 v = W * (1.2f + 4.5f * A[2]) - Y1 * 8.6f, rel = v - going; fell += v * dt; for (float V3::* c : {&V3::x, &V3::y, &V3::z}) fell.*c = std::fmod(fell.*c, c == &V3::y ? 28.f : 54.f);
+      if (!drops[0]->count) for (int l = 0; l < 2; l++) { M.clear(); for (int k = 0; k < (l ? 1500 : 620); k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*drops[l], M.data(), M.size() / 16); }
+      for (Obj* o : drops) { Mat& m = w.mats[o->mat]; m.set("uGone", {fell.x, fell.y, fell.z}); m.set("uBlow", {rel.x, rel.y, rel.z, r}); m.set("uDry", {dry}); }
+      static const int MOST = 150; if (hit.size() < MOST * 16) { hit.assign(MOST * 16, 0); for (int k = 0; k < MOST; k++) hit[k * 16] = hit[k * 16 + 5] = hit[k * 16 + 10] = 1, hit[k * 16 + 15] = -9; } wantHit += r * dt * 620; int n = std::min(12, (int)wantHit); wantHit = std::min(wantHit - n, 1.f); while (n-- > 0) { const float a = rnd() * 6.283f, R = .7f + 7 * std::sqrt(rnd()); V3 p = eye + going * .12f + V3{std::cos(a) * R, 0, std::sin(a) * R}; if (!c.isLand(p.x, p.z)) continue; p.y = c.floorBelow(p.x, eye.y + 9, p.z); if (eye.y - p.y > 9 || p.y > eye.y + 1) continue; float* m = &hit[(size_t)(nextHit = (nextHit + 1) % MOST) * 16]; m[12] = p.x; m[13] = p.y; m[14] = p.z; m[15] = w.g.uTime; } w.instances(*splash, hit.data(), MOST); } }
   // now and then leaves go round and round on the ground, for a few seconds, and wander off with the wind
   if ((whirlT -= dt) < 0) { whirlT = 1.5f; if (whirlK <= 0 && eye.y < 14 && A[2] > .28f) { const float a = rnd() * 6.283f, r = 5 + 9 * rnd(); V3 p = eye + V3{std::cos(a) * r, 0, std::sin(a) * r}; if (c.isLand(p.x, p.z)) { p.y = c.floorBelow(p.x, eye.y - .8f, p.z); if (p.y > eye.y - 4.5f && c.clear(p.x - 1.1f, p.y + .1f, p.z - 1.1f, p.x + 1.1f, p.y + 1.8f, p.z + 1.1f)) whirlP = p, whirlK = 8.5f, whirlT = 5 + 8 * rnd(); } } }
   whirl->on = whirlK > 0; if (whirlK > 0) { whirlK -= dt; const V3 to = whirlP + (W * .55f + X * (std::sin(w.g.uTime * .9f) * .5f)) * dt; if (c.clear(to.x - .9f, to.y + .25f, to.z - .9f, to.x + .9f, to.y + 1.2f, to.z + .9f)) whirlP = to; if (!whirl->count) { M.clear(); for (int k = 0; k < 20; k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*whirl, M.data(), 20); } w.mats[whirl->mat].set("uWhirl", {whirlP.x, whirlP.y, whirlP.z, clamp(std::min(whirlK * .5f, (8.5f - whirlK) * .7f), 0, 1)}); }

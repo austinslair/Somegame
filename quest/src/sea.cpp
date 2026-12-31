@@ -11,7 +11,7 @@ W(.80,.60,27.,.115,5.1)W(.96,-.28,15.,.075,4.0)W(.35,.94,9.3,.050,3.2)W(.99,.14,
 P.y+=y;vP=P;vD=s;vS=(uLight[1]*vec4(P+vec3(0.,.3,0.),1.)).xyz*.5+.5;vA=uRV*(P-uRC);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(P-cameraPosition),1.);})";
 static const char* const SEAF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler2D uShore;uniform mediump sampler2D uWave;uniform vec4 uAir;in highp vec3 vP;in highp vec3 vA;in highp vec3 vS;in highp vec2 vD;)" LAMPS R"(
 highp vec2 on(highp vec2 p){return vec2((p.x+1000.)/3744.,(p.y+1264.)/4064.);}
-void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,S=uSun,SC=uSunCol;highp vec2 p=vP.xz;mediump float gust=uAir.z,night=1.-smoothstep(.30,1.2,SC.r),dusk=S.y<.4?1.:0.;
+void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,S=uSun,SC=uSunCol;highp vec2 p=vP.xz;mediump float gust=uAir.z,night=uNight,dusk=S.y<.4?1.:0.;
 highp vec4 m=texture(uShore,on(p));highp float d=m.r*32.-4.;
 // ripples in three sizes, each running its own way
 mediump vec4 a=texture(uWave,p/41.+uTime*vec2(-.031,-.019)),b=texture(uWave,vec2(p.x*.83+p.y*.56,p.y*.83-p.x*.56)/14.3+uTime*vec2(-.052,.021)),e=texture(uWave,vec2(p.x*.42-p.y*.91,p.y*.42+p.x*.91)/4.1+uTime*vec2(.060,-.105));

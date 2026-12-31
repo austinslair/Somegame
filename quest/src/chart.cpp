@@ -49,6 +49,7 @@ void pin(Ink& k, P2 c, float r, Col q) { disc(k, {c.x, c.y + r * 1.9f}, r, q); f
 const V3 HOME{110.6f, 0, 117.4f};
 }
 void Game::chartStart() {
+  arcade.load();
   const auto t0 = std::chrono::steady_clock::now(); chart.bake(proto); LOG("map: %.0f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); chart.spots = {{HOME, "Home"}, {{House::CX, 0, House::CZ}, "The Halloran"}, {{-135, 0, 334}, "Times Square"}, {proto.wheel.o, "Ferris wheel"}};
 }
 // The map on the phone: a finger pushes it about, the round buttons bring it nearer or back to you, and a tap marks a spot
@@ -59,6 +60,12 @@ void Game::chartStep(float dt) {
   taps.clear(); if (back) app = 0; c.span += (c.spanTo - c.span) * (1 - std::exp(-dt * 12)); if (c.follow) c.mid += (V3{p.pos.x, 0, p.pos.z} - c.mid) * (len(c.mid - V3{p.pos.x, 0, p.pos.z}) > 600 ? 1.f : 1 - std::exp(-dt * 10)); c.mid.x = clamp(c.mid.x, Map::X0, Map::X0 + Map::W); c.mid.z = clamp(c.mid.z, Map::Z0, Map::Z0 + Map::H);
   if (phoneBy < 0 || (frame & 1 && appT > .5f)) return;
   chartPaint({c.mid, p.pos, q * in.q * V3{0, 0, -1}, c.span, L, -1, c.follow, c.hasGoal, c.goal, c.goalN}, 0);
+}
+// The games: a finger plays them, and they wait while the phone is in its pocket
+void Game::arcadeStep(float dt) {
+  if (app < 3) return; const int g = app - 3; bool back = false; for (auto& t : taps) { if (t.kind <= 3) arcade.touch(g, t.kind, t.x * Chart::W, t.y * Chart::H); back |= t.kind == 4; } taps.clear(); if (phoneBy < 0 || back) arcade.rest(g); if (back) app = 0; if (phoneBy < 0) return;
+  arcade.step(g, dt); for (auto& s : arcade.say) snd.play(s.n, s.vol * .8f, 0, s.rate); arcade.say.clear(); if (arcade.buzz > 0) { hap(1 - phoneBy, arcade.buzz * .6f, 14); arcade.buzz = 0; }
+  if (appT < .3f || !chart.ready()) return; Ink k; k.flat = true; arcade.paint(g, k); chart.paint(k, 0, chart.page); w.forget();
 }
 void Game::chartPaint(const Chart::See& v, GLuint to) {
   Chart& c = chart; if (!c.ready()) return; if (!to) to = c.page; const int L = v.lie; Ink k; k.flat = true; const float W = Chart::wide(L), H = Chart::high(L), s = v.scale(); auto at = [&](V3 q) { return P2{W / 2 + (q.x - v.mid.x) * s, -(H / 2 + (q.z - v.mid.z) * s)}; }; auto in = [&](P2 q, float m) { return q.x > -m && q.x < W + m && q.y < m && q.y > -H - m; }; auto word = [&](const char* t, float x, float y, float h, Col q, float a = .5f) { const size_t n = k.v.size(); k.text(t, x, y, h, {.03f, .05f, .08f, q.a * .85f}, a); for (size_t i = n; i < k.v.size(); i += 10) k.v[i + 3] = 6; k.text(t, x, y, h, q, a); };

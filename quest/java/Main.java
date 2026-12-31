@@ -12,6 +12,11 @@ public final class Main extends NativeActivity {
   public void pageShow(int how) { web.show(how); }
   public String pageSong(float[] f) { return web.song(f); }
   public void pageTurn(int d) { web.turn(d); }
-  @Override protected void onPause() { super.onPause(); web.awake(false); }
-  @Override protected void onResume() { super.onResume(); web.awake(true); }
+  private android.net.wifi.WifiManager.WifiLock quick; private android.net.wifi.WifiManager.MulticastLock calls;      // no naps of the Wi-Fi while playing, and calls to everybody on it are heard
+  @Override protected void onPause() { super.onPause(); web.awake(false); if (quick != null) { quick.release(); calls.release(); } }
+  @Override protected void onResume() {
+    super.onResume(); web.awake(true);
+    if (quick == null) { android.net.wifi.WifiManager m = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE); if (m == null) return; quick = m.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "longline"); calls = m.createMulticastLock("longline"); quick.setReferenceCounted(false); calls.setReferenceCounted(false); }
+    quick.acquire(); calls.acquire();
+  }
 }

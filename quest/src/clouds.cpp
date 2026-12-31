@@ -57,7 +57,7 @@ mediump vec2 deck(vec3 d){d/=abs(d.x)+abs(d.z)+max(d.y,.0005);vec2 p=vec2(d.x+d.
 const char* const THROUGH = R"(
 mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){
 #ifndef CLOSE
-float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*(d*2.2e-7+.00012));c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
+float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*(d*2.2e-7+.00012+uRain*.0013));c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
 #endif
 #ifndef LOW
 if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));
@@ -82,7 +82,7 @@ void Clouds::start(World& w) {
   glBindFramebuffer(GL_FRAMEBUFFER, was); w.named["uVeil"] = veil[0]; w.named["uDeck"] = sky; ok = fine && most >= 8; if (!ok) LOG("clouds: not on this chip"); w.forget();
 }
 void Clouds::bind(World& w, GLuint p) {
-  glUseProgram(p); auto at = [&](const char* n) { return glGetUniformLocation(p, n); }; glUniform1i(at("uVol"), 0); glUniform1i(at("uDet"), 1); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_3D, det); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_3D, vol); float t = w.g.uTime; glUniform4f(at("uW"), std::fmod(t * 2, 5 * SIZE), std::fmod(t * .9f, 5 * SIZE), std::fmod(t * .006f, 1.f), cover); glUniform3f(at("uSun"), w.g.uSun.x, w.g.uSun.y, w.g.uSun.z); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glBindVertexArray(none);
+  glUseProgram(p); auto at = [&](const char* n) { return glGetUniformLocation(p, n); }; glUniform1i(at("uVol"), 0); glUniform1i(at("uDet"), 1); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_3D, det); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_3D, vol); float t = w.g.uTime; glUniform4f(at("uW"), std::fmod(t * 2, 5 * SIZE), std::fmod(t * .9f, 5 * SIZE), std::fmod(t * .006f, 1.f), cover + (OVER - cover) * rain); glUniform3f(at("uSun"), w.g.uSun.x, w.g.uSun.y, w.g.uSun.z); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glBindVertexArray(none);
 }
 void Clouds::air(World& w, const float* R, V3 C, float tx, float ty, int part, int parts) {      // one strip of it after the other
   if (!ok) return; glBindFramebuffer(GL_FRAMEBUFFER, veilFb[back]); glViewport(0, 0, RES, RES); glEnable(GL_SCISSOR_TEST); glScissor(0, RES * part / parts, RES, RES * (part + 1) / parts - RES * part / parts); bool last = part == parts - 1;

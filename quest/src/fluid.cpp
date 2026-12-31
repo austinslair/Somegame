@@ -33,8 +33,8 @@ void Game::showVial(Obj& o, V3 at, Q4 q1, float f) {      // the web in it lies 
 }
 // a free hand at your left thigh takes a cartridge out of the holder: the fullest there is
 void Game::hipTake(int h, bool Gr, bool grip) {
-  auto& B = brew; HandS& H = hs[h]; B.hipNear[h] = false; if (!B.on || calib || panels || H.climb || H.hold || H.own || H.fix || H.haul >= 0 || p.lines[h].on || onPhone(h) || !H.fresh || H.used || guns[1 - h].tug) return; int best = -1; const V3 a = seen(h) + H.worn * V3{0, -.03f, -.03f}, m = (B.hipAt[1] + B.hipAt[2]) * .5f; if (len(a - m) > .115f) return; for (int k = 0; k < 4; k++) if (hang4[k] >= 0 && (best < 0 || hang4[k] > hang4[best] + .02f)) best = k; if (best < 0) return;
-  static bool was[2]; B.hipNear[h] = true; if (!grip && !was[h]) hap(h, .15f, 18); was[h] = !grip; if (!Gr) return; Vial* v = nullptr; for (auto& q : B.v) if (!q.b->alive) { v = &q; break; } if (!v) for (auto& q : B.v) if (!q.b->held && q.seat < 0 && (!v || q.lie > v->lie)) v = &q; if (!v) return;
+  auto& B = brew; HandS& H = hs[h]; const bool near1 = B.hipNear[h]; B.hipNear[h] = false; if (!B.on || calib || panels || H.climb || H.hold || H.own || H.fix || H.haul >= 0 || p.lines[h].on || onPhone(h) || !H.fresh || H.used || guns[1 - h].tug) return; int best = -1; const V3 a = seen(h) + H.worn * V3{0, -.03f, -.03f}, m = (B.hipAt[1] + B.hipAt[2]) * .5f; if (len(a - m) > .115f) return; for (int k = 0; k < 4; k++) if (hang4[k] >= 0 && (best < 0 || hang4[k] > hang4[best] + .02f)) best = k; if (best < 0) return;
+  B.hipNear[h] = true; if (!grip && !near1) hap(h, .15f, 18); if (!Gr) return; Vial* v = nullptr; for (auto& q : B.v) if (!q.b->alive) { v = &q; break; } if (!v) for (auto& q : B.v) if (!q.b->held && q.seat < 0 && (!v || q.lie > v->lie)) v = &q; if (!v) return;
   Body* b = wake(*v, B.hipAt[best], B.hipQ[best]); v->f = hang4[best]; hang4[best] = -1; b->held = v->held = true; H.hold = b; H.heldB = nullptr; H.used = true; two.on = false; hap(h, .6f, 40); snd.play("unclick", .45f, -.2f, 1.2f); snd.play("tap", .25f, -.2f, 1.3f); saveFluid();
 }
 void Game::brewStep(float dt) {
