@@ -340,17 +340,20 @@ mediump vec2 w=texture(uOpen,vec3(vG.xy,(vW*9.+.5+clamp(vG.z,0.,8.))/45.)).rg;me
 mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;mediump vec3 gl=mix(bou*.8,sky(vec3(r.x,abs(r.y),r.z)),smoothstep(-.05,.12,r.y))*(o*(.03+.42*fr));
 #if KIND==1
 gl*=1.-.92*turf;      // grass and sand do not shine
+#if GROUND==0
+if(n.y>.5){gl+=sky(vec3(r.x,abs(r.y),r.z))*(gloss*(.035+.40*fr)*o);if(D<26.&&high!=0.){highp vec3 X=dFdx(vP),Y=dFdy(vP);highp float a_=dFdx(high),b_=dFdy(high),k_=X.x*Y.z-X.z*Y.x;if(abs(k_)>1e-9){mediump vec2 g_=clamp(vec2(a_*Y.z-b_*X.z,b_*X.x-a_*Y.x)/k_*.0035,-.6,.6)*smoothstep(26.,12.,D);n=normalize(n-vec3(g_.x,0.,g_.y));nl=max(dot(n,S),0.);s=hemi(n);r=reflect(v,n);r.y=abs(r.y);}}}      // every stone has a bright side and a dark one
+#endif
 #endif
 c=c*(s*((.16+1.32*o)*low)+SC*(vec3(1.,.93,.84)*(b*.85*low)+nl*sh)+lamps(vP,n))+gl;if(sh>0.){mediump float sp=max(dot(r,S),0.);sp*=sp;sp*=sp;sp*=sp;sp*=sp;sp*=sh*(.10+.9*fr);
 #if KIND==1
-sp*=1.-.95*turf;
+sp*=1.-.95*turf;sp*=1.+3.*gloss;
 #endif
 c+=SC*sp;}
 #if KIND==1
 if(GROUND==2&&vC.y>5.5&&vC.y<6.5&&vP.y<-1.5){mediump float k=smoothstep(-3.0,-3.7,vP.y);c+=sky(vec3(r.x,abs(r.y),r.z))*(k*(.05+.5*fr)*o);}      // wet sand
 if(n.y>.5&&SC.r<1.2&&fr>.004){      // the streets are damp at night: every lamp and every screen lies in them, drawn out towards you 
 const mediump float wet=.85;highp vec2 q=r.xz/max(r.y,.035);highp float L=length(q)*8.;q*=min(1.,70./max(L,.1));mediump vec3 e=lamplit(vP,(glow(vec3(vP.x+q.x*5.,vP.y,vP.z+q.y*5.),n)+glow(vec3(vP.x+q.x*8.,vP.y,vP.z+q.y*8.),n)+glow(vec3(vP.x+q.x*12.,vP.y,vP.z+q.y*12.),n))*.6667);
-c+=(e*(.10*(.03+1.25*fr))+sky(vec3(r.x,abs(r.y),r.z))*(.13*fr*o))*wet*damp(vP.xz,vC);}
+c+=(e*(.10*(.03+1.25*fr)+gloss*(.055+.30*fr))+sky(vec3(r.x,abs(r.y),r.z))*(.13*fr*o))*wet*damp(vP.xz,vC);}
 #endif
 }
 frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
