@@ -102,7 +102,8 @@ if(CLOSEBY&&sh>.001&&sh<.999)sh=.5*sh+.25*(texture(uDepth,vS+vec3(-a,a*.333,0.))
 #endif
 }nl*=self;
 mediump vec2 w=texture(uOpen,vec3((vP.x+vF.x*5.+1000.)/3744.,(vP.z+vF.z*5.+1264.)/4064.,(vK.w*9.+.5+clamp((vP.y+vF.y*5.-1.5)/16.,0.,8.))/45.)).rg;mediump float o=w.x,b2=w.y,low=n.y>.5?1.:mix(.72,1.,smoothstep(0.,3.5,vP.y));mediump vec3 r=reflect(v,n),s=hemi(n);mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;
-mediump vec3 li=(s*((.20+1.32*o)*low)+SC*vec3(1.,.93,.84)*(b2*.85*low))*ao+SC*(nl*sh)+lamps(vP,n)*ao;mediump vec3 lit=c*li+mix(uBounce*.8,uAmb,.5)*(o*.05*fr*(1.-g));
+mediump float day_=1.-uNight;c=mix(c,max(mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.10),0.)*mix(vec3(.98),vec3(.50),c),day_*(1.-g));ao=mix(ao,ao*ao,day_*.5);low*=mix(1.,.90+.10*smoothstep(0.,42.,vP.y),day_);      /* by day: fuller colours, deeper joints, and streets that are darker than the towers over them */
+mediump vec3 li=(s*((mix(.20,.62,day_)+1.42*o)*low)+SC*vec3(1.,.92,.82)*(b2*1.5*low))*ao+SC*(nl*sh*mix(1.,.74,day_))+lamps(vP,n)*ao;mediump vec3 lit=c*li+mix(uBounce*.8,uAmb,.5)*(o*.05*fr*(1.-g));
 if(g>.02){
 #ifdef FAR
 mediump vec3 rr=reflect(v,normalize(vN+vec3(vN.z,0.,-vN.x)*((h.x-.5)*.009)+vec3(0.,(h.z-.5)*.009,0.)));

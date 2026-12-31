@@ -1,4 +1,5 @@
 #include "map.h"
+#include "hills.h"
 using std::vector; constexpr float AVE = 90, STR = 75, AV2 = 120, ST2 = 68, BX = 1350, CX0 = -438, CX1 = -192, CZ0 = -890.7f, CZ1 = -159.3f;      // CX0..: the grass of the big park
 const vector<Map::Span>& Map::spans() {
   static const V3 grey{.33f, .31f, .27f}, red{.40f, .17f, .13f}, blue{.16f, .24f, .34f}, tan{.42f, .33f, .22f}, green{.17f, .27f, .22f};
@@ -19,7 +20,7 @@ bool Map::shore(int land, float z, float& w, float& e) { auto& S = shores()[land
 static bool fits(int land, float x0, float x1, float z0, float z1, float room) { for (int k = 0; k <= 8; k++) { float w, e; if (!Map::shore(land, mix(z0 + .01f, z1 - .01f, k / 8.f), w, e) || x0 - room < w || x1 + room > e) return false; } for (auto& s : Map::spans()) if (std::fabs(s.z - (z0 + z1) / 2) < (z1 - z0) / 2 + 6 && x1 > s.up0 - 8 && x0 < s.down1 + 8) return false; return true; }
 bool Map::city(int i, int j) { if (first(i, j)) return true; if (i < -10 || i > 14 || j < -17 || j > 33) return false; const float x = i * AVE, z = j * STR; return i > 10 ? j > 20 && fits(BROOKLYN, x, x + AVE - 60, z, z + STR, 42) : fits(MANHATTAN, x, x + AVE, z, z + STR, 42); }
 bool Map::boro(int m, int k) { if (m < 0 || m > 7 || k < -14 || k > 38) return false; const float x = BX + m * AV2, z = k * ST2; if (k == 38) return m > 0 && m < 5; return fits(BROOKLYN, x, x + AV2, z, z + ST2, 30) && !(k == 9 && m < 5); }
-float Map::path(float x, float z) { auto off = [](float v, float g) { return std::fabs(v / g - std::floor(v / g) - .5f) * g; }; return std::min(off(x + 9 * std::sin(z * .045f), 64), off(z + 7 * std::sin(x * .05f), 83)); }
+float Map::path(float x, float z) { if (Hills::in(x, z)) return Hills::path(x, z) + 2.3f; auto off = [](float v, float g) { return std::fabs(v / g - std::floor(v / g) - .5f) * g; }; return std::min(off(x + 9 * std::sin(z * .045f), 64), off(z + 7 * std::sin(x * .05f), 83)); }
 void Map::build() {
   lands.clear(); for (int q = 0; q < (int)shores().size(); q++) { Land L; L.shore = shores()[q]; L.x0 = 1e9f; L.x1 = -1e9f; for (auto& s : L.shore) L.x0 = std::min(L.x0, s[1]), L.x1 = std::max(L.x1, s[2]); const float lo = L.shore[0][0], hi = L.shore.back()[0]; const bool grid = q == MANHATTAN || q == BROOKLYN, two = q == BROOKLYN || q == CONEY;
     // wherever anything changes from north to south, a new strip

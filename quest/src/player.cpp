@@ -283,7 +283,7 @@ void Player::collide(bool was) {
       if (mx < mz) { float w = l < r ? -1 : 1; p.x += out(px, w, mx); if (v.x * w < 0) v.x = 0; } else { float w = f < k ? -1 : 1; p.z += out(pz, w, mz); if (v.z * w < 0) v.z = 0; } if (up > 1.2f) wallT = .12f; }); if (!hit) break; }
   if (!stuck && !tilted() && !climbing && v.y <= .5f && !(swinging() && !was) && (was || std::hypot(v.x, v.z) < 11)) if (V3 off; true) if (float t = city.poleTop(p, was ? .15f : .3f, was ? .12f : .0f, &off, &rod, &rodS); t > -1e8f && !(t < p.y - .001f && [&] { V3 q; return under(q) >= 0; }())) { p.y = t; if (std::hypot(v.x, v.z) < 1.6f) p += off * (1 - std::exp(-subH * 9));      // your feet find the middle
       if (v.y < 0) v.y = 0; grounded = true; }
-  stand(was); line(); if (p.y < 0 && p.y > -2.5f && city.isLand(p.x, p.z)) { p.y = 0; if (v.y < 0) v.y = 0; grounded = true; }
+  stand(was); line(); if (const float g = Hills::at(p.x, p.z); ((p.y < g && p.y > g - 2.5f) || (g > 0 && was && v.y <= .5f && p.y < g + .30f && !tilted() && !climbing && !stuck && !on && !wire && !grounded)) && city.isLand(p.x, p.z)) { p.y = g; if (v.y < 0) v.y = 0; grounded = true; }
 }
 
 // ---- webs strung between things: under your feet, or in your hands
