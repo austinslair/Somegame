@@ -10,6 +10,7 @@ void bar6(Shape_& s, V3 a, V3 b, int lay, float k, int skip = 0, float ao = 1, f
 void ashlar(Shape_& s, V3 a, V3 b, float c, int lay, float k, float u0, int skip = 0) {
   for (int x = 0; x < 3; x++) for (int e = 0; e < 2; e++) { if (skip >> (x * 2 + e) & 1) continue; const int j = (x + 1) % 3, m = (x + 2) % 3; V3 P[4], n; n[x] = e ? 1 : -1; for (int q = 0; q < 4; q++) P[q][x] = e ? b[x] : a[x], P[q][j] = q == 1 || q == 2 ? b[j] - c : a[j] + c, P[q][m] = q > 1 ? b[m] - c : a[m] + c; leaf4(s, P[0], P[1], P[2], P[3], n, lay, k, 1, u0);
     if (e) continue; for (int f = 0; f < 4; f++) { const float sj = f & 1 ? 1 : -1, sm = f & 2 ? 1 : -1; if (skip >> (j * 2 + (f & 1)) & 1 || skip >> (m * 2 + (f >> 1)) & 1) continue; V3 A, B; A[j] = f & 1 ? b[j] : a[j]; A[m] = f & 2 ? b[m] - c : a[m] + c; B[j] = f & 1 ? b[j] - c : a[j] + c; B[m] = f & 2 ? b[m] : a[m]; V3 A1 = A, B1 = B; A[x] = B[x] = a[x] + c; A1[x] = B1[x] = b[x] - c; V3 o; o[j] = sj; o[m] = sm; leaf4(s, A, A1, B1, B, o, lay, k, 1, u0); } }
+  for (int e = 0; e < 8; e++) { if (skip >> (e & 1) & 1 || skip >> (2 + (e >> 1 & 1)) & 1 || skip >> (4 + (e >> 2)) & 1) continue; const V3 q{e & 1 ? b.x : a.x, e & 2 ? b.y : a.y, e & 4 ? b.z : a.z}, n{e & 1 ? 1.f : -1.f, e & 2 ? 1.f : -1.f, e & 4 ? 1.f : -1.f}; const V3 x = q - V3{0, n.y, n.z} * c, y = q - V3{n.x, 0, n.z} * c, z = q - V3{n.x, n.y, 0} * c; leaf4(s, x, y, z, z, n, lay, k, 1, u0); }
 }
 // turned round the upright through c, the picture in metres round it as well
 struct Turn { float r, y; }; void drum(Shape_& s, V3 c, const vector<Turn>& P, int n, int lay, float k, float ao = 1, float from = 0, float to = 2 * PI) {
@@ -39,6 +40,10 @@ c*=(.66+.44*big+.26*mid)*mix(1.,.62,smoothstep(.50,.72,run)*(1.-abs(N.y))*.8);c=
 #endif
 if(m==4||m==5){      // small panes in lead, none of them quite flat
 highp vec2 g=vec2(vU.x+vU.y*.62,vU.x-vU.y*.62)*6.2,i=floor(g),f=abs(fract(g)-.5);highp float w=max(fwidth(g.x),fwidth(g.y));mediump float lead=smoothstep(.435-w,.465,max(f.x,f.y))*smoothstep(1.2,.3,w);mediump vec2 h=fract(sin(vec2(dot(i,vec2(12.99,78.23)),dot(i,vec2(39.35,11.13))))*437.5)-.5;n=normalize(N+T*(h.x*.07)+vec3(0.,h.y*.07,0.));c=mix(vec3(.010,.012,.014)+.010*abs(h.x),vec3(.035,.035,.036),lead);ro=mix(.06,.6,lead);glass=1.-lead;ao=vU.w;}
+#ifdef UNDER
+if(L==6||L==7||L==12){highp vec2 w=abs(N.y)>.5?vP.xz:vec2(dot(vP.xz,abs(N.zx)),vP.y);mediump float big=texture(uWall,vec3(w/9.1,7.)).b,mid=texture(uWall,vec3(w/2.3+.4,7.)).a,run=texture(uWall,vec3(w.x/1.3,w.y/9.,7.)).a;c*=.74+.30*big+.20*mid;if(L==6)c*=mix(vec3(1.),vec3(.70,.62,.48),smoothstep(.52,.75,run)*.45);if(L==7){mediump float wear=smoothstep(.45,.7,big*.6+mid*.4);c*=mix(.86,1.10,wear);ro=mix(ro,ro*.72,wear);}}      // no two metres of it are alike
+if(m==7){mediump float br=texture(uWall,vec3(vU.x*.25,vU.y*9.,7.)).a;c=vec3(.40,.41,.42)*(.80+.40*br);ro=.26+.16*br;n=normalize(N+T*((br-.5)*.06));}      // brushed steel
+#endif
 if(m==6){frag=outc(vec4(fine(tone(vec3(3.1,2.95,2.55))),1.));return;}
 mediump vec3 r=reflect(v,n);mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;mediump vec3 F=mix(vec3(.04),c,me);F+=(max(vec3(1.-ro),F)-F)*fr;
 #ifdef UNDER
@@ -51,7 +56,7 @@ if(r.y>.02&&ly_>vP.y+.02){highp float s=(ly_-vP.y)/r.y,X=vP.x+263.+r.x*s-(k==0?5
 if(vP.y>-5.){      // the hole in the ground: the sky over it, and the sun if it finds the way
 highp float s_=z_>0.?1.:-1.;highp vec2 o=vec2(x_*s_,z_*s_);mediump float open_=smoothstep(-5.,.6,vP.y)*smoothstep(38.,42.,o.y);E+=hemi(n)*(open_*open_*1.1);if(vP.y>.6)E+=hemi(n)*.35;mediump float nl=max(dot(n,S),0.);if(nl>.01){highp vec2 h=vP.xz+S.xz*(max(1.-vP.y,0.)/max(S.y,.1));h=vec2((h.x+263.)*s_,(h.y-zc)*s_);if(vP.y>.98||(h.x>5.85&&h.x<8.15&&h.y>39.8&&h.y<46.4))E+=SC*(nl*texture(uDepth,vS));}if(vP.y>.5)E+=lamps(vP,n);}
 if(m==11){mediump float g=.5+.5*abs(dot(n,v));frag=outc(vec4(fine(tone(mix(vec3(.10,.34,.17)*(E+.2),vec3(.35,1.5,.62),uNight)*g)),1.));return;}
-c=c*(1.-me)*E*ao+F*(G*(me>0.?1.:.8)+E*(me*.55+.25)*ao);frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
+c=c*(1.-me)*E*ao+F*(G*(me>0.?1.:.8)+E*(me*.55+.25)*ao);mediump vec3 room=mix(vec3(.10,.098,.09),vec3(.40,.385,.34),smoothstep(-.35,.45,r.y))*(.35+.65*in_);if(me>0.)c+=F*room*ao*.9;frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
 #else
 mediump vec2 ob=texture(uOpen,vG).rg;mediump float o=ob.x,sh=0.,nl=max(dot(n,S),0.)*step(0.,dot(N,S)+.05);
 #ifdef IVY_

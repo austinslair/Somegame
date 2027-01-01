@@ -27,7 +27,7 @@ struct Street {
   static constexpr float RINGH = 8.9f, RINGR = 1.25f;      // the ring of the mast you whirl round: how high, how wide
   static constexpr float SHORE = 1244, SIDE = 376, UP0 = 552, UP1 = 702, DOWN0 = 1182, DOWN1 = 1332, DECK = 18, HALF = 80, TRUSS = 10.2f;      // of the first bridge, along x: the bank, where the road climbs and comes down again, how high it runs; half of what one tower carries, and how far to the side its walls of steel stand
   static constexpr float ESCX = 2.45f, ESCZ = 1.10f, ESC0 = .54f;      // a fire escape: half as wide as this, how far out, how high its first landing is above the two storeys it belongs to
-  void parkland(World& w); Obj* fly = nullptr;
+  void parkland(World& w); Obj* fly = nullptr; void shoot(World& w); Obj* crowd[4] = {}; bool shot = false;      // far.inc: the trees a good way off
   float dry = -99;      // how high the roof over your head is; far below you when there is none
   static float top(float x) { return 11 + 31 * std::pow(std::max(0.f, 1 - x / HALF), 1.7f); }      // how high the steel stands above the road, x metres from a tower
   static float road(float x, float z = 0) { const auto* s = Map::span(x, z); return s ? s->road(x) : 0; }

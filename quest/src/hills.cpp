@@ -22,7 +22,7 @@ static float bare_(float x, float z) {      // the land before paths are laid an
   { const float k = 1 - smooth(5, 34, std::hypot(x - NEEDLE.x, z - NEEDLE.z)); h = mix(h, NEEDLE.y, k); } { const float k = 1 - smooth(15, 30, std::hypot(x - STAGE.x, z - STAGE.z + 3)); h = mix(h, STAGE.y, k); } { const float k = 1 - smooth(4, 14, std::hypot(x - GAZEBO.x, z - GAZEBO.z)); h = mix(h, GAZEBO.y, k); }
   h = mix(std::min(h, 4.0f), h, smooth(8, 30, std::fabs(z + 749)));      // the elevated line crosses here: a valley under it
   { V3 q; const float d = to(stream, x, z, &q); if (d < 24) h = mix(q.y - .35f, h, d < 1.3f ? 0 : smooth(1.0f, 15, d)); }
-  const float w = water(x, z); if (w < 26) { if (w <= 0) h = WATER - .28f - .32f * clamp(-w / 5, 0, 1); else h = mix(WATER + .10f + .05f * w, std::max(h, WATER + .8f), smooth(1.5f, 24, w)); }
+  const float w = water(x, z); if (w < 26) { if (w <= 0) h = WATER - .07f - .55f * clamp(-w / 6, 0, 1); else h = mix(WATER - .07f + .05f * w, std::max(h, WATER + .8f), smooth(2.0f, 24, w)); }
   for (int k = 0; k < 4; k++) { float a, b; gate(k, a, b); h = mix(h, GATE - .05f, 1 - smooth(8, 26, std::hypot(x - a, z - b))); }
   return h * smooth(1.5f, 21, e) + .05f;
 }
