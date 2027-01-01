@@ -1,4 +1,4 @@
-// The phone. Built once when the game starts, out of the same parts as the web shooters. Its holster is on the belt (tech.h)
+// The phone. Built once when the game starts, out of the same parts as the web shooters. Its holster is on the belt (belt.h)
 #pragma once
 #include "shooter.h"
 struct Phone { static constexpr float W = .0355f, L = .0730f, T = .0040f, SW = .0326f, SL = .0701f, TOP = .055f, BAR = .042f, KEYS = .37f, STRIP = .045f; };      // half as wide, half as long, half as thick; half the glass that shows a picture; what the phone keeps for itself at the top and the bottom of it; how much of the screen the keyboard takes, and of that the line with what you have typed (java/Web.java knows these two too)
