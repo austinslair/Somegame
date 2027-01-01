@@ -29,7 +29,7 @@ struct Globals {
   V3 uSun; float uTime; V3 uSunCol; float uLit; V3 uTop; float uFog; V3 uHor; float uCloud; V3 uAmb; float uStars; V3 uBounce; float uRain; V3 uCam; float uSea; V3 uGlow; float uMist;
   float uClT[2]; float uClK, uShK; float uNight, uExp, uPLn, uIndoors;      // uIndoors: 1 in a room, 0 in the open
   float uHaze[4];      // how thick the air is, how fast it thins out above the streets, how far round the traffic lights are
-  float uDk[4], uRV[12]; V3 uRC; float pad_; float uRT[4];      // where the picture of the air was taken from, and which of the skies are mixed
+  float uDk[4], uRV[12]; V3 uRC; float uPave = 99;      /* the finest dot the picture of the streets has */ float uRT[4];      // where the picture of the air was taken from, and which of the skies are mixed
 };
 struct Eyes { M4 proj[2], view[2]; float cam[2][4]; };
 // What the eyes can see: the edges of both views, and a few big walls near by that hide whatever stands behind them

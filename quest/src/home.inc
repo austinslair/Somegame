@@ -114,9 +114,9 @@ mediump vec3 c=t.rgb*mix(P.rgb,vec3(1.),b.a);mediump vec2 q=b.xy*2.-1.;mediump v
 mediump float dark=uNight,on=uSun.y<.4?.62:mix(.34,1.,dark);mediump vec3 S=vL,WARM=vec3(1.,.66,.35)*(on*2.3);
 const mediump vec3 W_=vec3(0.,.36,.93);mediump float bend=(.60+.40*dot(n,W_))/(.60+.40*dot(N,W_)),up=(.72+.28*n.y)/(.72+.28*N.y);
 mediump vec3 sky_=(mix(uBounce,uAmb,.62)*1.30+uHor*.16)+uSunCol*vec3(1.,.90,.76)*.09,E=sky_*(day*bend*(.35+.65*b.z)*1.9)+WARM*(lk*up);
-if(k==5){frag=outc(vec4(fine(tone(mix(vec3(.62,.55,.42),vec3(3.6,2.35,1.15),on)*(.55+.45*abs(dot(n,v))))),1.));return;}
-if(k==4){mediump float g=1.+dot(v,N);g*=g;g*=g;g*=g;frag=outc(vec4(fine(tone(t.rgb*mix(1.5,.95,dark)+.006+sky_*day*(.03+.4*g))),1.));return;}
-if(k==3){c=c*E*.8+c*vec3(1.,.70,.40)*(on*(1.05+.35*abs(dot(N,v))));frag=outc(vec4(fine(tone(c)),1.));return;}
+if(k==5){frag=(vec4(fine(tone(mix(vec3(.62,.55,.42),vec3(3.6,2.35,1.15),on)*(.55+.45*abs(dot(n,v))))),1.));return;}
+if(k==4){mediump float g=1.+dot(v,N);g*=g;g*=g;g*=g;frag=(vec4(fine(tone(t.rgb*mix(1.5,.95,dark)+.006+sky_*day*(.03+.4*g))),1.));return;}
+if(k==3){c=c*E*.8+c*vec3(1.,.70,.40)*(on*(1.05+.35*abs(dot(N,v))));frag=(vec4(fine(tone(c)),1.));return;}
 mediump float nl=max(dot(n,S),0.)*step(0.,dot(N,S));if(nl>.004){highp vec3 at=vS;
 if(vP.z<4.3){highp float a=S.z>.05?(4.36-vP.z)/S.z:0.,b=(4.02-vP.y)/max(S.y,.05),w=.004+.0048*a,g=0.;highp vec2 h=vP.xy+S.xy*a,k=S.xy/max(S.z,.05)*.15;
 if(a>0.){g=hole(h-k,h+k,vec4(-5.4,0.,1.,2.9),w);if(h.x<-3.8||h.x>-.6)g*=bars(h-vec2(h.x<-2.?-5.4:-.6,0.),vec2(.8,.725),w);g+=hole(h-k,h+k,vec4(2.5,1.15,4.9,2.65),w)*bars(h-vec2(2.5,1.15),vec2(.6,.75),w);}
@@ -126,9 +126,9 @@ if(nl>.002){const highp float a=1./4096.;nl*=.5*(texture(uDepth,at+vec3(a,a*.333
 // what shines shows the windows and the room
 mediump vec3 r=reflect(v,n),F0=mix(vec3(.04),c,me);mediump float fr=1.-clamp(-dot(v,n),0.,1.);fr=fr*fr;fr=fr*fr*fr;mediump vec3 F=F0+(max(vec3(1.-ro),F0)-F0)*fr;highp float z=max(r.z,.02),m=(4.3-vP.z)/z;highp vec2 h=vP.xy+r.xy*m;mediump float w=.03+ro*ro*1.6*min(m,9.),g=smoothstep(-w,w,h.x+5.4)*smoothstep(-w,w,1.-h.x)*smoothstep(-w,w,h.y)*smoothstep(-w,w,2.9-h.y)*smoothstep(.02,.10,r.z)*step(vP.z,4.3)*smoothstep(.02,.16,day);
 mediump vec3 view=mix(uBounce*.9,mix(uHor,uTop,.35),smoothstep(-.02,.30,r.y)),R=mix((sky_*day+WARM*lk)*mix(.55,.9,r.y*.5+.5),view*1.15,g);if(vP.z>4.4)R=view*day;mediump vec3 H=normalize(S-v);mediump float nh=max(dot(n,H),0.),A=max(ro*ro,.02),dd=nh*nh*(A*A-1.)+1.;
-c=c*(1.-me)*E+R*F*b.z+uSunCol*F*(nl*min(A*A/(12.56*dd*dd*mix(.35,1.,A)),8.));frag=outc(vec4(fine(tone(c)),1.));})";
+c=c*(1.-me)*E+R*F*b.z+uSunCol*F*(nl*min(A*A/(12.56*dd*dd*mix(.35,1.,A)),8.));frag=(vec4(fine(tone(c)),1.));})";
 const char* const GF_ = R"(in highp vec3 vS;in highp vec3 vP;in highp vec3 vV;in vec3 vN;in vec4 vT;in highp vec4 vU;flat in vec3 vL;
-void main(){mediump vec3 v=normalize(vV),n=normalize(vN);if(dot(v,n)>0.)n=-n;mediump vec3 r=reflect(v,n);mediump float f=1.-max(-dot(v,n),0.);f*=f;f*=f*f;bool in_=dot(n,vP)<0.;mediump vec3 e=in_?vec3(1.,.66,.35)*.05*(uNight>.5?1.:.3)+uAmb*.10:mix(uBounce*.8,mix(uHor,uTop,smoothstep(0.,.5,r.y)),smoothstep(-.03,.06,r.y));mediump float s=max(dot(r,vL),0.);s*=s;s*=s;s*=s;s*=s;s*=s;s*=s;s*=s;mediump float a=.06+.70*f;frag=outc(vec4(tone(e),1.));frag.a=clamp(a+(in_?0.:s),0.,1.);frag.rgb=mix(frag.rgb,vec3(1.),in_?0.:s*.8);})";
+void main(){mediump vec3 v=normalize(vV),n=normalize(vN);if(dot(v,n)>0.)n=-n;mediump vec3 r=reflect(v,n);mediump float f=1.-max(-dot(v,n),0.);f*=f;f*=f*f;bool in_=dot(n,vP)<0.;mediump vec3 e=in_?vec3(1.,.66,.35)*.05*(uNight>.5?1.:.3)+uAmb*.10:mix(uBounce*.8,mix(uHor,uTop,smoothstep(0.,.5,r.y)),smoothstep(-.03,.06,r.y));mediump float s=max(dot(r,vL),0.);s*=s;s*=s;s*=s;s*=s;s*=s;s*=s;s*=s;mediump float a=.06+.70*f;frag=(vec4(tone(e),1.));frag.a=clamp(a+(in_?0.:s),0.,1.);frag.rgb=mix(frag.rgb,vec3(1.),in_?0.:s*.8);})";
 #ifndef __ANDROID__
 // Works the light out, on a computer: rays from every corner into the room, twice round
 void bakeHome(const char* file) {

@@ -12,7 +12,7 @@ const char* const FARF = R"(uniform mediump sampler2DArray uFar1,uFar2;in highp 
 void main(){mediump vec4 t=texture(uFar1,vQ);if(t.a<.42)discard;mediump vec4 b=texture(uFar2,vQ);highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,S=uSun,SC=uSunCol;mediump vec2 q=b.xy*2.-1.;mediump vec3 n=normalize(vR*q.x+vU*q.y+vW*sqrt(max(1.-dot(q,q),.05)));t.rgb*=t.rgb;
 mediump float ao=b.z,l=dot(n,S),sh=vL.x,o=vL.y,nl=max(l*.62+.38,0.),th=pow(max(dot(v,S),0.),3.)*.9+max(-l,0.)*.35;
 mediump vec3 c;if(b.a>.5){c=mix(vec3(dot(t.rgb,vec3(.33))),t.rgb,vI.r>1.6?0.:.86)*vI*vec3(.68,.67,.64);c=c*(hemi(n)*((1.02+1.95*o)*(.26+.74*ao))+SC*(nl*sh*(.35+.65*ao))+lamps(vP,vec3(0.,.6,0.))*ao)+c*vec3(.66,.80,.24)*SC*((th*sh*.8+(.46+.30*th)*(1.-uRain))*(.4+.6*ao));}
-else c=t.rgb*(hemi(n)*((.26+1.24*o)*ao)+SC*(max(l,0.)*sh)+lamps(vP,n)*ao);frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+else c=t.rgb*(hemi(n)*((.26+1.24*o)*ao)+SC*(max(l,0.)*sh)+lamps(vP,n)*ao);frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 struct Crown { float half = 1, mid = 1; };
 static Crown crownOf(int i) { const int k = FKIND[i]; V3 lo{1e9f, 1e9f, 1e9f}, hi = lo * -1.f; for (const Shape_& s : {make(k, 1), tree(1, green(k)).green}) for (auto& v : s.v) for (int e = 0; e < 3; e++) lo[e] = std::min(lo[e], v.p[e]), hi[e] = std::max(hi[e], v.p[e]); Crown c; c.mid = (lo.y + hi.y) / 2; c.half = std::hypot(std::max({std::fabs(lo.x), std::fabs(hi.x), std::fabs(lo.z), std::fabs(hi.z)}) * .92f, (hi.y - lo.y) / 2 * .62f); c.half = std::max({c.half, (hi.y - lo.y) / 2 * 1.02f, std::fabs(lo.x), std::fabs(hi.x), std::fabs(lo.z), std::fabs(hi.z)}) * 1.02f; return c; }
 void Street::shoot(World& w) {      // takes the pictures

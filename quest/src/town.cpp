@@ -49,8 +49,8 @@ mediump float trade(highp float x,highp float s){return floor(mod(floor(x)*3.+di
 #ifndef FAR
 )" ROOMIN R"(
 #endif
-mediump vec3 around(mediump vec3 r,highp float D){float a=r.x/(abs(r.x)+abs(r.z)+1e-3);a=(r.z>0.?1.-a:a-1.)*13.04;float i=floor(a),j=fract(a),h=.08+.32*fract(i*i*.3713+i*.137+.41),h2=.08+.32*fract((i+1.)*(i+1.)*.3713+(i+1.)*.137+.41);h=mix(h,h2,smoothstep(.95,1.,j));mediump vec3 s=sky(vec3(r.x,max(r.y,0.),r.z));if(r.y>.02&&D<130.){mediump vec2 dk=deck(r);s=misted(s,r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y)*smoothstep(130.,80.,D)));}      // no clouds in panes too far away to show them
-s=mix(vec3(dot(s,vec3(.25,.6,.15))),s,.74);mediump vec3 b=mix(uBounce*.6+uAmb*.14,s*.40+uBounce*.16,.62);return mix(b,s,smoothstep(h-.006,h+.006,r.y));}
+// what a pane mirrors: the sky, its clouds and a row of houses, from a picture of it that Proto::mirror() keeps. No clouds in panes too far away to show them
+uniform mediump sampler3D uRound;mediump vec3 around(mediump vec3 r,highp float D){highp float a=r.x/(abs(r.x)+abs(r.z)+1e-3);return texture(uRound,vec3((r.z>0.?1.-a:a-1.)*.25+.5,max(r.y,0.),.25+.5*smoothstep(80.,130.,D))).rgb;}
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,n=vN,S=uSun,SC=uSunCol;int k=int(vK.x+.5);
 // what this program paints: SIDES the walls and their windows, else what lies flat, and houses of nothing but brick. PARTS: what stands out of a wall close to you
 #ifdef SIDES
@@ -125,28 +125,50 @@ highp float px=length(vec2(dFdx(vU.x),dFdy(vU.x)))*6.4;mediump float lit_=max(da
 rm=mix(rm,c*(li*.8+warm*(pow_*(.75+.5*up2))),cloth)+vec3(.006)*li;gl=mix(rm*((1.-F)*mix(.50,1.,max(dark,dusk)))*(k==3?vec3(.72,.86,.90):k==4?vec3(.86,.72,.52):vec3(.90,.94,.93))+e*F+SC*(sp*sp*sh*self*2.5),gl+mean*(1.-fr),away);}else
 #endif
 gl+=mean*(1.-fr);}lit=mix(lit,gl,g);}
-frag=outc(vec4(fine(tone(through(lit,v,D,vP.y,uRV*(vP-uRC)))),1.));})";
+frag=(vec4(fine(tone(through(lit,v,D,vP.y,uRV*(vP-uRC)))),1.));})";
 }
 // asphalt, lanes, crossings, kerbs, flagstones. p: where on the ground. The square in the middle is all flagstones
 extern const char* const STREET; const char* const STREET = R"(
 // K.y: what the ground is (Map::TOWN ..), K.z: of the road to a bridge its middle, of grass whether paths run across it
 // GROUND: which program this is. 0 the streets of Manhattan, 1 those of the boroughs, 2 everything else. Each knows only its own, which is much less work for the chip
+#if GROUND==3
+// 3: whatever lies level, looked up in the picture that src/paving.cpp keeps of it with the three others. l: between which two of its squares, by how large a dot of the headset is there and how far off it is
+uniform mediump sampler2DArray uWall,uPaveA,uPaveB;uniform vec4 uOwn[5];
+mediump float turf=0.,gloss=0.,pool=0.;highp vec2 lean=vec2(0.);
+mediump float damp(highp vec2 p,highp vec3 K){return 1.-turf;}
+mediump vec3 ground(highp vec2 p,highp float D,highp vec3 K){highp vec2 dx=dFdx(p),dy=dFdy(p),e=abs(p-cameraPosition.xz);highp float xx=dot(dx,dx),yy=dot(dy,dy);highp vec2 far=(xx>yy?dx:dy)*.27;      // a dot of the headset covers a long thin piece of street: it is read at two places along that, each half as long, and so stays sharp across it
+highp float j=log2(max(max(e.x,e.y),.01)/1.9024)+1.,i=floor(j),l=clamp(max(log2(max(sqrt(max(max(xx,yy)*.17,min(xx,yy)*.7)),uPave)/.00205),i+smoothstep(.75,1.,j-i)),0.,9.999),k=floor(l);mediump float w=l-k;highp vec2 u=p*(exp2(-k)/4.1984);
+if(l<4.){mediump vec4 b=texture(uPaveB,vec3(u,k)),b2=k<3.?texture(uPaveB,vec3(u*.5,k+1.)):vec4(.50196,.50196,0.,0.);b=mix(b,b2,w);lean=(b.xy-.50196)*(.65*smoothstep(26.,12.,D));if(b.z>.01){      // a hole: how deep it is there, and so which part of it you look at
+highp vec3 V=vec3(p.x,0.,p.y)-cameraPosition;highp vec2 sl=V.xz/max(-V.y,.25);sl*=min(1.,3.5/max(length(sl),.01))*.1;highp vec2 o=sl*b.z;for(int n=0;n<2;n++)o=sl*texture(uPaveB,vec3((p+o)*(exp2(-k)/4.1984),k)).z;u=(p+o)*(exp2(-k)/4.1984);}}
+far*=exp2(-k)/4.1984;mediump vec4 c=mix(texture(uPaveA,vec3(u-far,k))+texture(uPaveA,vec3(u+far,k)),texture(uPaveA,vec3((u-far)*.5,k+1.))+texture(uPaveA,vec3((u+far)*.5,k+1.)),w)*.5;turf=max(1.-c.a*1.99219,0.);gloss=max(c.a*1.99219-1.,0.);c.rgb*=c.rgb;
+if(uRain>.01&&K.y<.5){highp vec2 S=vec2(90.,75.),q=p/S,id=floor(q),a=abs(fract(q)-.5)*S,k_=vec2(37.4,32.2);if(max(abs(id.x),abs(id.y))<6.)for(int n=0;n<5;n++)if(distance(id,uOwn[n].xy)<.5)k_=uOwn[n].zw;a-=k_;highp float kerb=max(a.x,a.y);if(kerb>0.&&(abs(p.x)>78.||abs(p.y)>66.)){mediump float blot=texture(uWall,vec3(p/47.,7.)).b,blo2=texture(uWall,vec3(p/9.3,7.)).a,blo3=texture(uWall,vec3(vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.9+.37,7.)).b;
+pool=smoothstep(.55,.66,blo2*.55+blo3*.20+blot*.30-.34*smoothstep(.15,1.5,kerb))*uRain;c.rgb*=1.-.45*pool;gloss=max(gloss,pool);lean*=1.-pool;}}      // in the gutter, on wet nights, a puddle
+return c.rgb;}
+#else
 mediump float damp(highp vec2 p,highp vec3 K){if(GROUND==0)return 1.;if(K.y>5.5)return 0.;if(K.y<1.5||K.y>2.5)return 1.;highp float kz=floor(p.y/68.+.5),az=abs(p.y-kz*68.),kx=floor((p.x-1350.)/120.+.5),r=max(4.5-abs(p.x-1350.-kx*120.),p.x>1350.?(abs(kz)<.5||abs(kz-21.)<.5?7.:4.5)-az:-99.);return smoothstep(-4.2,-3.8,r);}      // not on the lawns
 uniform mediump sampler2DArray uWall;uniform vec4 uOwn[5];
 mediump float ln(highp float d,highp float w,highp float f){return (1.-smoothstep(w-f*.7,w+f*.7,abs(d)))*min(1.,2.*w/max(f,1e-4));}
 uniform mediump sampler2DArray uYard;
-mediump float turf=0.,gloss=0.,high=0.;      // turf: 1 where grass or sand lies: it does not shine. gloss: how smooth the road is there (sealed cracks, wheel tracks, iron, water), high: how far a stone stands up
+mediump float turf=0.,gloss=0.,high=0.,pit=0.;      // turf: 1 where grass or sand lies: it does not shine. gloss: how smooth the road is there (sealed cracks, wheel tracks, iron, water), high: how far a stone stands up
 mediump vec3 tarmac(highp vec2 p,highp float f){highp vec3 q=vec3(p/2.3,4.);mediump vec3 t=texture(uWall,q).rgb;mediump float m=dot(textureLod(uWall,q,max(6.,log2(f*445.))).rgb,vec3(.333));return t*mix(1.,.096/max(m,.03),.8);}      // the picture without its clouds
 mediump float grit(highp vec2 p,highp vec2 pr,highp float f){mediump float s1=1.-smoothstep(.0035,.010,f),s2=1.-smoothstep(.009,.026,f);      // the stones themselves, a centimetre and three across, some pale and some dark
 highp vec2 a1=pr/.012,a2=p/.031;highp float h1=fract(sin(dot(mod(floor(a1),911.),vec2(12.9898,78.233)))*43758.5),h2=fract(sin(dot(mod(floor(a2),853.),vec2(39.346,11.135)))*43758.5);highp vec2 u1=fract(a1)-.5,u2=fract(a2)-.5+(h2-.5)*.4;mediump float r1=smoothstep(.55,.25,length(u1)),r2=smoothstep(.42,.22,length(u2));return 1.+s1*r1*(h1>.80?.55:h1<.25?-.34:.05)+s2*r2*(h2>.90?.38:h2<.10?-.26:0.);}
 // a hole in the road: its middle and size from the dice of its cell, a broken edge, sides you look down on, gravel at the bottom and in some of them water. p: where, K: how far from the kerb. Changes the colour, gloss and high
 void pothole(highp vec2 p,highp float D,highp float f,highp float kerb,inout mediump vec3 c,mediump float stone){if(D>70.)return;highp vec2 g=floor(p/12.5);highp vec4 o=fract(sin(vec4(dot(g,vec2(127.1,311.7)),dot(g,vec2(269.5,183.3)),dot(g,vec2(419.2,371.9)),dot(g,vec2(97.3,157.1))))*43758.5);if(o.x<.62)return;
-highp vec2 m=(g+.18+.64*o.yz)*12.5,u=p-m;if(dot(u,u)>4.4)return;highp vec3 V=vec3(p.x,0.,p.y)-cameraPosition;highp vec2 sl=V.xz/max(-V.y,.25);sl*=min(1.,3.5/max(length(sl),.01));mediump float ang=o.w*6.28,big=.42+.40*fract(o.w*7.7);highp vec2 ax=vec2(cos(ang),sin(ang));highp vec2 q=u;highp float d=0.,h=0.;
+highp vec2 m=(g+.18+.64*o.yz)*12.5,u=p-m;if(dot(u,u)>4.4)return;highp vec3 V=vec3(p.x,0.,p.y)-cameraPosition;highp vec2 sl=V.xz/max(-V.y,.25);sl*=min(1.,3.5/max(length(sl),.01));
+#ifdef PAINT
+sl=vec2(0.);      // from above you look straight down into it
+#endif
+mediump float ang=o.w*6.28,big=.42+.40*fract(o.w*7.7);highp vec2 ax=vec2(cos(ang),sin(ang));highp vec2 q=u;highp float d=0.,h=0.;
 #define RIM(z) (length(vec2(dot(z,ax),dot(z,vec2(-ax.y,ax.x))*1.35))-big-.34*(texture(uWall,vec3((z+m)/1.9,7.)).a-.5)-.13*(texture(uWall,vec3((z+m)/.47,7.)).b-.5))
 for(int i=0;i<4;i++){d=RIM(q);h=.085*smoothstep(.01,-.13,d);q=u+sl*h;}highp float top=RIM(u),side=max(top,.45-kerb);if(side>.5)return;mediump float in_=smoothstep(f*.7,-f*.7,side),deep=smoothstep(.0,.085,h);
 mediump float crack=(1.-smoothstep(.006,.02+f,abs(texture(uWall,vec3((u+m)/.83,7.)).a-.5)*.35))*smoothstep(.42,.02,top)*(1.-in_);c*=1.-.6*crack;c=mix(c,c*1.35+.012,smoothstep(.10,.0,abs(top-.03))*(1.-in_)*.6);      // round it the tar is crazed, and its edge has broken away
 mediump vec3 t=texture(uWall,vec3((q+m)/.62,4.)).rgb;mediump float y=dot(t,vec3(.333)),k=smoothstep(.02,.16,y);mediump vec3 floor_=mix(vec3(.060,.052,.043),vec3(.20,.185,.165),k)*(.55+.6*texture(uWall,vec3((q+m)/2.3,7.)).b),wall_=vec3(.030,.030,.031)*(.5+1.1*stone),b=mix(wall_,floor_,smoothstep(.45,.85,deep));b*=mix(1.,.50,smoothstep(.0,.35,deep)*(1.-smoothstep(-.05,-.30,d)));
-bool wet=fract(o.w*3.3)>.52;mediump float w=wet?smoothstep(.060,.072,h):0.;b=mix(b,b*.30+vec3(.004,.005,.006),w);c=mix(c,b,in_);gloss=mix(gloss,mix(.02,1.,w),in_);high=mix(high,(1.-w)*((y-.10)*6.-h*150.),in_);}
+bool wet=fract(o.w*3.3)>.52;mediump float w=wet?smoothstep(.060,.072,h):0.;b=mix(b,b*.30+vec3(.004,.005,.006),w);c=mix(c,b,in_);gloss=mix(gloss,mix(.02,1.,w),in_);high=mix(high,(1.-w)*((y-.10)*6.-h*150.),in_);
+#ifdef PAINT
+pit=h*in_;
+#endif
+}
 mediump vec3 queens(highp vec2 p,highp float D,highp vec3 K){highp vec2 f2=fwidth(p);highp float f=max(max(f2.x,f2.y),.002);mediump float blot=texture(uWall,vec3(p/47.,7.)).b,blo2=texture(uWall,vec3(p/9.3,7.)).a;mediump vec3 tar=tarmac(p,f),slab=texture(uWall,vec3(p/3.05,5.)).rgb;highp vec3 lq=vec3(p/1.45,22.);highp float ll=max(6.,log2(f*706.));mediump vec3 lawn=texture(uYard,lq).rgb;{mediump vec3 mean=vec3(.040,.0885,.013);lawn=mix(lawn*mean/max(textureLod(uYard,lq,ll).rgb,vec3(.004)),mean,smoothstep(7.,32.,D));}lawn=mix(vec3(dot(lawn,vec3(.3,.6,.1))),lawn,.78)*vec3(.80,.80,.78)*(.80+.36*texture(uWall,vec3(p/13.,7.)).b+.16*texture(uWall,vec3(p/57.,7.)).b);
 highp float kz=floor(p.y/68.+.5),az=abs(p.y-kz*68.),kx=floor((p.x-1350.)/120.+.5),ax=abs(p.x-1350.-kx*120.),wide=abs(kz)<.5||abs(kz-21.)<.5?7.:4.5;bool over=GROUND==2&&K.y<3.5;const bool boro=GROUND==1;highp float rx=4.5-ax,rz=p.x>1350.?wide-az:-99.,road=boro?max(rx,rz):-99.;
 tar=mix(tar,vec3(dot(tar,vec3(.33)))*vec3(1.02,1.,.98),.85)*(.84+.18*blot+.12*(blo2-.5));if(road>0.||over)tar*=grit(p,vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8),f);mediump float w=0.,y=0.,wear=.55+.45*smoothstep(.25,.6,blo2);
@@ -181,11 +203,29 @@ else if(st){if(z>5.6)y=ln(x,.06,f)*step(fract(p.x/9.),.40);w=step(1.,z)*step(z,4
 // covers of iron in a collar of new tar: rings and studs
 {highp vec2 g=floor(p/7.3),o=fract(sin(vec2(dot(g,vec2(127.1,311.7)),dot(g,vec2(269.5,183.3))))*43758.5),u=(fract(p/7.3)-.2-.6*o)*7.3;highp float r=length(u);if(o.x>.80&&o.y>.3){c=mix(c,vec3(.040)*(.5+.5*stone),(1.-smoothstep(.56,.56+f,max(abs(u.x),abs(u.y))))*.8);highp vec2 k_=abs(fract(u/.075)-.5);mediump float stud=(1.-smoothstep(.20,.34,max(k_.x,k_.y)))*(1.-smoothstep(.006,.02,f)),ring=max(ln(r-.345,.018,f),ln(r-.20,.012,f)),in_=1.-smoothstep(.375,.375+f,r);c=mix(c,vec3(.060,.055,.050)*(.62+.75*max(stud*step(r,.32),ring)),in_);c*=1.-.65*ln(r-.385,.013,f);gloss=mix(gloss,.42+.25*stud,in_);highp vec2 pick=vec2(abs(u.x)-.27,u.y);c=mix(c,vec3(.006),(1.-smoothstep(.022,.022+f,length(pick*vec2(1.,1.7))))*in_);high=mix(high,1.6*max(stud*step(r,.32),ring),in_)-1.2*ln(r-.385,.013,f);w*=1.-in_;y*=1.-in_;}}
 // the gutter: dust and what the rain leaves, and on some nights a puddle
-c*=1.-.42*smoothstep(.60,.0,kerb);c=mix(c,vec3(.105,.090,.068)*(.6+.6*stone),.40*smoothstep(1.3,.1,kerb)*smoothstep(.40,.62,blo2));{mediump float pool=smoothstep(.55,.66,blo2*.55+blo3*.20+blot*.30-.34*smoothstep(.15,1.5,kerb))*uRain;c*=1.-.45*pool;gloss=max(gloss,pool);high*=1.-pool;}
+c*=1.-.42*smoothstep(.60,.0,kerb);c=mix(c,vec3(.105,.090,.068)*(.6+.6*stone),.40*smoothstep(1.3,.1,kerb)*smoothstep(.40,.62,blo2));
+#ifndef PAINT
+{mediump float pool=smoothstep(.55,.66,blo2*.55+blo3*.20+blot*.30-.34*smoothstep(.15,1.5,kerb))*uRain;c*=1.-.45*pool;gloss=max(gloss,pool);high*=1.-pool;}
+#endif
 // paint, worn off the stones that stand highest
 mediump float chip=smoothstep(.30,.75,wear+.55*(1.15-stone)*near_+.18*(blo3-.5));w*=chip;y*=chip;c=mix(c,vec3(.43,.425,.405)*(.72+.28*stone),w*.88);c=mix(c,vec3(.38,.235,.030)*(.72+.28*stone),y*.90);gloss*=1.-.7*max(w,y);if(town)pothole(p,D,f,kerb,c,stone);}
 return c;}
+#endif
 )";
+// all ways a pane can look, side by side, and from the horizon to straight up. F: 1 without clouds
+extern const char* const ROUNDF; const char* const ROUNDF = R"(uniform float F;
+void main(){vec2 u=gl_FragCoord.xy/vec2(2048.,256.);float y=u.y,c=(u.x*4.-2.),x=c>0.?1.-c:c+1.,a=c*13.04,i=floor(a),j=fract(a),h=.08+.32*fract(i*i*.3713+i*.137+.41),h2=.08+.32*fract((i+1.)*(i+1.)*.3713+(i+1.)*.137+.41);h=mix(h,h2,smoothstep(.95,1.,j));vec3 r=vec3(x,0.,(1.-abs(x))*(c>0.?1.:-1.));r=vec3(normalize(r)*sqrt(max(0.,1.-y*y))+vec3(0.,y,0.));
+vec3 s=sky(r);if(y>.02&&F<.5)s=misted(s,r,mix(vec2(0.,1.),deck(r),smoothstep(.02,.2,y)));
+s=mix(vec3(dot(s,vec3(.25,.6,.15))),s,.74);vec3 b=mix(uBounce*.6+uAmb*.14,s*.40+uBounce*.16,.62);frag=vec4(mix(b,s,smoothstep(h-.006,h+.006,y)),1.);})";
+// what src/paving.cpp paints with: the ground from straight above. uSquare: where the corner of the picture lies, and how large a dot is
+extern const char *const PAVEV, *const PAVEF;
+const char* const PAVEV = "in vec3 iPos;in vec3 iSize;in vec3 iCol;uniform vec3 uSquare;flat out highp vec3 vC;void main(){vec2 q=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?.5:-.5,gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?.5:-.5),p=iPos.xz+q*iSize.xz;p.x+=q.y*iCol.x;vC=iCol;gl_Position=vec4((p-uSquare.xy)/(uSquare.z*1024.)-1.,0.,1.);}";
+const char* const PAVEF = R"(flat in highp vec3 vC;uniform highp vec3 uSquare;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
+void main(){highp vec2 p=uSquare.xy+gl_FragCoord.xy*uSquare.z;mediump vec3 c=ground(p,sqrt(uSquare.z*1700.),vC);      // as from where somebody sees dots of that size in the street
+#if GROUND<2
+c*=1.30;
+#endif
+o0=vec4(sqrt(clamp(c,0.,1.)),.50196+.49804*(gloss>turf?gloss:-turf));highp vec2 g=clamp(vec2(dFdx(high),dFdy(high))*(.0035/uSquare.z),-.6,.6);o1=vec4(.50196+g/1.2,pit*10.,1.);})";
 V3 Town::colour(int k, int t) { if (k == PLAIN) return V3{.16f, .15f, .14f} * (.7f + .2f * (t & 3)); V3 c = TINT[k][t & 7]; const float g = k == GLASS || k == BRONZE || k == BALCONIES || k == FRAME ? .7f : k >= RIBBONS ? .5f : k == IRON || k == CONCRETE || k == STONE ? .4f : .25f; return c * (1 - g) + V3{.07f, .085f, .10f} * g; }
 int Town::tints(int k) { return 4; } float Town::brow(int k) { return BROW[k]; }
 void Town::put(World& w, vector<uint8_t>& geo, int cube) {

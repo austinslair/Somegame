@@ -4,7 +4,7 @@ const char* const STEAMV = R"(in vec3 position;in mat4 instanceMatrix;uniform ma
 void main(){vec4 s=instanceMatrix[3];float t=fract(uTime*.155+instanceMatrix[0].w),n=floor(uTime*.155+instanceMatrix[0].w),h=fract(s.w+n*.618)*6.283,g=.25+.75*uAir.z;vec3 c=s.xyz+vec3(instanceMatrix[0].x*(fract(s.w*7.3+n*.37)-.5),.05,instanceMatrix[0].z*(fract(s.w*7.3+n*.37)-.5))+vec3(0.,4.6*t*(1.-.45*uAir.z*t),0.)+vec3(uAir.x,0.,uAir.y)*(t*t*6.5*g)+vec3(sin(t*5.+h),0.,cos(t*4.+h))*(.28*t);
 vec3 V=c-cameraPosition;float D=length(V);vec3 v=V/D,r=normalize(vec3(-v.z,1e-4,v.x)),u=cross(r,v);float R=.34+1.6*t,a=h+t*1.6;vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy;vP=c+(r*q.x+u*q.y)*R;vQ=position.xy;vF=vec2(smoothstep(0.,.12,t)*(1.-t)*(1.-t*.35)*instanceMatrix[1].w*smoothstep(.7,2.6,D)*smoothstep(75.,55.,D),h);vA=uRV*(vP-uRC);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 const char* const STEAMF = R"(in highp vec3 vP;in highp vec3 vA;in highp vec2 vQ;flat in mediump vec2 vF;)" LAMPS R"(
-void main(){highp float r=dot(vQ,vQ);highp vec2 q=vQ*2.6+vF.y*vec2(3.,5.);mediump float n=sin(q.x*1.7+sin(q.y*1.3+uTime*.7))*sin(q.y*1.9+sin(q.x*1.1-uTime*.5))*.5+sin(q.x*3.7+q.y*2.9+vF.y)*.22,a=clamp(1.-r+n*.95*(.25+r),0.,1.)*smoothstep(1.,.35,r);a=a*(.4+.6*a)*vF.x*.44;if(a<.004)discard;vec3 V=vP-cameraPosition;float D=length(V);vec3 v=V/D;mediump float th=max(dot(v,uSun),0.);th*=th;vec3 c=vec3(.80)*(uAmb*1.2+uBounce*.5+uSunCol*(.13+.42*th*th))+lamps(vP,vec3(0.,.7,0.))*.55;vec4 o=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));o.a=a;frag=o;})";
+void main(){highp float r=dot(vQ,vQ);highp vec2 q=vQ*2.6+vF.y*vec2(3.,5.);mediump float n=sin(q.x*1.7+sin(q.y*1.3+uTime*.7))*sin(q.y*1.9+sin(q.x*1.1-uTime*.5))*.5+sin(q.x*3.7+q.y*2.9+vF.y)*.22,a=clamp(1.-r+n*.95*(.25+r),0.,1.)*smoothstep(1.,.35,r);a=a*(.4+.6*a)*vF.x*.44;if(a<.004)discard;vec3 V=vP-cameraPosition;float D=length(V);vec3 v=V/D;mediump float th=max(dot(v,uSun),0.);th*=th;vec3 c=vec3(.80)*(uAmb*1.2+uBounce*.5+uSunCol*(.13+.42*th*th))+lamps(vP,vec3(0.,.7,0.))*.55;vec4 o=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));o.a=a;frag=o;})";
 // what you see of the wind, each a ribbon along x. LONG: a line a gust draws in the air, which runs ahead, turns over once and fades behind. SLIP: the air that slides past when you are fast: long soft threads all round you, never before your eyes. Else a speck of dust, drawn as long as it seems to go while you look
 // uBlow: how the air goes past you (w: how hard the gust is), uRun: how much of it has gone by
 const char* const STREAKV = R"(in vec3 position;in mat4 instanceMatrix;uniform vec3 uCam;uniform vec3 uGone;uniform vec4 uBlow;uniform vec4 uAir;uniform float uTime;uniform highp float uRun;out highp vec2 vQ;flat out mediump float vF;out mediump float vK;
@@ -47,7 +47,7 @@ a*=.50*y;
 #else
 a*=.42;
 #endif
-vec3 c=vec3(.85,.83,.78)*(uAmb*1.3+uSunCol*.22)+.012;vec4 o=outc(vec4(fine(tone(c)),1.));o.a=a;frag=o;})";
+vec3 c=vec3(.85,.83,.78)*(uAmb*1.3+uSunCol*.22)+.012;vec4 o=(vec4(fine(tone(c)),1.));o.a=a;frag=o;})";
 // falling drops. uGone: how far they have come down, uBlow: how fast they go past you (w: how hard it rains), uRoof: how high the houses stand, two metres to a dot, uDry: how high the cover over your head is
 const char* const RAINV = R"(in vec3 position;in mat4 instanceMatrix;uniform vec3 uCam;uniform vec3 uGone;uniform vec4 uBlow;uniform float uDry;uniform highp sampler2D uRoof;out highp vec2 vQ;flat out mediump vec4 vF;)" LAMPS R"(
 #ifdef MANY
@@ -70,14 +70,14 @@ k*=smoothstep(5.,9.,D);
 k*=smoothstep(.35,1.1,D);
 #endif
 vF=vec4(uAmb*1.25+uHor*.35+uSunCol*.10+lamplit(P,glow(P,vec3(0.,.7,0.)))*1.1,k);gl_Position=k<.01?vec4(2.,2.,2.,1.):projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
-const char* const RAINF = R"(in highp vec2 vQ;flat in mediump vec4 vF;void main(){mediump float a=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y)*vF.w*.52;vec4 o=outc(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
+const char* const RAINF = R"(in highp vec2 vQ;flat in mediump vec4 vF;void main(){mediump float a=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y)*vF.w*.52;vec4 o=(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
 // where a drop comes down: a small crown of water that rises and falls. instanceMatrix[3]: where, and when it came
 const char* const SPLASHV = R"(in vec3 position;in mat4 instanceMatrix;uniform float uTime;uniform vec4 uBlow;out highp vec2 vQ;flat out mediump vec4 vF;)" LAMPS R"(
 void main(){vec4 s=instanceMatrix[3];float t=(uTime-s.w)/.20,h=fract(s.x*7.31+s.z*3.17);vec3 V=s.xyz-cameraPosition;float D=length(V);vec3 r=normalize(vec3(-V.z,1e-4,V.x));float R=(.018+.030*h)*(.45+.75*t);vec3 c=s.xyz+r*(position.x*R)+vec3(0.,1.,0.)*((position.y*.5+.5)*R*1.5+.004);vQ=position.xy;
 vF=vec4(uAmb*1.35+uHor*.35+lamplit(s.xyz,glow(s.xyz,vec3(0.,.8,0.)))*.9,t<0.||t>1.?-1.:t);gl_Position=vF.w<0.?vec4(2.,2.,2.,1.):projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
 const char* const SPLASHF = R"(in highp vec2 vQ;flat in mediump vec4 vF;void main(){highp float x=vQ.x,y=vQ.y*.5+.5,t=vF.w,up=3.2*t*(1.-t);
 highp float edge=up*(.45+.55*x*x)*(.80+.20*sin(x*17.+vF.x*90.)),body=smoothstep(.10,.0,abs(y-edge*.75))*smoothstep(1.,.8,abs(x)),foot=smoothstep(.16,.0,y)*(1.-x*x)*.8,dots=0.;for(int i=0;i<3;i++){highp float a=float(i)*.62-.62;dots+=smoothstep(.11,.04,length(vec2(x-a*(.4+.9*t),(y-up*(1.05-.25*abs(a)))*.8)));}
-mediump float a=min(1.,body*.55+foot+dots*.8)*(1.-t)*.62;if(a<.01)discard;vec4 o=outc(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
+mediump float a=min(1.,body*.55+foot+dots*.8)*(1.-t)*.62;if(a<.01)discard;vec4 o=(vec4(fine(tone(vF.rgb)),1.));o.a=a;frag=o;})";
 // leaves that go round one another. uWhirl: where, and how much of it there is
 const char* const WHIRLV = R"(in vec3 position;in vec3 normal;in mat4 instanceMatrix;uniform mat3 uRV;uniform vec3 uRC;uniform vec4 uWhirl;uniform float uTime;out highp vec3 vP;out highp vec3 vA;out vec3 vN;out vec2 vQ;flat out vec3 vC;
 void main(){vec4 s=instanceMatrix[3];float t=uTime,y=fract(s.x+t*(.10+.10*s.y)),r=(.35+1.15*y)*(.6+.8*s.z),f=t*(5.2-2.2*y)*(.8+.4*s.y)+s.w*6.283;vec3 P=uWhirl.xyz+vec3(cos(f)*r,.05+2.6*y*uWhirl.w,sin(f)*r);float a=t*(3.+3.*s.w)+s.x*30.,b=t*(2.+2.*s.y)+s.w*50.;vec3 X=vec3(cos(a),sin(a)*sin(b),sin(a)*cos(b)),Y=vec3(0.,cos(b),-sin(b));Y=normalize(Y-X*dot(X,Y));float k=uWhirl.w*smoothstep(0.,.08,y)*smoothstep(1.,.8,y);
@@ -93,7 +93,7 @@ const char* const WASHF = R"(uniform highp sampler2DShadow uDepth;uniform highp 
 void main(){float k=floor(vL.w),sd=fract(vL.w);vec2 u=vU;highp vec3 V=vP-cameraPosition;highp float D=length(V);vec3 v=V/D,n=normalize(vN),c=vL.rgb;
 if(k==3.)c=vec3(.30,.29,.27);else{vec4 w=k==0.?(sd>.45?vec4(768.,0.,256.,384.):vec4(0.,384.,512.,384.)):k==1.?vec4(sd>.5?256.:0.,0.,256.,384.):vec4(512.,0.,256.,384.);if(k==2.)c=mix(vec3(.10,.16,.30),vec3(.05,.07,.13),step(.5,sd));      // which of the painted things this is, and where on it
 highp vec3 at=vec3((w.x+2.+u.x*(w.z-4.))/1024.,1.-(w.y+2.+u.y*(w.w-4.))/1024.,18.);vec4 t=texture(uYard,at),b=texture(uYardB,at);float peg=step(min(abs(u.x-.13),abs(u.x-.87)),.012)*step(u.y,.075);if(b.a<.5&&peg<.5)discard;vec2 q=b.xy*2.-1.;vec3 E=normalize(vE);n=normalize(n*sqrt(max(1.-dot(q,q),.05))+E*q.x+cross(n,E)*q.y);c*=t.rgb*1.45*(.35+.65*b.z);c=mix(c,vec3(.42,.27,.13),peg);}
-if(dot(n,v)>0.)n=-n;float o=texture(uOpen,vG).r,sh=texture(uDepth,vS),l=dot(n,uSun);c=c*(hemi(n)*(.34+1.2*o)+uSunCol*(sh*(max(l,0.)+.38*max(-l,0.)))+lamps(vP,vec3(0.,.8,0.)));frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+if(dot(n,v)>0.)n=-n;float o=texture(uOpen,vG).r,sh=texture(uDepth,vS),l=dot(n,uSun);c=c*(hemi(n)*(.34+1.2*o)+uSunCol*(sh*(max(l,0.)+.38*max(-l,0.)))+lamps(vP,vec3(0.,.8,0.)));frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // a pigeon: instanceMatrix: which way it looks and where; [0].w how far its wings are open, [1].w where they are in their beat, [2].w its colour (a dice), [3].w how low its head is
 const char* const DOVEV = R"(in vec3 position;in vec3 normal;in vec4 iA;in vec4 iB;in mat4 instanceMatrix;uniform mat3 uRV;uniform vec3 uRC;out highp vec3 vP;out highp vec3 vA;out vec3 vN;out vec3 vC;out vec3 vU;out vec2 vK;
 void main(){float op=instanceMatrix[0].w,ph=instanceMatrix[1].w,tn=instanceMatrix[2].w,nod=max(instanceMatrix[3].w,0.),go=max(-instanceMatrix[3].w,0.),k=floor(iB.z+.5);vec3 p=position,n=normal;vec3 c=mix(vec3(.26,.285,.33),vec3(.56,.57,.59),step(.72,tn));if(tn<.12)c=vec3(.33,.185,.12);if(tn>.93)c=vec3(.12,.125,.14);vU=vec3(iB.xy,0.);vK=vec2(k,0.);
@@ -116,7 +116,7 @@ void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);vec3 v=V/D,n=
 if(vK.x<3.5){vec4 w=vU.z>1.5?vec4(512.,640.,256.,256.):vU.z>.5?vec4(512.,384.,512.,256.):vec4(768.,640.,256.,256.);highp vec3 at=vec3((w.x+2.+vU.x*(w.z-4.))/1024.,1.-(w.y+2.+vU.y*(w.w-4.))/1024.,18.);vec4 t=texture(uYard,at),b=texture(uYardB,at);if(b.a<.5)discard;c*=t.rgb*1.7;n=normalize(n+vec3(b.x-.5,b.y-.5,b.x-.5)*.55);
 float f=clamp(dot(v,n)*-1.,0.,1.);vec3 h=mix(vec3(.050,.20,.115),vec3(.20,.065,.22),smoothstep(.35,.85,f+.25*n.y));c=mix(c,h*(.6+.6*t.r),vK.y*.88);gl+=.22*vK.y;}
 else if(vK.x>7.5)gl=.6;
-float o=texture(uOpen,g).r,fr=pow(1.-max(-dot(v,n),0.),3.);vec3 H=normalize(uSun-v);c=c*(hemi(n)*(.4+1.1*o)+uSunCol*(max(dot(n,uSun),0.)*.75*smoothstep(.25,.7,o))+lamps(vP,n))+hemi(reflect(v,n))*(gl*(.35+fr)*o)+uSunCol*(pow(max(dot(n,H),0.),40.)*gl*.7*o);frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+float o=texture(uOpen,g).r,fr=pow(1.-max(-dot(v,n),0.),3.);vec3 H=normalize(uSun-v);c=c*(hemi(n)*(.4+1.1*o)+uSunCol*(max(dot(n,uSun),0.)*.75*smoothstep(.25,.7,o))+lamps(vP,n))+hemi(reflect(v,n))*(gl*(.35+fr)*o)+uSunCol*(pow(max(dot(n,H),0.),40.)*gl*.7*o);frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // iA of a wing is where its feathers lie when it is folded
 static Shape_ pigeon() {
   Shape_ s; s.ao = 1; typedef std::array<float, 5> Ring; auto fine_ = [](const vector<Ring>& R, int m) { vector<Ring> o; const int n = R.size(); for (int i = 0; i + 1 < n; i++) for (int q = 0; q < m; q++) { const float t = (float)q / m; Ring r; for (int c = 0; c < 5; c++) { const float a = R[std::max(i - 1, 0)][c], b = R[i][c], d = R[i + 1][c], e = R[std::min(i + 2, n - 1)][c]; r[c] = .5f * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); } r[2] = std::max(r[2], .001f); r[3] = std::max(r[3], .001f); o.push_back(r); } o.push_back(R.back()); return o; };

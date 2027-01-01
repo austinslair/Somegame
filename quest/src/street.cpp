@@ -368,7 +368,7 @@ void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 
 #ifdef LEAVES
 if(t.a<.5)discard;mediump vec4 b=texture(uYardB,at);mediump vec2 q=b.xy*2.-1.;mediump vec3 n=normalize(N+T*q.x*.6+cross(N,T)*(q.y*vT.w*.6)),c=mix(vec3(dot(t.rgb,vec3(.33))),t.rgb,vI.r>1.6?0.:.86)*vI.rgb*vec3(.68,.67,.64);mediump float ao=vU.w*b.z,o=vL.y,l=dot(n,S);
 mediump float sh=vL.x,nl=max(l*.62+.38,0.),th=pow(max(dot(v,S),0.),3.)*.9+max(-l,0.)*.35;
-c=c*(hemi(n)*((1.02+1.95*o)*(.26+.74*ao))+SC*(nl*sh*(.35+.65*ao))+lamps(vP,vec3(0.,.6,0.))*ao)+c*vec3(.66,.80,.24)*SC*((th*sh*.8+(.46+.30*th)*(1.-uRain))*(.4+.6*ao));frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
+c=c*(hemi(n)*((1.02+1.95*o)*(.26+.74*ao))+SC*(nl*sh*(.35+.65*ao))+lamps(vP,vec3(0.,.6,0.))*ao)+c*vec3(.66,.80,.24)*SC*((th*sh*.8+(.46+.30*th)*(1.-uRain))*(.4+.6*ao));frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
 #else
 int m=int(pt+.5);mediump vec4 b=texture(uYardB,at);if(m!=9&&m<40)t.rgb*=mix(m==0?vI.rgb:m==8?vec3(.72):m==11&&at.z!=11.?vec3(.27,.022,.016):PAL[m],vec3(.72),b.a);mediump vec2 q=b.xy*2.-1.;mediump vec3 n=normalize(T*q.x+cross(N,T)*(q.y*sign(vT.w))+N*sqrt(max(1.-dot(q,q),.05)));
 #ifdef SHOPS
@@ -457,9 +457,9 @@ c=c*((1.-me)*(day+E)+me*.45*E)+F*(E*(.30+.25*r.y)+day*.3+vec3(1.,.96,.88)*(st*2.
 #endif
 
 #ifdef ROOM
-frag=outc(vec4(fine(tone(c)),1.));}
+frag=(vec4(fine(tone(c)),1.));}
 #else
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
 #endif
 #endif
 )";
@@ -469,7 +469,7 @@ const char* const LEAFV = R"(in vec3 position;in vec3 normal;in mat4 instanceMat
 void main(){vec4 s=instanceMatrix[3];float f=s.w*6.283,t=uTime;const vec3 B=vec3(26.,9.,26.);vec3 q=s.xyz*B+vec3(uGone.x,0.,uGone.y)*(.8+.2*floor(s.w*4.)/4.)+vec3(sin(t*.9+f)*.8,-t*(.35+.3*s.w),cos(t*.7+f*2.)*.8);vec3 o=vec3(uCam.x,4.2,uCam.z);vec3 P=o+mod(q-o,B)-B*.5;vec3 e=abs(P-o)/(B*.5);
 float k=(1.-smoothstep(.75,1.,max(e.x,max(e.y,e.z))))*instanceMatrix[0].x,a=t*(2.5+3.*s.w)+f,b=t*(1.7+2.*s.w)+f*3.;vec3 X=vec3(cos(a),sin(a)*sin(b),sin(a)*cos(b)),Y=vec3(0.,cos(b),-sin(b));Y=normalize(Y-X*dot(X,Y));vN=cross(X,Y);vP=P+(X*position.x*.55+Y*(position.y+.18*position.x*position.x))*(k*(.034+.018*s.w));vQ=position.xy;vC=mix(vec3(.075,.125,.022),vec3(.20,.14,.030),step(.62,s.w));vA=uRV*(vP-uRC);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 const char* const LEAFF = R"(in highp vec3 vP;in highp vec3 vA;in vec3 vN;in vec2 vQ;flat in vec3 vC;)" LAMPS R"(
-void main(){if(abs(vQ.x)>(1.-vQ.y*vQ.y)*(1.-.25*vQ.y))discard;vec3 V=vP-cameraPosition;float D=length(V);vec3 v=V/D,N=normalize(vN);float l=abs(dot(N,uSun));vec3 c=vC*(.8+.4*step(.06,abs(vQ.x)))*(uAmb*1.1+uBounce*.6+uSunCol*(.10+.35*l)+lamps(vP,vec3(0.,.6,0.)));frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+void main(){if(abs(vQ.x)>(1.-vQ.y*vQ.y)*(1.-.25*vQ.y))discard;vec3 V=vP-cameraPosition;float D=length(V);vec3 v=V/D,N=normalize(vN);float l=abs(dot(N,uSun));vec3 c=vC*(.8+.4*step(.06,abs(vQ.x)))*(uAmb*1.1+uBounce*.6+uSunCol*(.10+.35*l)+lamps(vP,vec3(0.,.6,0.)));frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 const char* const HALOV = R"(in vec3 position;in vec3 normal;in mat4 instanceMatrix;out highp vec2 vQ;flat out mediump float vF;void main(){highp vec3 c=instanceMatrix[3].xyz,V=c-cameraPosition;highp float D=length(V),R=instanceMatrix[0].w*(1.+D*.011);highp vec3 v=V/D,r=normalize(vec3(-v.z,0.,v.x)+vec3(1e-4,0.,0.)),u=cross(r,v);c+=(r*position.x+u*position.y)*R-v*min(.35,D*.3);vQ=position.xy+normal.xy*0.;vF=instanceMatrix[1].w*smoothstep(1.,7.,D)*smoothstep(420.,300.,D);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
 // the soft dark on the ground right round what stands there: instanceMatrix[0]: half its sides, how deep; [1].x: how far it reaches out; [3]: where
 const char* const FOOTV = R"(in vec3 position;in mat4 instanceMatrix;out highp vec2 vQ;flat out highp vec3 vB;flat out mediump float vF;void main(){highp vec2 h=instanceMatrix[0].xy;highp float r=instanceMatrix[1].x;highp vec3 c=instanceMatrix[3].xyz+vec3(position.x*(h.x+r),0.,position.y*(h.y+r));vQ=position.xy*(h+r);vB=vec3(h,r);highp float D=distance(c,cameraPosition);vF=instanceMatrix[0].z*smoothstep(62.,44.,D);c.y+=D*.0011;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
@@ -482,7 +482,7 @@ float ds=2.*c*s+c*.25*q+f*23.*cos(s*23.+t*13.+h),dq=c*.25*s+f*11.*cos(q*19.-t*9.
 vec3 at=instanceMatrix[3].xyz;vS=(uLight[distance(at.xz,uLight[2][0].xy)>uLight[2][0].z?1:0]*vec4(vP+uSunAt()*.15,1.)).xyz*.5+.5;vA=uRV*(vP-uRC);vec3 o=vP;o.y+=1.;vG=vec3((o.x+1000.)/3744.,(o.z+1264.)/4064.,(clamp((o.y-1.5)/16.,0.,8.)+36.5)/45.);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 const char* const PF = R"(uniform highp sampler2DShadow uDepth;uniform highp sampler3D uOpen;uniform mediump sampler2DArray uYard,uYardB;in highp vec3 vS;in highp vec3 vP;in highp vec3 vA;in highp vec3 vG;in vec3 vN;in vec2 vU;flat in float vL;)" LAMPS R"(
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,n=normalize(vN);float k=vL;vec2 u=vU;if(!gl_FrontFacing){n=-n;u.x=1.-u.x;k=k<1.5?1.-k:k;}bool blank=!gl_FrontFacing&&k>1.5;vec3 at=vec3((u*.985+.0075+vec2(mod(k,2.),k<1.5?1.:0.))*.5,7.);mediump vec3 c=blank?vec3(.60,.57,.49):texture(uYard,at).rgb;mediump vec2 q=(texture(uYardB,at).xy*2.-1.)*.5;n=normalize(n+vec3(q.x,0.,q.y));mediump float o=texture(uOpen,vG).r,sh=texture(uDepth,vS),l=dot(n,uSun);
-c=c*(hemi(n)*(.32+1.2*o)+uSunCol*(sh*(max(l,0.)+.32*max(-l,0.)))+lamps(vP,vec3(0.,.8,0.)));frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+c=c*(hemi(n)*(.32+1.2*o)+uSunCol*(sh*(max(l,0.)+.32*max(-l,0.)))+lamps(vP,vec3(0.,.8,0.)));frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 }
 #ifndef __ANDROID__
 void Street::bake(const char* file) { bakeHome(file); }

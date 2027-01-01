@@ -38,7 +38,7 @@ else{highp float t=uTime/9.+fract(vZ.w*37.),i=floor(t),g=t-i;highp vec2 u=q/z;bo
 mediump vec3 p=texture(uAds,vec3(u,vI.x+mod(i*(k==1?1.:3.)+floor(vZ.w*vI.y),vI.y))).rgb;
 if(lit){highp vec2 d=q/.020;mediump float m=1.-smoothstep(.22,.6,f/.020);p*=mix(1.,2.4*smoothstep(.5,.26,length(fract(d)-.5)),m);highp vec2 j=abs(fract(q/.96+.5)-.5)*.96;p*=1.-.10*(1.-smoothstep(.004,.004+f,min(j.x,j.y)))*min(1.,.02/f);c=mix(c,c*.35+p*mix(mix(1.45,1.25,dusk),.78,dark),in_);}
 else{mediump float x=abs(fract(q.x/z.x*4.)-.5)*2.,y=q.y/z.y,l=max(dark,dusk)*(.42+.75*exp(-x*x*(2.6-1.8*y))*(1.-.55*y));p=mix(vec3(dot(p,vec3(.3,.6,.1))),p,.84)*.54;c=mix(c,p*(day+vec3(1.,.90,.74)*l),in_);}}}
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),alpha));})";
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),alpha));})";
 }
 void Ads::put(World& w, std::vector<uint8_t>& geo) {
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; };

@@ -50,20 +50,16 @@ float t=900./8./D.y,t1=min((900./8.+122.)/D.y,t+900.);vec3 P=vec3(-uW.x*.6,-900.
 float h=smoothstep(.020,.12,D.y);o=vec4(L*h,mix(1.,T<.02?0.:T,h),0.,1.);})";
 const char* const CLOUDS = R"(uniform highp sampler2DArray uVeil,uDeck;uniform vec4 uDk;
 // what is between you and a spot: x light sent back, y how much still comes through. a: the spot in front of your head
-mediump vec2 veil(vec3 a){float z=max(-a.z,.01),s=min(8.*pow(min(z/800.,1.),.4),7.999),k=floor(s);mediump float e=s-k;mediump vec4 q=texture(uVeil,vec3(clamp(a.xy/z/uRT.xy*.5+.5,vec2(.002),vec2(.998)),k));return mix(q.xy,q.zw,e);}
+mediump vec2 veil(vec3 a){float z=max(-a.z,.01),s=min(8.*pow(min(z/800.,1.),.4),7.999),k=floor(s);mediump float e=s-k;mediump vec4 q=texture(uVeil,vec3(clamp(a.xy/z*uRT.xy+.5,vec2(.002),vec2(.998)),k));return mix(q.xy,q.zw,e);}
 mediump vec2 deck(vec3 d){d/=abs(d.x)+abs(d.z)+max(d.y,.0005);vec2 p=vec2(d.x+d.z,d.x-d.z)*.5+.5;return mix(textureLod(uDeck,vec3(p,uDk.x),0.).xy,textureLod(uDeck,vec3(p,uDk.y),0.).xy,uDk.z);}
 )";
-// all the air between you and a spot D away at height y. The clouds begin at 58 m: while you and the spot are well below there is nothing of them between you, and close by nothing of the haze
-const char* const THROUGH = R"(
-mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){
-#ifndef CLOSE
-float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*((d*3.6e-7+.00030)*uHaze.x/(1.+uHaze.y*max(y+cameraPosition.y,0.))+uRain*.0013));      // thicker low down than over the roofs
-c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
-#endif
+// all the air between you and a spot at height y: haze and shafts of light (Proto::thick paints them) and, from 58 m up, the clouds. LOW: you and the spot are well below those
+const char* const THROUGH = R"(uniform mediump sampler3D uAirT;
+mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){float z=max(-a.z,.01);mediump vec4 q=texture(uAirT,vec3(a.xy/z*uRT.xy+.5,log2(z*.25+1.)*.1+.0125));c=c*q.a+q.rgb;
 #ifndef LOW
-if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));
+float h=max(y,cameraPosition.y);if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));
 #endif
-return c+shafts(v,a);}
+return c;}
 )";
 const char* const HAZE = R"(
 vec3 hazed(vec3 c,vec3 P){float h=max(P.y,cameraPosition.y);if(h<46.)return c;vec2 q=mix(vec2(0.,1.),veil(uRV*(P-uRC)),smoothstep(46.,58.,h));return c*q.y+uSunCol*q.x*.38+uAmb*(.40*(1.-q.y)+.22*q.x);}

@@ -75,7 +75,7 @@ const highp float a=1./4096.;mediump float nl=max(dot(n,S),0.)*step(0.,dot(N,S)+
 mediump vec3 r=reflect(v,n),H=normalize(S-v),amb=hemi(n)*(.26+1.25*o);mediump float nv=clamp(-dot(v,n),0.,1.),nh=max(dot(n,H),0.),fr=1.-nv;fr=fr*fr;fr=fr*fr*(1.-nv);
 highp float A=ro*ro,A2=A*A,d=nh*nh*(A2-1.)+1.;mediump float sp=min(A2/(3.14*d*d)*.25/mix(.25+.75*max(nl,nv),1.,A),14.);mediump vec3 F0=mix(vec3(.04),c,me),F=F0+(max(vec3(1.-ro),F0)-F0)*fr;
 c=c*(1.-me)*(amb*ao+SC*(nl*sh)+lamps(vP,n)*ao)+around(r,A)*F*((.35+.65*o)*ao)+SC*F*(sp*nl*sh*3.14);
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // the dark under a thing that stands or hovers over something: instanceMatrix holds two half sizes, how dark, where
 const char* const SHV = R"(in vec3 position;in mat4 instanceMatrix;out mediump vec4 vQ;void main(){vQ=vec4(position.xz*2.,instanceMatrix[0].w,instanceMatrix[1].w);gl_Position=projectionMatrix*viewMatrix*vec4(mat3(instanceMatrix)*position+instanceMatrix[3].xyz,1.);gl_Position.z-=.0006*gl_Position.w;})";
 const char* const SHF = R"(in mediump vec4 vQ;void main(){mediump vec2 a=max(abs(vQ.xy)-.45,0.)/.55;mediump float k=clamp(vQ.w>.5?(1.-length(vQ.xy))/.55:1.-length(a),0.,1.);frag=vec4(0.,0.,0.,k*k*(3.-2.*k)*vQ.z);})";

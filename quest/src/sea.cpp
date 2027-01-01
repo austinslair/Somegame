@@ -43,7 +43,7 @@ mediump float lap=sin(uTime*.9+p.x*.21+p.y*.17+a.z*5.),fo=e.w*.55+b.w*.6,edge=be
 if(beach>.5){highp float q=d-6.5-2.5*sin(uTime*.33+p.x*.031)+(b.z-.5)*3.;f=max(f,smoothstep(1.5,0.,abs(q))*smoothstep(.42,.74,fo)*.9);}
 f=max(f,smoothstep(.70,.98,a.z*.72+b.z*.40+gust*.24-.08)*smoothstep(.35,.75,fo)*smoothstep(.45,.95,gust)*open*(1.-.6*far)*.75);
 c=mix(c,vec3(.80,.84,.84)*(uAmb*.95+uBounce*.3+SC*(.62*sh+.08)*max(S.y,.25))+lamps(vP,vec3(0.,1.,0.))*.5,f*.9);
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 void Proto::putSea(World& w, std::vector<uint8_t>& geo) {
   auto keep = [](std::vector<uint8_t>& to, const void* d, size_t n) { while (to.size() % 16) to.push_back(0); int o = to.size(); to.insert(to.end(), (const uint8_t*)d, (const uint8_t*)d + n); return o; }; string vs = string(HEAD) + SEAV, fs = string(HEAD) + LOOK + RAYS + CLOUDS + THROUGH + SEAF; Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0});
   std::vector<V3> v{{0, 0, 0}}; std::vector<uint16_t> ix; const int K = 72; float r = .7f; int rings = 0; for (; r < 9000; r *= 1.092f, rings++) for (int k = 0; k < K; k++) { const float a = (k + (rings & 1) * .5f) * 2 * PI / K; v.push_back({std::cos(a) * r, 0, std::sin(a) * r}); }

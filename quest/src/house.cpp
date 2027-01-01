@@ -241,7 +241,7 @@ if(uDay>.5&&vP.y<4.6){highp float k=max(abs(vP.x-uAt.x)-uAt.z,abs(vP.z-uAt.y)-uA
 #ifdef PHOTO
 frag=vec4(sqrt(1.02*c/(1.+c)),.75+.25*clamp((dot(V,out1)+.2)/.4,0.,1.));
 #else
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
 #endif
 })";
 extern const char *const PANEV; const char *const PANEV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec4 col;in vec4 knd;in mat4 instanceMatrix;uniform mat4 uNearM;uniform mat3 uRV;uniform vec3 uRC;
@@ -307,7 +307,7 @@ vec3 r=reflect(v,n),rl=normalize(vec3(dot(vP-vec3(uAt.x,uGl.w,uAt.y),T),vP.y-uGl
 
 float sp=max(dot(r,uSun),0.),rec=mix(.55,1.,smoothstep(0.,.22,vC.y-vU.y))*mix(.7,1.,smoothstep(0.,.12,vC.x-abs(vU.x)));mediump vec3 dust=(day*.6+SC*(nl*sh))*(.010+.022*smoothstep(.45,.9,wn.b)+.05*smoothstep(.10,.0,vU.y));
 c=c*(1.-F)*.88+mir*F*rec+dust+uSunCol*(sh*F*(7.*smoothstep(.99950,.99982,sp)+.35*pow(sp,900.)));
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));
 #endif
 })";
 // From further off than you can tell: a photograph of the wall, taken from the real one as it stands there in today's light. It remembers how deep every spot lies, so the panes still sit back in the wall and slide behind its edge, and what the glass gives back is worked out afresh
@@ -337,14 +337,14 @@ mediump float rec=ground?1.:mix(.55,1.,smoothstep(0.,.22,h-y))*mix(.7,1.,smooths
 #endif
 c=mix(c,c*((1.-F)*1.1236)+mir*(F*rec),g);
 float sp=max(dot(r,uSun),0.);if(sp>.985)c+=SC*(g*sunny(vS)*F*(7.*smoothstep(.99950,.99982,sp)+.35*pow(sp,900.)));}
-frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
+frag=(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));})";
 // ------------------------------------------------------------------ putting it up
 void House::put(World& w, vector<uint8_t>& geo) {
   first = w.objs.size(); int mat[4];      // brick and stone, and glass: rooms, shops, offices
  
   auto lean = [&](int base, const string& vs, const string& defs, const string& body) { Prog p{}; const string f = string(HEAD) + defs + body; p.vo = w.progs[base].vo; p.vl = vs.size(); p.fo = keep(w.dat, f.data(), f.size()); p.fl = f.size(); w.progs.push_back(p); return (int)w.progs.size() - 1; };
   for (int k = 0; k < 4; k++) { string vs = string(HEAD) + (k ? PANEV : WALLV), fs = string(HEAD) + (k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : "") + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF); Prog p{}; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mat[k] = w.mats.size() - 1; mats.push_back(mat[k]);
-    const int base = w.progs.size() - 1; const string body = string(LOOK) + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF), what = k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : ""; vector<int> alt; if (k) alt = {base, lean(base, vs, what + "#define LOW\n", body), lean(base, vs, what + "#define LOW\n#define CLOSE\n", body)}; else { for (int q = 0; q < 3; q++) for (const char* low : {"", "#define LOW\n", "#define LOW\n#define CLOSE\n"}) alt.push_back(lean(base, vs, "#define STUFF " + std::to_string(q) + "\n" + low, body)); for (int q = 0; q < 3; q++) alt.push_back(base); } w.progs[base].alt = alt; w.progs[base].steps = 3; }
+    const int base = w.progs.size() - 1; const string body = string(LOOK) + RAYS + CLOUDS + THROUGH + NEARF + (k ? PANEF : WALLF), what = k == 1 ? "#define ROOM\n" : k == 2 ? "#define SHOP\n" : k == 3 ? "#define OFFICE\n" : ""; vector<int> alt; if (k) alt = {base, lean(base, vs, what + "#define LOW\n", body)}; else { for (int q = 0; q < 3; q++) for (const char* low : {"", "#define LOW\n"}) alt.push_back(lean(base, vs, "#define STUFF " + std::to_string(q) + "\n" + low, body)); for (int q = 0; q < 3; q++) alt.push_back(base); } w.progs[base].alt = alt; }
   for (int k = 0; k < 3; k++) { const string head = string(HEAD) + (k < 2 ? "#define PHOTO\n" : ""); string vs = head + (k == 0 ? WALLV : k == 1 ? PANEV : FACEV), fs = head + LOOK + RAYS + CLOUDS + THROUGH + NEARF + (k == 0 ? WALLF : k == 1 ? PANEF : FACEF); Prog p{}; p.single = k < 2; p.vo = keep(w.dat, vs.data(), vs.size()); p.vl = vs.size(); p.fo = keep(w.dat, fs.data(), fs.size()); p.fl = fs.size(); w.progs.push_back(p); w.mats.push_back(Mat{(int)w.progs.size() - 1, 0, 0, 1, 1, 0}); mats.push_back(w.mats.size() - 1); if (k < 2) snap[k] = w.mats.size() - 1; else { const int base = w.progs.size() - 1, low = lean(base, vs, "#define LOW\n", string(LOOK) + RAYS + CLOUDS + THROUGH + NEARF + FACEF); w.progs[base].alt = {base, low}; } }
   // where things are lies apart from how they look: the chip sorts by place first and need not fetch the rest for that. Brick and stone are packed; the panes keep every digit, their rooms are rolled from them
   auto add = [&](const Mesh& m, const char* tag, int k, float rad) { if (k == 1) { Mesh q[2]; part(m, q[0], q[1]); for (int s = 0; s < 2; s++) if (int o = pack(w, geo, q[s], tag, mat[1 + s], 1, rad > 0); o >= 0) own.push_back({o, (int)(rad * 100)}); return; } int o = pack(w, geo, m, tag, mat[k], k, rad > 0); if (o >= 0) own.push_back({o, (int)(rad * 100)}); };

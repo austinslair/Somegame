@@ -88,12 +88,12 @@ const highp float a_=1./4096.;mediump float nl=max(dot(n,S),0.),sh=0.;if(nl>.004
 mediump vec3 r=reflect(v,n),H=normalize(S-v),amb=hemi(n)*(.26+1.25*o);mediump float nv=clamp(-dot(v,n),0.,1.),nh=max(dot(n,H),0.),fr=1.-nv;fr=fr*fr;fr=fr*fr*(1.-nv);highp float A=ro*ro,A2=A*A,d=nh*nh*(A2-1.)+1.;mediump float sp=min(A2/(3.14*d*d)*.25/mix(.25+.75*max(nl,nv),1.,A),14.);mediump vec3 F0=mix(vec3(f0),c,me),F=F0+(max(vec3(1.-ro),F0)-F0)*fr;
 #ifdef SEEN
 // glass you look through: what it gives back, over what is behind it
-mediump float Fc=.075+.925*fr;mediump vec3 L_=round_(r,.02)*((.35+.65*o)*Fc)+vec3(.006,.008,.008);highp float s2=max(dot(r,S),0.);s2=pow(s2,900.);L_+=SC*(s2*sh*7.);/* the panes behind the front doors are dark, as they are on most cars */ frag=vec4(outc(vec4(tone(through(L_,v,D,vP.y,vA)),1.)).rgb,1.-(1.-Fc)*(vM.y<.5||abs(vM.y-4.)<.5?mix(.13,.42,smoothstep(-.34,-.28,vL.z)):abs(vM.y-6.)<.5?.58:.34));
+mediump float Fc=.075+.925*fr;mediump vec3 L_=round_(r,.02)*((.35+.65*o)*Fc)+vec3(.006,.008,.008);highp float s2=max(dot(r,S),0.);s2=pow(s2,900.);L_+=SC*(s2*sh*7.);/* the panes behind the front doors are dark, as they are on most cars */ frag=vec4((vec4(tone(through(L_,v,D,vP.y,vA)),1.)).rgb,1.-(1.-Fc)*(vM.y<.5||abs(vM.y-4.)<.5?mix(.13,.42,smoothstep(-.34,-.28,vL.z)):abs(vM.y-6.)<.5?.58:.34));
 #else
 mediump vec3 L_=c*(1.-me)*(amb*ao+SC*(nl*sh*min(1.,ao*1.4))+lamps(vP,n)*ao);
 if(coat>.5){mediump float Fc=.055+.945*fr;if(m==0&&vI.y>1.5&&vI.y<14.5&&abs(vI.y-8.)>.5){mediump float fl=.45+.55*nv;L_=L_*.55+(soft_(r)*1.15+SC*sp*nl*sh*.8)*c*fl*ao*(.35+.65*o)*1.25;}L_=L_*(1.-Fc)+SC*c*(sp*nl*sh*1.6)+round_(r,.03)*(lac*Fc*(.35+.65*o)*min(1.,ao*1.5));highp float s2=max(dot(r,S),0.);s2*=s2;s2*=s2;s2*=s2;s2*=s2;s2*=s2;s2*=s2;s2*=s2;s2*=s2;L_+=SC*(s2*s2*sh*(Fc+.02)*60.);}
 else L_+=round_(r,A)*F*((.35+.65*o)*ao)+SC*F*(sp*nl*sh*3.14);
-L_+=e;frag=outc(vec4(fine(tone(through(L_,v,D,vP.y,vA))),1.));
+L_+=e;frag=(vec4(fine(tone(through(L_,v,D,vP.y,vA))),1.));
 #endif
 })";
 // the dark a car throws: round its wheels, and where it keeps the sun off. instanceMatrix: to its side (half its width in w), forward (half its length), height of body and roof, where
