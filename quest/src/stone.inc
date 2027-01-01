@@ -44,12 +44,12 @@ mediump vec3 r=reflect(v,n);mediump float fr=1.-max(-dot(v,n),0.);fr*=fr;fr*=fr;
 #ifdef UNDER
 // two rows of tubes over each platform, brighter under each of them; bare bulbs far apart in the tunnel
 highp float zc=vP.z>-419.?-263.:-575.,z_=vP.z-zc,x_=vP.x+263.;mediump float hall=step(3.5,abs(x_))*smoothstep(47.,40.,abs(z_)),in_=max(smoothstep(31.,27.,abs(z_)),hall),tub=.80+.20*cos((z_-2.375)*1.3228);
-mediump vec3 E=vec3(.150,.146,.130)*(.45+.55*in_)*(.75+.25*n.y),G=vec3(0.);const mediump vec3 LC=vec3(1.,.94,.80);highp float ly_=-2.62;if(hall>0.&&abs(z_)>35.)ly_=max(-2.62,-6.2+(abs(z_)-34.)*.6257+2.5);
+mediump vec3 E=vec3(.150,.146,.130)*(.62+.38*in_)*(.75+.25*n.y),G=vec3(0.);const mediump vec3 LC=vec3(1.,.94,.80);highp float ly_=-2.62;if(hall>0.&&abs(z_)>35.)ly_=max(-2.62,-6.2+(abs(z_)-34.)*.6257+2.5);
 for(int k=0;k<2;k++){highp vec2 d=vec2((k==0?5.9:-5.9)-x_,ly_-vP.y);highp float l=length(d)+.05;mediump float a=max((dot(n.xy,d)/l+.10*(1.-abs(N.z))+.42*abs(N.z))/1.10,0.),far_=abs(d.x)>8.?.75:1.;E+=LC*(in_*tub*far_*1.05*a/(.35+.62*l));
 if(r.y>.02&&ly_>vP.y+.02){highp float s=(ly_-vP.y)/r.y,X=vP.x+263.+r.x*s-(k==0?5.9:-5.9),Z=z_+r.z*s,w=.05+ro*ro*s*.9,zz=abs(fract((Z-2.375)/4.75+.5)-.5)*4.75;G+=LC*(smoothstep(w+.08,max(.08-w,0.),abs(X))*(.12/(.12+w))*smoothstep(.82+w,.74-min(w,.7),zz)*in_*2.6);}}
-{highp float bz=(fract((vP.z+546.5)/18.2143)-.5)*18.2143,bx=sign(x_)*3.35-x_;highp vec3 d=vec3(bx,-3.2-vP.y,-bz);highp float l2=dot(d,d)+.12;E+=vec3(1.,.66,.34)*((1.-in_)*step(abs(vP.z+419.),128.)*2.3*max(dot(n,d)*inversesqrt(l2)+.12,0.)/l2);}
+{highp float bz=(fract((vP.z+546.5)/18.2143)-.5)*18.2143,bx=sign(x_)*3.35-x_;highp vec3 d=vec3(bx,-3.2-vP.y,-bz);highp float l2=dot(d,d)+.12;E+=vec3(1.,.66,.34)*((1.-in_)*step(abs(vP.z+419.),128.)*4.6*max(dot(n,d)*inversesqrt(l2)+.12,0.)/l2);}
 if(vP.y>-5.){      // the hole in the ground: the sky over it, and the sun if it finds the way
-highp float s_=z_>0.?1.:-1.;highp vec2 o=vec2(x_*s_,z_*s_);mediump float open_=smoothstep(-5.,.6,vP.y)*smoothstep(38.,42.,o.y);E+=hemi(n)*(open_*open_*1.1);if(vP.y>.6)E+=hemi(n)*.35;mediump float nl=max(dot(n,S),0.);if(nl>.01){highp vec2 h=vP.xz+S.xz*(max(1.-vP.y,0.)/max(S.y,.1));h=vec2((h.x+263.)*s_,(h.y-zc)*s_);if(vP.y>.98||(h.x>5.85&&h.x<8.15&&h.y>40.3&&h.y<46.4))E+=SC*(nl*texture(uDepth,vS));}if(vP.y>.5)E+=lamps(vP,n);}
+highp float s_=z_>0.?1.:-1.;highp vec2 o=vec2(x_*s_,z_*s_);mediump float open_=smoothstep(-5.,.6,vP.y)*smoothstep(38.,42.,o.y);E+=hemi(n)*(open_*open_*1.1);if(vP.y>.6)E+=hemi(n)*.35;mediump float nl=max(dot(n,S),0.);if(nl>.01){highp vec2 h=vP.xz+S.xz*(max(1.-vP.y,0.)/max(S.y,.1));h=vec2((h.x+263.)*s_,(h.y-zc)*s_);if(vP.y>.98||(h.x>5.85&&h.x<8.15&&h.y>39.8&&h.y<46.4))E+=SC*(nl*texture(uDepth,vS));}if(vP.y>.5)E+=lamps(vP,n);}
 if(m==11){mediump float g=.5+.5*abs(dot(n,v));frag=outc(vec4(fine(tone(mix(vec3(.10,.34,.17)*(E+.2),vec3(.35,1.5,.62),uNight)*g)),1.));return;}
 c=c*(1.-me)*E*ao+F*(G*(me>0.?1.:.8)+E*(me*.55+.25)*ao);frag=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));}
 #else

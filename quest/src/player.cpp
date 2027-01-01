@@ -252,7 +252,7 @@ void Player::move(float dt) {
   if (was && !grounded && tilted() && v.y <= .1f && !swinging()) { V3 c = mid(), at = p; p.y -= .06f; collide(was); whole(c, &at); if (!grounded) p.y = at.y; }
   if (was && !grounded && !tilted() && !stuck && !climbing && v.y <= .1f && (!swinging() || onG)) if (V3 o; under(o) >= 0) { float d = std::hypot(o.x, o.z); const bool leaving = d > .001f && v.x * o.x + v.z * o.z < -.3f * d; Hit g; if (leaving) g = city.ray({p.x, p.y + .3f, p.z}, {0, -1, 0}, .9f); if (!g) { grounded = true; v.y = 0; if (!leaving && d > .001f) { V3 c = o * std::min(1 - std::exp(-dt * 6), .6f * dt / d); City::As body(city, City::WALK); for (int e : {0, 2}) { V3 to = p; to[e] += c[e]; bool ok = true; city.query(to.x - rad, p.y + STEP, to.z - rad, to.x + rad, p.y + bodyL, to.z + rad, [&](int) { ok = false; }); if (ok) p = to; } } } }      // back over it, but never into something
   if (was && !grounded && !tilted() && v.y <= .1f && (!swinging() || onG)) if (Hit g = city.ray({p.x, p.y + .5f, p.z}, {0, -1, 0}, 1.1f)) { float d = p.y - g.p.y; if (d > .02f) step = std::max(-.3f, step - d); p.y = g.p.y; grounded = true; v.y = 0; }
-  balance(); if (grounded) { if (!was) { fell = -fall; emit("land", -fall); air = 0; } if (p.y > -1 && !wire && !on && (safeT += dt) > 1) { safeT = 0; safe = p; } } if (p.y < sea - .6f) { emit("splash"); place(safe + V3{0, .1f, 0}); }
+  balance(); if (grounded) { if (!was) { fell = -fall; emit("land", -fall); air = 0; } if (p.y > -1 && !wire && !on && (safeT += dt) > 1) { safeT = 0; safe = p; } } if (p.y < sea - .6f && !Hills::in(p.x, p.z) /* under the park runs the subway, not the river */) { emit("splash"); place(safe + V3{0, .1f, 0}); }
 }
 int Player::under(V3& off) {
   City::As body(city, City::WALK); const V3 p = pos; const float* b = city.cb; int best = -1; float m = 1e9f; off = {}; city.query(p.x - rad, p.y - .015f, p.z - rad, p.x + rad, p.y + .015f, p.z + rad, [&](int o) { if (std::fabs(b[o + 4] - p.y) > .012f) return; float x = clamp(p.x, b[o], b[o + 3]) - p.x, z = clamp(p.z, b[o + 2], b[o + 5]) - p.z, d = std::hypot(x, z); if (d >= m) return; m = d; best = o; });
@@ -283,7 +283,7 @@ void Player::collide(bool was) {
       if (mx < mz) { float w = l < r ? -1 : 1; p.x += out(px, w, mx); if (v.x * w < 0) v.x = 0; } else { float w = f < k ? -1 : 1; p.z += out(pz, w, mz); if (v.z * w < 0) v.z = 0; } if (up > 1.2f) wallT = .12f; }); if (!hit) break; }
   if (!stuck && !tilted() && !climbing && v.y <= .5f && !(swinging() && !was) && (was || std::hypot(v.x, v.z) < 11)) if (V3 off; true) if (float t = city.poleTop(p, was ? .15f : .3f, was ? .12f : .0f, &off, &rod, &rodS); t > -1e8f && !(t < p.y - .001f && [&] { V3 q; return under(q) >= 0; }())) { p.y = t; if (std::hypot(v.x, v.z) < 1.6f) p += off * (1 - std::exp(-subH * 9));      // your feet find the middle
       if (v.y < 0) v.y = 0; grounded = true; }
-  stand(was); line(); if (const float g = Hills::at(p.x, p.z); ((p.y < g && p.y > g - 2.5f) || (g > 0 && was && v.y <= .5f && p.y < g + .30f && !tilted() && !climbing && !stuck && !on && !wire && !grounded)) && city.isLand(p.x, p.z)) { p.y = g; if (v.y < 0) v.y = 0; grounded = true; }
+  stand(was); line(); if (const float g = Hills::at(p.x, p.z); p.y > g - 2.5f && (p.y < g || (g > 0 && was && v.y <= .5f && p.y < g + .30f && !tilted() && !climbing && !stuck && !on && !wire && !grounded)) && city.isLand(p.x, p.z)) { p.y = g; if (v.y < 0) v.y = 0; grounded = true; }
 }
 
 // ---- webs strung between things: under your feet, or in your hands
