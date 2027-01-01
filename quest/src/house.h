@@ -14,7 +14,7 @@ struct House {
   bool owns(int i, int j) const { for (auto& k : kin) if (k.bi == i && k.bj == j) return true; return false; }
   void layout(); void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye);
   void light(World& w, V3 sun, int day, std::vector<float> town);      // town: the boxes round it, nine numbers each: corners and colour. They are what its windows mirror
-  void depth(World& w, GLint where); void shadow(World& w, V3 sun, const std::function<void(GLint)>& others); void settle(World& w);
+  void depth(World& w, GLint where, const M4* strip = nullptr); void shadow(World& w, V3 sun, const std::function<void(GLint)>& others); void settle(World& w);
   Stuff at(V3 p) const; bool ladder(V3 p, V3* out = nullptr) const; bool over(V3 p, V3& n, float& top) const;      // over: p is near the top of a ladder; n points away from the wall, top is what you have to get over
   void retake() { due = true; step = 0; for (auto& k : kin) k.due = true, k.step = 0; }      // the light has changed: the walls want a new photograph
   void knock(World& w, V3 p, float hard);      // what it is made of at a spot; a pane there shivers

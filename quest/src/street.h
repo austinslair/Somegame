@@ -1,5 +1,7 @@
 // What stands in the streets of Manhattan and Queens: lamps, traffic lights, hydrants, trees; the bridge over the river; the houses on the other side of it; and the papers the wind takes along
 #pragma once
+#include <memory>
+#include "beside.h"
 #include "wheel.h"
 #include <array>
 #include <functional>
@@ -37,6 +39,7 @@ struct Street {
   static void bake(const char* file);      // the light in the player's home (home.inc)
 #endif
   std::vector<V3> spill;      // where shops light the pavement
+  Beside::Job looking;
   float leafy = 0;      // how much of a tree there is near you
   std::vector<Put> puts; static const std::vector<Hard>& hard(int k); void glow(World& w);
   void put(World& w, std::vector<uint8_t>& geo); void start(World& w); void update(World& w, V3 eye); void wheels(World& w, const Wheel& m, V3 eye); void trains(World& w, const Metro& m, V3 eye); struct Lot { int strip, g, l, put; }; void casters(World& w, V3 u, V3 c, float R, float u0, float u1, int strips, bool far, std::vector<Lot>& out) const; void cast(World& w, const Lot* a, const Lot* b, GLuint buf) const;      // casters: which of them throw a shadow in which strip of the map; cast: draws them there
@@ -47,5 +50,5 @@ struct Street {
   void windy(World& w, City& c, V3 eye, V3 going, float dt);
   // grass near you (lawn: whether a spot is one), and the nets of the courts (basket: a ball meets them)
   std::function<bool(float, float)> lawn; struct Sod { int x, z; float y; }; std::vector<Sod> sod; struct Net { V3 p; float t = 9, k = 0; V3 d; }; std::vector<Net> nets; std::vector<Put> stalls; void turf(World& w, City& c, V3 eye, float dt); float basket(V3 p, V3& v, float dt);
-private: Obj *steam = nullptr, *streak[3] = {}, *whirl = nullptr, *drops[2] = {}, *splash = nullptr, *wash = nullptr, *dove = nullptr, *glass = nullptr, *blade[2] = {}, *hoop = nullptr; float sell = 3; std::vector<float> hit; float wantHit = 0; int nextHit = 0; V3 fell, whirlP, blown, steamed{1e9f, 0, 0}; float whirlT = 9, whirlK = 0, run = 0; std::vector<std::vector<int>> cells; std::vector<int> far_; Obj *obj[KINDS][3] = {}, *leaf[5][3] = {}, *paper = nullptr, *halo = nullptr, *torn = nullptr, *foot = nullptr; V3 at{1e9f, 0, 0}, gone; uint32_t dice = 5; int turn = 0; float rnd() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.f; }
+private: Obj *steam = nullptr, *streak[3] = {}, *whirl = nullptr, *drops[2] = {}, *splash = nullptr, *wash = nullptr, *dove = nullptr, *glass = nullptr, *blade[2] = {}, *hoop = nullptr; float sell = 3; std::vector<float> hit; float wantHit = 0; int nextHit = 0; V3 fell, whirlP, blown, steamed{1e9f, 0, 0}; float whirlT = 9, whirlK = 0, run = 0; std::vector<std::vector<int>> cells; std::vector<int> far_; Obj *obj[KINDS][3] = {}, *leaf[5][3] = {}, *paper = nullptr, *halo = nullptr, *torn = nullptr, *foot = nullptr; V3 at{1e9f, 0, 0}, gone; std::vector<const Put*> vents; struct Seen; std::shared_ptr<Seen> seen_; void look_(Seen& r) const; void show(World& w, Seen& r); uint32_t dice = 5; int turn = 0; float rnd() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.f; }
 };

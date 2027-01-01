@@ -1,5 +1,6 @@
 // The prototype city: plain boxes on a grid, laid out by rule and drawn with one short shader. Everything here is meant to be changed quickly.
 #pragma once
+#include "beside.h"
 #include "hills.h"
 #include <atomic>
 #include <thread>
@@ -16,7 +17,7 @@ struct Proto {
   struct Box { V3 p, s, col; float kind, pad; };      // pad: for a house, what its front is (Town::code)          // middle, size, colour. kind: 0 a building or a piece of gear, 1 the ground, 2 the sea
   bool noClouds = false, noRays = false;      // for the speed test
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
-  ~Proto() { if (job.joinable()) job.join(); if (planner.joinable()) planner.join(); }
+  ~Proto() { Beside::wait(looking); Beside::wait(street_.looking); if (job.joinable()) job.join(); if (planner.joinable()) planner.join(); }
   Town town_; Street street_; Ads ads_; House::Stuff at(V3 p) const; std::vector<int> brow; std::vector<float> fronts; struct Look { int kind, tint, roof = -1; }; void garage(float x, float z, float a); std::vector<std::array<float, 4>> gates, stalls;      /* stalls: where a car stands in the garage, and which way */
   House halloran; Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1; int home = 0;
   void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
@@ -39,5 +40,5 @@ public:
   // the shadow map: three squares, one above the other. Two take turns to hold what is round you, sharp: the one is in use while the other is painted anew a strip at a time; the third holds all of the city, coarse
   static constexpr int SN = 4096, STRIPS = 32; static constexpr float SR = 700; struct Plan { V3 c; M4 m; std::vector<float> box[STRIPS]; std::vector<Street::Lot> lots; std::array<int, STRIPS + 1> from{}; } plan; void prepare(V3 c); void paint(World& w, int strip); void use(World& w); void follow(World& w, V3 eye); std::vector<float> throws; std::vector<int> lit; M4 farM; int slot = 0, strip = -1; bool planning = false; std::atomic<bool> planned{false}; std::thread planner; V3 shadeC{1e9f, 0, 0}, wasEye; float wasWhen = 0; GLuint stripT = 0, stripF = 0, atlasF = 0, castP = 0, castV = 0, castB = 0;
   M4 sunQ; World* world = nullptr; Obj *boxes = nullptr, *street[2][3] = {}, *sea = nullptr;      // street: seen from below the clouds, and from among them; Manhattan, the boroughs, all the rest
-  V3 sorted{1e9f, 0, 0};
+  bool beat = false, swift = false; float beatT = 0;      /* beat: this is the second of two quick pictures. swift: they come that quickly */ V3 sorted{1e9f, 0, 0}; struct Round { std::vector<Box> near, away; std::vector<Heap> heaps; std::vector<int> round; V3 eye, heaped; bool all = false; } next; Beside::Job looking; void look(Round& r);      // look: works out what stands round r.eye, beside the game
 };
