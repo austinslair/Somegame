@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <functional>
 constexpr float HARDEST = 130, LEAD = 1.6f;      // a web's hardest pull (m/s2), and how far winding may run ahead of you
-constexpr float G_ = 18.5f, R0 = .4f, HT = 1.78f, STEP = .65f, BR = .17f;
+constexpr float R0 = .4f, HT = 1.78f, STEP = .65f, BR = .17f;
 void Player::place(V3 p) { pk.on = false; pk.run = pk.want = 0; pk.n = 0; unhold(0); unhold(1); offWire(); pos = safe = p; vel = {}; drop(); stuck = keep = false; }
 void Player::drop() { if (draw.on || pend.on) { if (pend.l) pend.l->who = nullptr; draw = {}; pend = {}; } thrum(); sl.on = fl.on = false; for (auto& l : lines) { l.on = l.kept = l.going = false; l.by = -1; } }
 void Player::tilt(V3 u, float L) {
@@ -199,7 +199,7 @@ void Player::vr(float dt, In& i, bool W) {
   if (grounded && !i.jump && ((i.flip && (bodyU.y < .85f || i.slide)) || (i.palm && std::hypot(v.x, v.z) > (sliding ? 1.f : 2.5f)))) slide(dt, i, W);
   else if (grounded) { sliding = false; float s = std::hypot(v.x, v.z), k = 1 - std::exp(-dt * (s > 9 ? 1.5f : W ? 9 : 12)), go = stair > 0 ? 3.6f : 6.5f; v.x += (i.mx * go - v.x) * k; v.z += (i.mz * go - v.z) * k; state = W ? "run" : "idle"; if (i.jump) { v.y = 9.5f + (ride.c ? std::max(0.f, ride.l->v.y) * .9f : 0); grounded = false; emit("jump"); } }
   else if (i.glide && !sw && air > .22f) { air += dt; glide(dt, i, W); }
-  else { air += dt; state = sw ? "swing" : i.dive ? "dive" : "air"; v.y -= (i.dive && !sw ? 24 : sw ? 14.5f : v.y > 0 ? 12.5f : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * std::min(1.f, dt * 1.5f);
+  else { air += dt; state = sw ? "swing" : i.dive ? "dive" : "air"; v.y -= (i.dive && !sw ? 24 : sw ? 14.5f : v.y > 0 ? RISE : 11) * dt; if (!i.dive && v.y < -38) v.y += (-38 - v.y) * std::min(1.f, dt * 1.5f);
     if (W) { float mag = std::min(1.f, std::hypot(i.mx, i.mz)), s = std::hypot(v.x, v.z), along = s > .5f ? (v.x * i.mx + v.z * i.mz) / s : mag; if (s > 3) { float d = wrap(std::atan2(i.mx, i.mz) - std::atan2(v.x, v.z)); if (std::fabs(d) < 2.2f) { float t = sgn(d) * std::min(std::fabs(d), (sw ? .75f : 1.25f) * mag * dt), c = std::cos(t), n = std::sin(t), x = v.x; v.x = x * c + v.z * n; v.z = v.z * c - x * n; } } float a = along < -.2f ? 9 : (sw ? 3.5f : 9) * clamp(((sw ? 26 : 15) - s) / 8, 0, 1); v.x += i.mx * a * dt; v.z += i.mz * a * dt; }
     float sp = speed(); if (sp > 42) v *= 1 - std::min(.5f, (sp - 42) * .02f * dt); }
   for (auto& q : i.press) press(dt, q); drawSling(dt, i);

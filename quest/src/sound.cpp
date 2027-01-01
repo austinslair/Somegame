@@ -1,7 +1,7 @@
 #include "sound.h"
 #include "files.h"
 #include <cstdlib>
-void Sound::load() { raw = readFile("sounds.bin"); auto idx = readFile("sounds.txt"); idx.push_back(0); char* s = (char*)idx.data(); while (*s) { char k[40]; int o, n, lp, used = 0; if (sscanf(s, "%39s %d %d %d%n", k, &o, &n, &lp, &used) < 4) break; Take t{(const int16_t*)(raw.data() + o), n}; t.near = lp == 2; t.fine = lp >= 2; if (lp == 1) { loops[k].t = t; if (!strcmp(k, "motor")) loops["maker"].t = t; /* the machine at the desk */ } else bank[k].push_back(t); s += used; while (*s == '\n') s++; } echo.assign(48000, 0); weather(); park(); }
+void Sound::load() { raw = readFile("sounds.bin"); auto idx = readFile("sounds.txt"); idx.push_back(0); char* s = (char*)idx.data(); while (*s) { char k[40]; int o, n, lp, used = 0; if (sscanf(s, "%39s %d %d %d%n", k, &o, &n, &lp, &used) < 4) break; Take t{(const int16_t*)(raw.data() + o), n}; t.near = lp == 2; t.fine = lp >= 2; if (lp == 1) { loops[k].t = t; if (!strcmp(k, "motor")) loops["maker"].t = t; /* the machine at the desk */ if (!strcmp(k, "vent")) loops["hover"].t = t; /* the fans of your gadgets */ } else bank[k].push_back(t); s += used; while (*s == '\n') s++; } echo.assign(48000, 0); weather(); park(); }
 // Birds by day and crickets by night, for the park; and a stream. Every bird has a phrase of its own that it says again after a while, near or far off among the trees
 static std::vector<int16_t> packed(const std::vector<float>& f, float peak) { float m = 1e-6f; for (float v : f) m = std::max(m, std::fabs(v)); std::vector<int16_t> o(f.size()); for (size_t i = 0; i < f.size(); i++) o[i] = (int16_t)(f[i] / m * peak * 32000); return o; }
 void Sound::park() {
