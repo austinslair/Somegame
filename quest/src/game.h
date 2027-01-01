@@ -8,6 +8,7 @@
 #include "sound.h"
 #include "loose.h"
 #include "things.h"
+#include "traffic.h"
 #include "body.h"
 #include "lan.h"
 struct XHand { bool ok = false; V3 p; Q4 q; float trig = 0, grip = 0, x = 0, y = 0; bool a = false, b = false, click = false, thumb = false; };
@@ -57,7 +58,7 @@ private:
   Figure still; V3 guideP, guideF; void guide(float dt); bool guideGo = false;
   Figure me; void dress(float dt); void kick(float dt); V3 legP[2][4]; float legT[2] = {}; bool legOk = false;
   // hands on things (play.cpp)
-  Loose loose; void under(Body& b, std::vector<M4>& to);
+  Loose loose; Traffic traffic; void streets(float dt); void under(Body& b, std::vector<M4>& to);
   Obj *looseM[8] = {}, *threads = nullptr; std::vector<float> bits; int bitN = 0; float shownT = 0, bitT = 0, bitEnd = 0, hitT = 0, fuseT = 0; bool bitNew = false, together = false, spent = false; struct Two { bool on = false, fit = false; Q4 q, F, g[2], hr[2]; V3 o, x, hp[2]; float span = 0; } two; struct Wound { Body* b = nullptr; float t = 0, s = 0; int n = 0; } wound; std::vector<V3> strungP[12]; int strungId[12]; float strungT[12] = {}; Cord strungC[12];
   void weather(float dt); float wetNow = -1, thunderT = 30, clap = 0; int flashes = 0; float dryT = 0, rainIn = 0, parkIn = 0; float rustle = 0, flapT = 0; void at(const char* k, float vol, V3 p, float rate); void spray(V3 p, V3 d, int n, float speed, float wide, float life = .4f, float width = .0016f, float drag = 5, V3 base = {}); void props(); void drop(const std::vector<V3>& P, V3 n, bool wall, V3 ev); bool lineBy(int h, Cable*& c, float& u); bool reaching(int h); bool handOn(int h, const Body& b, V3 a, Q4 g, V3& at, Q4& r, float& rad) const; Body* bodyBy(int h, float near, V3 at, const Body* skip); bool takeThing(int h); void dropFix(int h); bool keepFix(int h); Hold3 fixGrip(int h, bool& hang); void carry(int h, float dt); void both(float dt); void openHand(int h); void wind(float dt); End endOf(const Line& l) const; void cutLoose(int i); bool tie(End a, End b); void fuse(float dt); bool stickEnd(int h, int i); void tieAhead(int h); void hook(Body& b, int h); void hookLine(Cable& c, float u, int h); void hang(float dt); void showThings(); struct Weight { Cable* c = nullptr; Load* l = nullptr; float u = 0; } weight[2]; bool bumpOk = false; float bumpT = 0; V3 rig0; Q4 q0; void tethers(float dt, In& i); void hardware(float dt);
   // what makes a swing feel like one (feel.cpp). give: how far your weight has pulled you away from the web; gap: how far off the city is to the left, to the right and below
