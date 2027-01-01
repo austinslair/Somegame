@@ -10,7 +10,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial import cKDTree
 # what it is made of. The same numbers stand in traffic.cpp
-MATS = ['PAINT', 'GLASS', 'PLASTIC', 'GLOSS', 'CHROME', 'GAP', 'LENS', 'DRL', 'BOWL', 'TAIL', 'STOP', 'AMBER', 'BACKUP', 'PLATE', 'TYRE', 'RIM', 'DISC', 'INSIDE', 'SEAT', 'SKIN', 'CLOTH', 'MESH', 'TAXI', 'UNDER', 'BOX', 'HIDE']
+MATS = ['PAINT', 'GLASS', 'PLASTIC', 'GLOSS', 'CHROME', 'GAP', 'LENS', 'DRL', 'BOWL', 'TAIL', 'STOP', 'AMBER', 'BACKUP', 'PLATE', 'TYRE', 'RIM', 'DISC', 'INSIDE', 'SEAT', 'SKIN', 'CLOTH', 'MESH', 'TAXI', 'UNDER', 'BOX', 'BAR', 'SIGN', 'SEATB', 'HIDE']
 M = {n: i for i, n in enumerate(MATS)}; globals().update(M)
 def cs(pts, s=.05):      # a smooth curve through or close by points
     a = np.array(sorted(pts), float); q = np.linspace(a[0, 0] - .6, a[-1, 0] + .6, 2400); f = PchipInterpolator(a[:, 0], a[:, 1]); v = f(np.clip(q, a[0, 0], a[-1, 0]))
@@ -31,7 +31,7 @@ def poly(P, r=0):      # how far a spot of the plane is outside a shape with cor
         for (ax, ay), (bx, by) in zip(A, B):
             ex, ey = bx - ax, by - ay; t = np.clip(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0, 1); d = np.minimum(d, np.hypot(x - ax - t * ex, y - ay - t * ey)); k = (ay > y) != (by > y); c ^= k & (x < ex * (y - ay) / (ey if ey else 1e-9) + ax)
         return np.where(c, -d, d) - r
-    return f
+    f.box = (*(A.min(0) - r), *(A.max(0) + r)); return f
 def line(P, w):      # a line of half the width w
     P = np.array(P, float)
     def f(x, y):
@@ -42,7 +42,7 @@ def line(P, w):      # a line of half the width w
         d = np.full(x.shape, 1e9); g = np.zeros(x.shape)
         for (ax, ay), (bx, by) in zip(P[:-1], P[1:]): ex, ey = bx - ax, by - ay; l = np.hypot(ex, ey); t = ((x - ax) * ex + (y - ay) * ey) / (l * l); q = np.hypot(x - ax - np.clip(t, 0, 1) * ex, y - ay - np.clip(t, 0, 1) * ey); k = q < d; d = np.where(k, q, d); g = np.where(k, ((x - ax) * ey - (y - ay) * ex) / l, g)
         return g
-    f.mid = mid; f.w = w; return f
+    f.mid = mid; f.w = w; f.box = (*(P.min(0) - w), *(P.max(0) + w)); return f
 def smooth(P, n=8):      # a line with its corners run together
     P = np.array(P, float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, t[-1], n * (len(P) - 1) + 1); return np.c_[PchipInterpolator(t, P[:, 0])(q), PchipInterpolator(t, P[:, 1])(q)]
 class Skin:
@@ -120,17 +120,66 @@ def mirrored(m, build):      # build(m, side) for both sides
 exec(open(__file__.replace('cars.py', 'kinds.py')).read())
 def welded(L):      # corners that are the same are kept once, in the order they are needed
     v, n, f, m, a, t, u = L; n = np.nan_to_num(n); k = np.c_[np.round(v * 8000), np.round(n * 60), m, np.round(a * 20), np.round(t * 1000), np.round(u * 2000) * (np.isin(m, (PLATE,)))[:, None]].astype(np.int64); _, ix, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); f = inv.ravel()[f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]; f = f[np.lexsort((f.min(1),))]; o, first = np.unique(f.ravel(), return_index=True); o = o[np.argsort(first)]; new = np.zeros(len(ix), int); new[o] = np.arange(len(o)); ix = ix[o]; return v[ix], n[ix], new[f], m[ix], a[ix], t[ix], u[ix]
+# ---- the picture laid on every body: seen from the side, from above, from in front and from behind, half of it each, for both halves. Red: how dark a line or a corner is, green: how open a spot lies, blue: what is black trim there, last: letters and stripes
+PX = 1024
+def views(wide): k = PX / wide; return dict(side=(0, 0, 1., k), top=(0, 512, 1., k), front=(0, 768, 1., k), rear=(512, 768, 1., k))      # where each begins; side and top run along z from -wide/2, front and rear along y from 0
+def letters(words, n=(1024, 512)):      # words: (text, middle along the picture, middle up, height, face, turned)
+    from PIL import Image, ImageDraw, ImageFont; im = Image.new('L', (n[0] * 3, n[1] * 3), 0); d = ImageDraw.Draw(im)
+    for w in words:
+        if w[0] == '#': d.polygon([(x * 3, y * 3) for x, y in w[1]], fill=w[2]); continue
+        t, x, y, h, face, gap = w; f = ImageFont.truetype(face, 100); b = f.getbbox('H'); f = ImageFont.truetype(face, int(100 * h * 3 / (b[3] - b[1]))); W = sum(f.getlength(c) + gap * 3 for c in t) - gap * 3; X = x * 3 - W / 2
+        for c in t: d.text((X, y * 3), c, font=f, fill=255, anchor='ls'); X += f.getlength(c) + gap * 3
+    return np.asarray(im.resize(n, Image.LANCZOS), float) / 255
+def picture(name):
+    K = KINDS[name](); P = K['P']; sk = Skin(K.get('skin') or body(P)); wide = K.get('wide', 5.2); k = wide / PX; A = np.ones((PX, PX, 4)) * (1, 1, 0, 0); Z0 = K.get('room'); za, zb = P['za'], P['zb']; R, Ra = P['R'], P['arch']
+    def at(view, u, v):      # the spot of the skin under a dot of a view
+        n = len(u); lo = np.zeros(n); hi = np.full(n, {'side': 1.7, 'top': 3.6, 'front': 7., 'rear': 7.}[view]); base = .7 if view == 'top' else 0
+        mk = {'side': lambda t: (t, v, u), 'top': lambda t: (v, base + t, u), 'front': lambda t: (v, u, t), 'rear': lambda t: (v, u, -t)}[view]
+        for c in np.linspace(0, hi[0], 60)[1:-1]: i = sk.f(*mk(np.full(n, c))) < 0; lo = np.where(i, c, lo)      # from outside: the first wall it meets, not one further in
+        hi = lo + hi[0] / 59
+        for _ in range(8): c = (lo + hi) / 2; i = sk.f(*mk(c)) < 0; lo = np.where(i, c, lo); hi = np.where(i, hi, c)
+        return np.stack(np.broadcast_arrays(*mk((lo + hi) / 2)), 1)
+    S_ = 2      # the skin is smooth: every second dot will do, the rest lie between
+    from scipy.ndimage import zoom
+    for view, (x0, y0, w, h) in dict(side=(0, 0, 1024, 512), top=(0, 512, 1024, 256), front=(0, 768, 512, 256), rear=(512, 768, 512, 256)).items():
+        gu = (np.arange(0, w, S_) + S_ / 2) * k; gv = (np.arange(0, h, S_) + S_ / 2) * k; U, V = np.meshgrid(gu, gv); off = wide / 2 if view in ('side', 'top') else 0; p = at(view, U.ravel() - off, V.ravel()); n = sk.normal(p)
+        ao = np.ones(len(p)); g = lambda q: np.minimum(sk.f(*q.T), np.maximum(q[:, 1], 0))      # how much of the sky and the street a spot sees: the road is near below it
+        occ = 0
+        for d, wt in ((.04, .30), (.10, .30), (.22, .30), (.45, .28), (.8, .22)): occ = occ + wt * np.clip((d - g(p + n * d)) / d, 0, 1)
+        ao = np.clip(1 - occ, .10, 1); up = lambda a: np.stack([zoom(a[..., i].reshape(len(gv), len(gu)), S_, order=1, mode='nearest', grid_mode=True) for i in range(a.shape[-1])], -1); q = up(p).reshape(-1, 3); nn = up(n).reshape(-1, 3); ao = up(ao[:, None]).ravel(); dark = np.ones(len(q)); trim = np.zeros(len(q)); px = k
+        f_ = np.abs(sk.f(*q.T)) < .02
+        for lv, vw, d, o, mt, dep, gate in K['cut'] + K.get('marks', []):
+            if mt in (GLASS, PAINT, HIDE) or getattr(d, 'pane', False): continue
+            e = d(*vw(q)) + o; ok = gate(q) & f_; cov = np.clip(.5 - e / px, 0, 1) * ok
+            if mt == GAP: wd = getattr(d, 'w', .003); dark = np.minimum(dark, 1 - .96 * np.clip((.0029 + max(0, wd - .003) - (e + wd)) / px + .5, 0, 1) * ok); dark = np.minimum(dark, 1 - .16 * np.exp(-np.maximum(e, 0) / .009) * ok)
+            elif mt in (PLASTIC, GLOSS, MESH): trim = np.maximum(trim, cov); dark = np.minimum(dark, 1 - .45 * np.exp(-np.abs(e) / .007) * ok)
+            else: dark = np.minimum(dark, 1 - .6 * np.exp(-np.abs(e) / .006) * ok)
+        I = A[y0:y0 + h, x0:x0 + w]; I[..., 0] = dark.reshape(h, w); I[..., 1] = ao.reshape(h, w); I[..., 2] = trim.reshape(h, w)
+        if view == 'side' and Z0: a, b = int((Z0[3] + wide / 2) / k), int((Z0[4] + wide / 2) / k); yy = (np.arange(h) + .5) * k; I[:, a:b, 0] = 1; I[:, a:b, 2] = 0; I[:, a:b, 1] = np.clip(.45 + .55 * (yy[:, None] - .5) / 1.3, .4, 1)
+    if 'words' in K:
+        L = letters(K['words'](lambda z, y: ((z + wide / 2) / k, 512 - y / k), k)); A[:512, :, 3] = L[::-1]
+    return A
+def pack(path, names, pool):      # size, layers, mip levels, then every level with all its layers, as ASTC 6x6
+    L = pool.map(picture, names)
+    def mips(a):
+        r = [a]
+        while r[-1].shape[0] > 4: x = r[-1]; r.append((x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]) / 4)
+        return r
+    with open(path, 'wb') as f:
+        T_ = [mips(a) for a in L]; f.write(struct.pack('<iii', PX, len(L), len(T_[0]))); [f.write(z) for z in pool.map(squeeze, [T_[i][l] for l in range(len(T_[0])) for i in range(len(T_))])]
+def squeeze(a): import astc_encoder as ac; n = a.shape[0]; c = ac.ASTCContext(ac.ASTCConfig(ac.ASTCProfile.LDR, 6, 6, 1, 60), 1); return c.compress(ac.ASTCImage(ac.ASTCType.U8, n, n, 1, (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8).tobytes()), ac.ASTCSwizzle.from_str('RGBA'))
 def save(path, cars):
     with open(path, 'wb') as o:
         o.write(struct.pack('<i', len(cars)))
         for c in cars:
-            o.write(struct.pack('<8f', *c['head'])); o.write(struct.pack('<i', len(c['lods'])))
+            big_ = max(np.abs(l[0]).max() for l in c['lods']); unit = 8000. if big_ < 4 else 32000 / big_; o.write(struct.pack('<9f', *c['head'][:7], unit, c['wide'])); o.write(struct.pack('<i', len(c['lods'])))
             for v, n, f, m, a, t, u in map(welded, c['lods']):
-                assert len(v) < 65000, len(v); o.write(struct.pack('<2i', len(v), f.size)); P = np.clip(np.round(v * 8000), -32767, 32767).astype('<i2'); N = np.clip(np.round(n * 127), -127, 127).astype('i1'); T = np.round(t[:, :3] * 8000).astype('<i2'); U = np.round(np.clip(u, -4, 4) * 8000).astype('<i2')
+                assert len(v) < 65000, len(v); o.write(struct.pack('<2i', len(v), f.size)); P = np.clip(np.round(v * unit), -32767, 32767).astype('<i2'); N = np.clip(np.round(n * 127), -127, 127).astype('i1'); T = np.round(t[:, :3] * unit).astype('<i2'); U = np.round(np.clip(u, -4, 4) * 8000).astype('<i2')
                 o.write(P.tobytes()); o.write(N.tobytes()); o.write(m.astype('u1').tobytes()); o.write(np.clip(a * 255, 0, 255).astype('u1').tobytes()); o.write(T.tobytes()); o.write(np.round(t[:, 3]).astype('u1').tobytes()); o.write(U.tobytes()); o.write(f.astype('<u2').tobytes())
             g = c['grid']; o.write(struct.pack('<3i4f', *g['n'], *g['lo'], g['h'])); o.write(np.clip(np.round(g['d'] * 8000), -32767, 32767).astype('<i2').tobytes())
 if __name__ == '__main__':
     names = sys.argv[2].split(',') if len(sys.argv) > 2 else list(KINDS)
-    with Pool(min(4, len(names) * 2)) as pool: R = {(n, l): pool.apply_async(make, (n, l)) for n in names for l in range(4)}; G = {n: pool.apply_async(grid, (n,)) for n in names}; cars = [dict(head=KINDS[n]()['head'], lods=[R[n, l].get() for l in range(4)], grid=G[n].get()) for n in names]
+    with Pool(min(4, len(names) * 2)) as pool: R = {(n, l): pool.apply_async(make, (n, l)) for n in names for l in range(4)}; G = {n: pool.apply_async(grid, (n,)) for n in names}; cars = [dict(head=KINDS[n]()['head'], wide=KINDS[n]().get('wide', 5.2), lods=[R[n, l].get() for l in range(4)], grid=G[n].get()) for n in names]
     for n, c in zip(names, cars): print(n, [f'{len(l[0])}/{len(l[2])}' for l in map(welded, c['lods'])])
     save(sys.argv[1], cars)
+    with Pool(4) as pool: pack(sys.argv[1].replace('cars.bin', 'carskin.bin'), names, pool)
