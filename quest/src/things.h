@@ -5,7 +5,7 @@
 #include <functional>
 #include <list>
 #include <vector>
-enum Kind { CRATE, BARREL, BIN, CONE, BALL, TYRE, WEB, GUN, CART, FLASK, KNOB, LEVER, ROD, KINDS };      // KNOB, LEVER, ROD: of the bench where web fluid is made; they go only where the bench lets them (fluid.cpp). GUN: a web shooter taken off its wrist (guns.cpp)
+enum Kind { CRATE, BARREL, BIN, CONE, BALL, TYRE, WEB, GUN, CART, FLASK, TECH, KNOB, LEVER, ROD, KINDS };      // TECH: a part you made (tech.cpp). KNOB, LEVER, ROD: of the bench where web fluid is made; they go only where the bench lets them (fluid.cpp). GUN: a web shooter taken off its wrist (guns.cpp)
 struct Cable; struct Body;
 struct Load { float u = 0; V3 d, v; const void* who = nullptr; };                        // something pushing on a line, and how far the line is out of place there
 struct Nock { Cable* c = nullptr; Load* l = nullptr; float t = 0, pull = 0; bool had = false, fly = false, back = false; V3 dir; int k = 0; };

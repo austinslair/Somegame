@@ -62,7 +62,7 @@ void Game::pals(float dt) {
 }
 // Their phone. In the pocket it goes with the leg, and out of it with the gloves, held just as you hold yours: so it sits right in them however late the picture is. The map on it is painted here, from where they look on it; of YouTube only its sign is shown
 void Game::palPhone(int i, const Snap& s, float dt) {
-  PalPhone& P = palTel[i]; if (!P.o) return; const auto &t = s.tel; const V3 E = head(); const auto& k = w.num["pocket"]; const Joint& g = palBody[i].j[Figure::LEG0]; const V3 in = g.wp + g.wq * V3{k[0], k[1] * g.k, k[2]}; if (len(in - E) > 40) { P.o->on = P.pouch->on = P.there = false; return; }
+  PalPhone& P = palTel[i]; if (!P.o) return; const auto &t = s.tel; const V3 E = head(); const auto& k = w.num["pocket"]; const Joint& g = palBody[i].j[Figure::HIPS]; const V3 in = g.wp + g.wq * V3{k[0], k[1] * g.k, k[2]}; if (len(in - E) > 40) { P.o->on = P.pouch->on = P.there = false; return; }
   V3 at = in; Q4 r = g.wq * Q4{k[3], k[4], k[5], k[6]}; if (t.by >= 0 && !t.two) { phoneIn(t.by ? 1 : -1, at, r); at = s.hp[t.by] + s.hq[t.by] * at; r = s.hq[t.by] * r; }
   if (t.by >= 0 && t.two) { V3 A[2]; Q4 R[2]; for (int h = 0; h < 2; h++) { duoIn(h, t.wide, A[h], R[h]); A[h] = s.hp[h] + s.hq[h] * A[h]; R[h] = s.hq[h] * R[h]; } at = (A[0] + A[1]) * .5f; r = slerp(R[0], R[1], .5f); if (t.wide) r = r * Q4::axis(Y1, (t.turned ? 1 : -1) * PI / 2); } r = r.unit();
   if (P.by != t.by || P.two != t.two || P.wide != t.wide) { P.T = 0; P.by = t.by; P.two = t.two; P.wide = t.wide; } if (!P.there || len(at - P.at) > 3) P.T = 1; if (P.T <= 0) P.go.from(P.at + s.v * dt, P.q, at, r); P.T = std::min(1.f, P.T + dt * (t.by >= 0 ? 7.f : 4.5f)); if (P.T < 1) P.go.to(P.T, at, r); P.at = at; P.q = r; P.there = true;

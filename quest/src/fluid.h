@@ -1,4 +1,4 @@
-// What web fluid needs, in shapes: the cartridge, its cradle on the web shooter, the holder on the left thigh, and the bench at home with its mixer, beaker, filler and bottles
+// What web fluid needs, in shapes: the cartridge, its cradle on the web shooter, and the bench at home with its mixer, beaker, filler and bottles
 #pragma once
 #include "shooter.h"
 namespace Lab {
@@ -22,14 +22,7 @@ inline void cradle(Kit& K) {
   F q{{0, DOCK.y - R - .0052f, DOCK.z - .004f}, Z, X, Y}; K.block(q, .0215f, .0078f, .0026f, 5, Kit::edge(0, .0040f, .0010f), Kit::GUN);
   for (float s : {-1.f, 1.f}) { const float z = DOCK.z - .004f + s * .0155f; std::vector<Kit::Loop> L; for (int k = 0; k <= 16; k++) { const float a = mix(-2.15f, 2.15f, k / 16.f), e = std::fabs(k / 8.f - 1) > .99f ? .0004f : 0; const V3 d{std::sin(a), -std::cos(a), 0}, c{0, DOCK.y, z}; Kit::Loop l; for (auto [r, w] : {std::pair{R + .0003f + e, -.0024f}, {R + .0013f - e, -.0024f}, {R + .0013f - e, .0024f}, {R + .0003f + e, .0024f}}) l.push_back(c + d * r + Z * w); L.push_back(l); } K.skin(L, Kit::STEEL); }
 }
-// how far out (away from the body) and which way the left thigh faces, for each of the four
-struct Hang { V3 at, ax, n; };
-inline Hang hang(int k, const std::function<float(float, float)>& surf) { const float z = (k - 1.5f) * .0265f, y = -.170f; auto p = [&](float y, float z) { return V3{surf(y, z), y, z}; }; const V3 ax = norm(p(y + .03f, z) - p(y - .03f, z)), t = norm(p(y, z + .012f) - p(y, z - .012f)), n = norm(cross(ax, t)); const V3 o = n.x < 0 ? n * -1.f : n; return {p(y, z) + o * (R + .0042f), ax, o}; }
-inline void holder(Kit& K, const std::function<float(float, float)>& surf) {
-  auto even = [&](float y, float z) { float s = 0; for (int i = -3; i <= 3; i++) for (int j = -1; j <= 1; j++) s += surf(y + i * .008f, z + j * .006f) / 21; return s; };      // the thigh without its small bumps, so the cloth has straight edges
-  std::vector<Kit::Loop> L; for (int j = 0; j <= 9; j++) { const float y = mix(-.212f, -.134f, j / 9.f), e = j == 0 || j == 9 ? .0016f : 0; Kit::Loop l; for (int k = 0; k <= 18; k++) { const float u = -1 + k / 9.f, z = u * .055f, s = std::max(even(y, z), std::fabs(u) < .9f ? surf(y, z) - .0014f : 0); l.push_back({s + .0030f * std::pow(std::max(0.f, 1 - u * u * u * u * u * u), .5f) - e - .0004f, y, z}); } for (int k = 18; k >= 0; k -= 2) { const float z = (-1 + k / 9.f) * .055f; l.push_back({even(y, z) - .008f, y, z}); } L.push_back(l); } K.skin(L, Kit::HEM);
-  for (int k = 0; k < HIP; k++) { const Hang h = hang(k, surf); const V3 t = norm(cross(h.ax, h.n)); F q{h.at - h.ax * (HALF + .0022f), t, norm(cross(h.ax, t)), h.ax}; K.turned(q, {{.0070f, 0}, {.0098f, .0006f}, {.0111f, .0020f}, {.0111f, .0180f}, {.0108f, .0188f}, {.0100f, .0190f}, {.0098f, .0184f}, {.0098f, .0040f}}, 24, Kit::RUBBER); K.turned(q, {{.0112f, .0090f}, {.0115f, .0094f}, {.0115f, .0126f}, {.0112f, .0130f}}, 24, Kit::STEEL, false); }
-}
+struct Hang { V3 at, ax, n; };      // a cartridge on your belt: where, which way it stands, which way is out
 inline void bottle(Kit& K) {
   const float r = .034f, b = -BOTTLE; F q = up({0, b, 0}); K.turned(q, {{.027f, .0008f}, {.0315f, .0014f}, {.0335f, .0040f}, {r, .0080f}, {r, .1080f}, {.0330f, .1140f}, {.0300f, .1200f}, {.0240f, .1265f}, {.0170f, .1310f}, {.0135f, .1345f}, {.0130f, .1380f}, {.0130f, .1580f}}, 36, FILL);
   K.turned(q, {{r + .00035f, .0300f}, {r + .0005f, .0304f}, {r + .0005f, .0836f}, {r + .00035f, .0840f}}, 36, WHITE, false); K.turned(q, {{r + .0006f, .0700f}, {r + .0008f, .0703f}, {r + .0008f, .0777f}, {r + .0006f, .0780f}}, 36, STRIPE, false);      // the label, and the stripe on it that tells them apart

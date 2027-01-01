@@ -12,6 +12,7 @@ struct Ev { const char* k; float v; int i; };
 struct Perch { bool on = false; V3 p, lip, n; Cable* c = nullptr; float u = 0; bool thin = false; int car = -1; V3 v, cp, cl, cn; };      // car, v: on a train, which goes that fast (cp, cl, cn: the same, seen from the car). somewhere to land: where your feet go, where the web sticks, which way is out
 struct Player {
   struct { bool on = false, went = false; Perch to; int hand = 0; float t = 0, best = 1e9f, lift = 0, still = 0, boost = 1, jump = 0, top = 0; } zip; struct { bool on = false; Perch to; int hand = 0; float got = 0, yaw = 0; bool seen = false; } aimed; Perch perch(V3 o, V3 d, const Perch& was); void zipTo(const Perch& q, int hand); void zipEnd(); bool zipping(float dt, In& i);
+  struct Tune { float wide = 1, reach = 1, kick = 1, fly = 1, stiff = 1, reel = 1, use = 1; } tune[2];      // what the parts on each web shooter make of its webs (tech.cpp)
   City& city; V3 pos, vel, safe; Line lines[2]; const char* state = "air"; bool grounded = false, onG = false, climbing = false, sliding = false, stuck = false; int rod = -1; float rodS = 0;      // the flagpole you stand on
   // what is under your feet when it is slim: the line along its top, for the feet to stand on. under: the box you stand on, though your middle may be beside it (off: how to get back over it)
   struct { bool on = false; V3 a, b; } beam; int under(V3& off); V3 footing() { V3 o; return grounded && !stuck && !tilted() && under(o) >= 0 ? pos + o : pos; } void balance();

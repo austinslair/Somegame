@@ -22,7 +22,8 @@ bool Game::lineBy(int h, Cable*& c, float& u) { V3 S = seen(h); float m = p.grou
 bool Game::reaching(int h) { Cable* c; float u; return lineBy(h, c, u) || onWeb(h) || gripAt(seen(h), head(), .115f).k || [&] { Grip k; return poleGrip(h, k); }(); }
 Body* Game::bodyBy(int h, float near, V3 at, const Body* skip) { Body *o = nullptr; float m = near; for (Body* b : things.near) { if (!b->alive || b == skip || b == p.on || (b->held && (hs[1 - h].hold != b || b->kind >= GUN)) || len(b->pos - at) > b->r * 1.8f + .24f) continue; float d = surface(*b, at).d; if (d < m) { m = d; o = b; } } return o; }
 bool Game::takeThing(int h) {
-  HandS& H = hs[h]; if (Body* b = bodyBy(h, .15f, seen(h), nullptr)) { H.hold = b; b->held = true; b->sleep = false; two.on = false; return true; } Cable* c; float u; if (lineBy(h, c, u)) { if (Line& l = p.lines[h]; l.on && l.body && l.bond) { End E = endOf(l), T; T.cab = c; T.u = u; cutLoose(h); tie(E, T); hap(h, 1, 110); } else if (l.on) p.letGo(h); p.hold(h, *c, u, H.off); H.fix = 3; hap(h, .8f, 60); return true; } return false;
+  HandS& H = hs[h]; Body* dial = nullptr; { const Pinch& P = pinch(Pinch::WAYS / 2); const V3 tips = seen(h) + H.worn * V3{P.c.x * (h ? 1 : -1), P.c.y, P.c.z}; float d = .075f; for (Body* b : things.near) if (b->alive && !b->held && b->kind == KNOB) if (const float e = len(b->pos - tips); e < d) d = e, dial = b; }      /* of several knobs in a row the one your fingertips are at, not your palm */
+  if (Body* b = dial ? dial : bodyBy(h, .15f, seen(h), nullptr)) { H.hold = b; b->held = true; b->sleep = false; two.on = false; return true; } Cable* c; float u; if (lineBy(h, c, u)) { if (Line& l = p.lines[h]; l.on && l.body && l.bond) { End E = endOf(l), T; T.cab = c; T.u = u; cutLoose(h); tie(E, T); hap(h, 1, 110); } else if (l.on) p.letGo(h); p.hold(h, *c, u, H.off); H.fix = 3; hap(h, .8f, 60); return true; } return false;
 }
 void Game::dropFix(int h) { HandS& H = hs[h]; p.unhold(h); H.fix = 0; H.used = true; hap(h, .3f, 30); }
 bool Game::keepFix(int h) { HandS& H = hs[h]; auto& g = p.holds[h]; if (!g.on) return false; g.o = H.off; return g.pull <= 1.35f; }
@@ -39,6 +40,7 @@ bool Game::handOn(int h, const Body& b, V3 a, Q4 g, V3& at, Q4& r, float& rad) c
   const V3 l = b.into(a - b.pos); auto W = [&](V3 p) { return b.pos + b.out(p); };
   if (b.kind == GUN) { best = 1e9f; bar(W({0, 0, .048f}), b.Z, .030f); }      // round its bracelet
   else if (b.kind == CART) { best = 1e9f; bar(W({0, 0, -.022f}), b.Z, .0125f); }      // by its foot: the nozzle looks out of your fist
+  else if (b.kind == TECH) { best = 1e9f; bool puck = false; for (auto& m : maker.m) puck |= m.b == &b && m.d.kind == Tech::GADGET; bar(b.pos, puck ? b.Y : b.Z, puck ? .0235f : .0090f); }
   else if (b.kind == FLASK) { best = 1e9f; bar(W({0, clamp(l.y, -.045f, .010f), 0}), b.Y, .034f); }
   else if (b.kind == LEVER) { best = 1e9f; bar(b.pos, b.X, .0085f); } else if (b.kind == ROD) { best = 1e9f; bar(W({0, .062f, 0}), b.Y, .0068f); }
   else if (b.kind == KNOB) { const Pinch& P = pinch(hs[h].way); const V3 A{P.a.x * side, P.a.y, P.a.z}, C{P.c.x * side, P.c.y, P.c.z}, w = g * A; const float n = angle(Q4::between(w, b.Z), {}); r = (slerp({}, Q4::between(w, b.Z), n > .30f ? 1 - .30f / n * .5f : .5f) * g).unit(); at = b.pos - b.Z * .0095f - r * C; rad = .019f; return true; }      // from wherever your hand comes: it only tips until its fingers stand round the knob, and still leans a little the way your own does
