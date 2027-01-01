@@ -57,7 +57,8 @@ mediump vec2 deck(vec3 d){d/=abs(d.x)+abs(d.z)+max(d.y,.0005);vec2 p=vec2(d.x+d.
 const char* const THROUGH = R"(
 mediump vec3 through(mediump vec3 c,mediump vec3 v,float D,float y,vec3 a){
 #ifndef CLOSE
-float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*(d*2.2e-7+.00012+uRain*.0013));c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
+float d=D-25.,h=max(y,cameraPosition.y);if(d>0.){mediump float k=exp(-d*((d*3.6e-7+.00030)*uHaze.x/(1.+uHaze.y*max(y+cameraPosition.y,0.))+uRain*.0013));      // thicker low down than over the roofs
+c=mix(sky(vec3(v.x,max(v.y,0.),v.z)),c,k);}
 #endif
 #ifndef LOW
 if(h>46.)c=misted(c,v,mix(vec2(0.,1.),veil(a),smoothstep(46.,58.,h)));

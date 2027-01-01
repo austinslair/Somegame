@@ -17,7 +17,7 @@ struct Proto {
   bool noClouds = false, noRays = false;      // for the speed test
   std::vector<Box> all; std::vector<float> solid, loose;   // solid: low and high corner of each box you can touch. loose: kind, x, z, y, turn of each thing you can carry
   ~Proto() { if (job.joinable()) job.join(); if (planner.joinable()) planner.join(); }
-  Town town_; Street street_; Ads ads_; House::Stuff at(V3 p) const; std::vector<int> brow; std::vector<float> fronts; struct Look { int kind, tint, roof = -1; }; House halloran; Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1; int home = 0;
+  Town town_; Street street_; Ads ads_; House::Stuff at(V3 p) const; std::vector<int> brow; std::vector<float> fronts; struct Look { int kind, tint, roof = -1; }; void garage(float x, float z, float a); std::vector<std::array<float, 4>> gates; House halloran; Clouds clouds; V3 gal[3]; V3 sun; bool rays = true; int day = -1; int home = 0;
   void light(World& w, int d); float open(V3 p) const; void air(World& w, const Eyes& e);      // light: day, sunset or night; open: how much of the sky you see from a spot; air: the sunlight in the air, before each frame
   static inline bool gym = false; void row(float x, float z, float y, int n, bool big); void gear(); void plaza(); void layout();      // gym: the posts, bars and walls the tests of the hands were made for; the game has none of them
   void put(World& w, std::vector<uint8_t>& geo); void start(World& w, City& c); void update(World& w, V3 eye); void touch(World& w, const V3* c, const float* r, int n); void bow(World& w, std::vector<int> which, V3 eye);

@@ -6,18 +6,21 @@
 #include "belt.h"
 #include "brew.h"
 using std::string;
-static const char* OUT = R"(uniform sampler2D uShadow;out vec3 vP;out vec3 vN;out vec4 vU;out float vK;out float vS;out highp vec4 vF;
-void done(vec3 p,vec3 n){vP=p;vN=n;vF=vec4(0.);vU=vec4(uv,paint);vec2 q=p.xz+uSun.xz*.4;vS=smoothstep(-.6,.6,p.y-textureLod(uShadow,(q+vec2(1000.,1264.))/vec2(3744.,4064.),0.).x);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);})";
-// cloth in the wind: folds that run along with the air, never quite straight, short ones over long ones. g: which way it rises
-static const char* RIPPLE = R"(uniform highp vec4 uWind;uniform highp vec3 uWindAt;uniform highp float uFlap;
-highp float ripple(highp vec3 q,out highp vec3 g){const highp vec3 A=vec3(11.,17.,-9.),B=vec3(-23.,14.,27.);highp vec3 d=uWind.xyz;highp float s=dot(q,d),a=dot(q,A),b=dot(q,B)+uFlap*.31,p=s*38.-uFlap+1.5*sin(a),r=s*81.-uFlap*1.63+1.8*sin(b),e=.62+.38*sin(dot(q,vec3(7.,-5.,8.))-uFlap*.23);
-g=(cos(p)*.62*(d*38.+A*(1.5*cos(a)))+cos(r)*.30*(d*81.+B*(1.8*cos(b))))*e;return (.62*sin(p)+.30*sin(r))*e;}
+static const char* OUT = R"(uniform sampler2D uShadow;out vec3 vP;out vec3 vN;out vec4 vU;out float vK;out float vS;out highp vec4 vF;out mediump vec3 vCa;out mediump vec3 vCb;
+void done(vec3 p,vec3 n){vP=p;vN=n;vF=vec4(0.);vCa=vCb=vec3(0.);vU=vec4(uv,paint);vec2 q=p.xz+uSun.xz*.4;vS=smoothstep(-.6,.6,p.y-textureLod(uShadow,(q+vec2(1000.,1264.))/vec2(3744.,4064.),0.).x);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);})";
+// cloth in the wind: thin creases that run along with the air and shiver, sharp on top and wide between, and where the cloth is loose, on the side away from the wind, it beats. It all sticks to the cloth, wherever arms and legs go.
+// vF: how far across the creases, twice (wide ones, fine ones), how far along with the air, how much of it. vCa, vCb: which way the two kinds go up, in the world
+static const char* RIPPLE = R"(uniform highp vec4 uWind;uniform highp float uFlap;
+mediump vec4 creases(highp vec4 f,mediump vec3 A,mediump vec3 B){highp float t=uFlap,s=f.z,u=s*24.-t,v=s*43.-t*1.63+f.y*.21,a=f.x+1.7*sin(u)+.55*sin(v),b=f.y+1.3*sin(u*1.31+2.)+.8*sin(v*1.17);
+mediump float sa=sin(a),sb=sin(b),qa=inversesqrt(sa*sa+.025),qb=inversesqrt(sb*sb+.05),e=.5+.5*sin(s*7.-t*.37+f.x*.06),ka=(1.-smoothstep(.5,1.5,fwidth(f.x)))*(.45+.55*e),kb=(1.-smoothstep(.5,1.5,fwidth(f.y)))*(1.-.45*e);
+mediump vec3 W=uWind.xyz;return vec4((A+W*(41.*cos(u)+24.*cos(v)))*(-sa*cos(a)*qa*ka*.0044)+(B+W*(41.*cos(u*1.31+2.)+40.*cos(v*1.17)))*(-sb*cos(b)*qb*kb*.0019),(1.-abs(sa))*ka*.7+(1.-abs(sb))*kb*.3);}
 )";
 static const char* BODYV = R"(in vec3 position;in vec3 normal;in vec2 uv;in vec2 paint;in float slot;in vec4 i4;in vec4 w4;uniform mat4 uB[23];uniform vec3 uSun;
 #OUT
-#RIPPLE
+uniform highp vec4 uWind;uniform highp vec3 uWindAt;uniform highp float uFlap;      // uWindAt: the same wind, slower to turn: it says which way the creases run
 void main(){ivec4 i=ivec4(i4+.5);mat4 Q=uB[i.x]*w4.x+uB[i.y]*w4.y+uB[i.z]*w4.z+uB[i.w]*w4.w;vec3 P=(Q*vec4(position,1.)).xyz/dot(w4,vec4(1.)),N=mat3(Q)*normal,q=P-uWindAt;vec4 F=vec4(0.);
-if(uWind.w>.005&&slot<.5){float a=smoothstep(.02,.62,uWind.w)*(.5+.5*smoothstep(-.8,.15,dot(normalize(N),uWind.xyz)))*smoothstep(1.50,1.42,position.y)*smoothstep(.06,.20,position.y)*smoothstep(.57,.47,abs(position.x));vec3 g;P+=normalize(N)*(ripple(q,g)*a*.0125);F=vec4(q,a);}done(P,N);vF=F;vK=slot;})";
+if(uWind.w>.005&&slot<.5){vec3 n=normalize(N),D=normalize(transpose(mat3(Q))*uWindAt),q=position-vec3(0.,1.1,0.),A=vec3(86.,38.,-44.),B=vec3(-66.,92.,122.);A-=D*dot(A,D);B-=D*dot(B,D);float lee=smoothstep(-.35,.75,dot(n,uWind.xyz)),s=dot(q,D),
+a=smoothstep(.02,.55,uWind.w)*(.38+.62*lee)*smoothstep(1.50,1.42,position.y)*smoothstep(.06,.20,position.y)*smoothstep(.57,.47,abs(position.x));P+=n*(a*(lee*(.0065*sin(s*24.-uFlap)+.0035*sin(s*43.-uFlap*1.63))+.0015));F=vec4(dot(q,A),dot(q,B),s,a);vec3 wa=mat3(Q)*A,wb=mat3(Q)*B;done(P,N);vCa=wa;vCb=wb;}else done(P,N);vF=F;vK=slot;})";
 // fingers bend at three joints; the root of each one is soft skin that goes half way with it, and the skin between two fingers goes with both
 static const char* HANDV = R"(in vec3 position;in vec4 normal;in vec2 uv;in vec2 paint;in vec4 slot;in vec3 fpos;in vec3 fnor;in vec2 fing;uniform mat4 modelMatrix;uniform vec3 uSun;uniform vec4 uWrist;uniform float uCurl[5];uniform float uRoot[5];uniform vec3 fB[5];uniform vec3 fL[5];uniform mat3 fM[5];
 #OUT
@@ -27,7 +30,7 @@ void main(){vec3 q=position,n=slot.x>.5?fpos:normal.xyz;if(slot.w>.5){float a=(1
 float w1=fing.y,w2=normal.w;if(w1+w2>.004){int i=int(fing.x+.5),f=i/8,g=i-f*8;vec3 p=fpos,m=fnor;finger(p,m,f);q=q*(1.-w1-w2)+p*w1;n=n*(1.-w1-w2)+m*w1;if(w2>.004){p=(position-fB[g])*fM[g];m=normal.xyz*fM[g];finger(p,m,g);q+=p*w2;n+=m*w2;}}
 done((modelMatrix*vec4(q,1.)).xyz,mat3(modelMatrix)*n);vK=slot.x==9.?9.+.4*uCurl[0]:slot.x;vU.xy+=slot.yz*(smoothstep(.3,1.4,uCurl[4])/60.);})";
 // red with thin black web lines, dark satin blue without. vU: which line you are between (round, along), how far inside the red, how open to the sky
-static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;in highp vec4 vF;
+static const char* SUITF = R"(in vec3 vP;in vec3 vN;in vec4 vU;in float vK;in float vS;in highp vec4 vF;in mediump vec3 vCa;in mediump vec3 vCb;
 )" LAMPS R"(
 #RIPPLE
 
@@ -76,7 +79,7 @@ else if(m==11){float z=vP.y-uFill.w,f=fwidth(vP.y)+1e-5;b=mix(uFill.rgb,vec3(.08
 else if(m==14){b=uFill.rgb;if(uFill.w>0.){float r=length(vU.xy)*150.;b=mix(b,vec3(.86,.88,.90),.55*smoothstep(.1,.95,sin(atan(vU.y,vU.x)*2.+r*1.7-uFill.w)));}ro=.10;me=0.;}else if(m==15){b=vec3(.02);ro=.05;me=0.;}else if(m==16){b=uFill.rgb*.8;ro=.4;me=0.;}else if(m==17){b=vec3(.072,.074,.078);ro=.46;me=.55;}
 float a=ro*ro;a=sqrt(min(1.,a*a+min(.30,.5*(dot(dx,dx)+dot(dy,dy)))));ro=sqrt(a);float nv=max(dot(n,v),.02),nl=max(dot(n,uSun),0.)*vS,ao=vU.w;vec3 h=normalize(v+uSun),r=reflect(-v,n),f0=mix(vec3(.045),b,me);float nh=max(dot(n,h),0.),d=nh*nh*(a*a-1.)+1.,fr=pow(1.-nv,5.);
 vec3 F=f0+(max(vec3(mix(.45,1.-ro,me)),f0)-f0)*fr,c=b*(1.-me)*(soft(n)*ao+uSunCol*nl);return c+around(r,ro)*F*ao*mix(1.,.75+.25*vS,me)+uSunCol*F*min(6.,a*a/(3.1416*d*d)*.25/max(nv*.6+.4*nl,.15))*nl+(m==9?lit(vec2(vU.x,-vU.y)*1000.)*clamp((vK-9.)*2.5,0.,1.):m==13?uFill.rgb*uFill.w:vec3(0.));}
-void main(){vec3 n1=normalize(vN),v1=normalize(cameraPosition-vP);if(vK>2.5){float k=1.-abs(dot(n1,v1));frag=outc(vec4(tone(made(n1,v1)),abs(vK-15.)<.5?.10+.62*k*k*k:1.));return;}mediump vec3 n=n1,v=v1,S=uSun,SC=uSunCol;mediump float ao=vU.w;if(vF.w>.01){highp vec3 g;highp float h=ripple(vF.xyz,g);g*=vF.w*.026;n=normalize(n1-(g-n1*dot(g,n1)));ao*=1.-.62*vF.w*(.5-.5*h);}mediump float d=max(dot(n,S),0.)*vS,fr=1.-max(dot(n,v),0.);float e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
+void main(){vec3 n1=normalize(vN),v1=normalize(cameraPosition-vP);if(vK>2.5){float k=1.-abs(dot(n1,v1));frag=outc(vec4(tone(made(n1,v1)),abs(vK-15.)<.5?.10+.62*k*k*k:1.));return;}mediump vec3 n=n1,v=v1,S=uSun,SC=uSunCol;mediump float ao=vU.w;if(vF.w>.01){mediump vec4 q=creases(vF,vCa,vCb);q*=vF.w;n=normalize(n1-(q.xyz-n1*dot(q.xyz,n1)));ao*=1.-.42*vF.w+.55*q.w;}mediump float d=max(dot(n,S),0.)*vS,fr=1.-max(dot(n,v),0.);float e=fwidth(vU.z)*.7+1e-5,g=fract(vU.x),px=.00085/max(length(fwidth(vP))*.8,1e-6);
 mediump float red=smoothstep(-2.*e,0.,vU.z),web=max(ln(vU.x,px),ln(vU.y-(vU.y>90.?.22:.42)*g*(1.-g),px)),up=vU.y>90.?smoothstep(100.16,100.42,vU.y):1.,edge=smoothstep(.7,-.7,abs(vU.z)/(fwidth(vU.z)+1e-6)-px*1.15);
 mediump vec3 c=mix(vec3(.010,.044,.092),mix(vec3(.40,.011,.017),vec3(.010),web*up*.9),red);c=mix(c,vec3(.010),edge);mediump float gl=mix(.26,.075,red);
 if(vK>1.5){c=vec3(.011);gl=.22;}else if(vK>.5){c=vec3(.25,.265,.28);gl=.5;}

@@ -20,7 +20,12 @@ void base_(Shape_& s, float r, bool f, int lay) {      // the cast foot it is bo
   const int n = f ? 32 : 10; turned(s, {}, f ? vector<Shape_::At>{{r * 2.15f, 0, 0}, {r * 2.15f, .026f, .03f}, {r * 2.08f, .034f, .04f}, {r * 1.68f, .040f, .1f}, {r * 1.60f, .056f, .12f}, {r * 1.56f, .10f, .15f}, {r * 1.42f, .54f, .4f}, {r * 1.46f, .56f, .42f}, {r * 1.46f, .60f, .44f}, {r * 1.38f, .625f, .46f}, {r * 1.10f, .74f, .52f}, {r * 1.0f, .80f, .55f}} : vector<Shape_::At>{{r * 2.1f, 0, 0}, {r * 1.6f, .05f, .1f}, {r * 1.42f, .60f, .4f}, {r * 1.0f, .80f, .5f}}, n, lay);
   if (f) { for (int k = 0; k < 4; k++) { const float a = (k + .5f) * PI / 2; turned(s, {std::cos(a) * r * 1.88f, .034f, std::sin(a) * r * 1.88f}, vector<Shape_::At>{{.017f, 0, .1f}, {.017f, .018f, .4f}, {.009f, .020f, .5f}, {.009f, .036f, .8f}, {0, .038f, .9f}}, 6, PAINT + ZINC); } lump(s, {}, Z1, -X1, {-.052f, .20f, r * 1.30f}, {.052f, .46f, r * 1.56f}, lay, .5f); s.lay = PAINT + ZINC; s.knob({-r * 1.56f, .43f, 0}, -X1, .009f, .005f, 6); } }
 Shape_ lamp(int lod) {
-  Shape_ s; const bool f = !lod; limb(s, {{0, .79f, 0}, {0, 3.0f, 0}, {0, 5.2f, 0}, {0, 7.2f, 0}}, .098f, .058f, f ? 24 : 7, POLE_, .5f, .4f); base_(s, .10f, f, POLE_); onto(s, lamptop(lod), {}); return s;
+  Shape_ s; const bool f = !lod;
+  if (lod > 1) {      // down the street: the same outline, a tenth of the work
+    limb(s, {{0, 0, 0}, {0, 7.2f, 0}}, .115f, .058f, 4, POLE_, .5f, .4f); limb(s, {sweep_(0), sweep_(.35f), sweep_(.7f), sweep_(1)}, .058f, .036f, 4, POLE_, .5f, .4f); lump(s, {}, X1, Z1, {2.14f, 8.796f, -.155f}, {2.88f, 8.875f, .155f}, POLE_, .5f, 1);
+    const V3 p[4] = {{2.33f, 8.792f, -.118f}, {2.80f, 8.792f, -.118f}, {2.80f, 8.792f, .118f}, {2.33f, 8.792f, .118f}}, n[4] = {-Y1, -Y1, -Y1, -Y1}; const float uv[4][2] = {{.252f, .282f}, {.498f, .282f}, {.498f, .404f}, {.252f, .404f}}; s.lay = MORE + LED; s.ao = 1; s.quad(p, n, uv); return s;
+  }
+  limb(s, {{0, .79f, 0}, {0, 3.0f, 0}, {0, 5.2f, 0}, {0, 7.2f, 0}}, .098f, .058f, f ? 24 : 7, POLE_, .5f, .4f); base_(s, .10f, f, POLE_); onto(s, lamptop(lod), {}); return s;
 }
 Shape_ crook(int lod) {
   Shape_ s; const bool f = !lod; const int P = CLEAN + BLACK; const bool tiny = lod > 1; const int n = f ? 40 : tiny ? 5 : 10;

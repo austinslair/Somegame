@@ -9,21 +9,24 @@
 namespace {
 // eight colours of each kind. The first four are everywhere, the others belong to one part of town or another (proto.cpp)
 const V3 TINT[Town::KINDS][8] = {
-  {{.215f, .098f, .070f}, {.30f, .215f, .135f}, {.150f, .070f, .055f}, {.34f, .27f, .19f}, {.43f, .33f, .19f}, {.175f, .085f, .062f}, {.36f, .335f, .30f}, {.095f, .066f, .058f}},      // brick: red, tan, dark red, sand; yellow, brownstone, painted white, soot
-  {{.40f, .36f, .285f}, {.33f, .315f, .28f}, {.44f, .385f, .29f}, {.27f, .255f, .235f}, {.205f, .125f, .092f}, {.47f, .45f, .40f}, {.23f, .23f, .235f}, {.45f, .35f, .235f}},      // stone; brownstone, white, slate grey, gold
-  {{.46f, .455f, .43f}, {.40f, .375f, .32f}, {.36f, .37f, .37f}, {.43f, .40f, .36f}, {.42f, .33f, .23f}, {.36f, .42f, .40f}, {.45f, .34f, .29f}, {.40f, .405f, .30f}},      // glazed brick; buff, mint, rose, lemon
-  {{.30f, .32f, .34f}, {.20f, .23f, .26f}, {.30f, .32f, .34f}, {.24f, .27f, .28f}, {.16f, .24f, .28f}, {.38f, .39f, .39f}, {.12f, .13f, .145f}, {.22f, .29f, .26f}},
-  {{.075f, .052f, .034f}, {.05f, .045f, .042f}, {.075f, .052f, .034f}, {.06f, .05f, .04f}, {.11f, .060f, .036f}, {.04f, .042f, .046f}, {.09f, .07f, .045f}, {.05f, .05f, .045f}},
-  {{.30f, .285f, .255f}, {.36f, .345f, .315f}, {.25f, .24f, .22f}, {.33f, .30f, .26f}, {.40f, .36f, .28f}, {.22f, .225f, .23f}, {.38f, .30f, .24f}, {.30f, .32f, .29f}},
-  {{.38f, .36f, .31f}, {.155f, .20f, .20f}, {.42f, .40f, .37f}, {.20f, .115f, .085f}, {.46f, .45f, .42f}, {.10f, .125f, .15f}, {.34f, .30f, .20f}, {.13f, .17f, .125f}},
+  {{0.215f, 0.085f, 0.058f}, {0.275f, 0.185f, 0.110f}, {0.150f, 0.062f, 0.048f}, {0.270f, 0.200f, 0.130f}, {0.320f, 0.232f, 0.130f}, {0.165f, 0.080f, 0.058f}, {0.300f, 0.275f, 0.235f}, {0.090f, 0.062f, 0.054f}},      // brick: red, tan, dark red, sand; yellow, brownstone, painted white, soot
+  {{0.290f, 0.245f, 0.172f}, {0.225f, 0.204f, 0.168f}, {0.262f, 0.186f, 0.120f}, {0.180f, 0.166f, 0.148f}, {0.190f, 0.112f, 0.082f}, {0.370f, 0.345f, 0.290f}, {0.185f, 0.185f, 0.188f}, {0.360f, 0.270f, 0.170f}},      // stone; brownstone, white, slate grey, gold
+  {{0.335f, 0.318f, 0.280f}, {0.295f, 0.262f, 0.205f}, {0.245f, 0.252f, 0.250f}, {0.320f, 0.282f, 0.232f}, {0.320f, 0.245f, 0.165f}, {0.240f, 0.290f, 0.270f}, {0.330f, 0.240f, 0.200f}, {0.300f, 0.295f, 0.205f}},      // glazed brick; buff, mint, rose, lemon
+  {{0.300f, 0.320f, 0.340f}, {0.200f, 0.230f, 0.260f}, {0.300f, 0.320f, 0.340f}, {0.240f, 0.270f, 0.280f}, {0.160f, 0.240f, 0.280f}, {0.380f, 0.390f, 0.390f}, {0.120f, 0.130f, 0.145f}, {0.220f, 0.290f, 0.260f}},      // glass
+  {{0.075f, 0.052f, 0.034f}, {0.050f, 0.045f, 0.042f}, {0.075f, 0.052f, 0.034f}, {0.060f, 0.050f, 0.040f}, {0.110f, 0.060f, 0.036f}, {0.040f, 0.042f, 0.046f}, {0.090f, 0.070f, 0.045f}, {0.050f, 0.050f, 0.045f}},      // bronze
+  {{0.235f, 0.212f, 0.175f}, {0.205f, 0.132f, 0.092f}, {0.165f, 0.150f, 0.133f}, {0.250f, 0.186f, 0.126f}, {0.310f, 0.262f, 0.190f}, {0.175f, 0.178f, 0.182f}, {0.295f, 0.225f, 0.170f}, {0.235f, 0.248f, 0.220f}},      // concrete
+  {{0.330f, 0.300f, 0.235f}, {0.120f, 0.158f, 0.150f}, {0.350f, 0.325f, 0.280f}, {0.190f, 0.100f, 0.072f}, {0.380f, 0.365f, 0.325f}, {0.080f, 0.100f, 0.125f}, {0.290f, 0.248f, 0.160f}, {0.105f, 0.140f, 0.100f}},      // iron fronts: cream, green, white, red; bright white, navy, straw, bottle green
   {},
-  {{.235f, .090f, .062f}, {.33f, .225f, .135f}, {.165f, .072f, .055f}, {.40f, .30f, .18f}, {.27f, .125f, .085f}, {.115f, .070f, .058f}, {.42f, .36f, .27f}, {.29f, .16f, .10f}},      // brick between piers
-  {{.41f, .41f, .395f}, {.115f, .12f, .125f}, {.42f, .27f, .17f}, {.36f, .40f, .42f}, {.52f, .47f, .39f}, {.22f, .105f, .075f}, {.30f, .31f, .31f}, {.47f, .48f, .49f}},      // flats
-  {{.39f, .38f, .35f}, {.20f, .33f, .36f}, {.42f, .33f, .21f}, {.25f, .33f, .28f}, {.42f, .38f, .29f}, {.15f, .20f, .28f}, {.37f, .165f, .105f}, {.40f, .42f, .43f}},      // tiles: white, teal, ochre, green, cream, blue, rust, grey
-  {{.45f, .41f, .33f}, {.33f, .30f, .26f}, {.115f, .105f, .10f}, {.47f, .38f, .25f}, {.30f, .20f, .14f}, {.38f, .39f, .37f}, {.50f, .48f, .43f}, {.21f, .24f, .23f}},
-  {{.44f, .38f, .28f}, {.26f, .135f, .095f}, {.48f, .455f, .40f}, {.36f, .30f, .22f}, {.40f, .24f, .165f}, {.30f, .29f, .275f}, {.47f, .40f, .27f}, {.34f, .22f, .16f}},
-  {{.090f, .088f, .085f}, {.30f, .125f, .085f}, {.45f, .44f, .42f}, {.125f, .085f, .068f}, {.36f, .29f, .21f}, {.17f, .18f, .19f}, {.21f, .10f, .07f}, {.38f, .37f, .35f}}};      // of today: black, red, white, dark brown, clay, slate      // iron fronts: cream, green, white, red; bright white, navy, straw, bottle green
-const float BROW[Town::KINDS] = {.62f, .42f, .16f, .16f, .24f, .40f, .78f, 0, .54f, .70f, .28f, .40f, .70f, .40f};
+  {{0.215f, 0.080f, 0.055f}, {0.300f, 0.200f, 0.118f}, {0.155f, 0.066f, 0.050f}, {0.340f, 0.248f, 0.145f}, {0.250f, 0.112f, 0.076f}, {0.110f, 0.066f, 0.054f}, {0.355f, 0.295f, 0.210f}, {0.260f, 0.140f, 0.088f}},      // brick between piers
+  {{0.335f, 0.330f, 0.310f}, {0.110f, 0.114f, 0.118f}, {0.340f, 0.215f, 0.135f}, {0.290f, 0.322f, 0.335f}, {0.415f, 0.368f, 0.300f}, {0.200f, 0.095f, 0.068f}, {0.240f, 0.248f, 0.248f}, {0.380f, 0.385f, 0.390f}},      // flats
+  {{0.310f, 0.298f, 0.265f}, {0.150f, 0.240f, 0.258f}, {0.330f, 0.250f, 0.155f}, {0.190f, 0.250f, 0.210f}, {0.330f, 0.290f, 0.215f}, {0.120f, 0.160f, 0.220f}, {0.300f, 0.135f, 0.086f}, {0.315f, 0.330f, 0.335f}},      // tiles: white, teal, ochre, green, cream, blue, rust, grey
+  {{0.305f, 0.250f, 0.170f}, {0.225f, 0.145f, 0.100f}, {0.105f, 0.095f, 0.090f}, {0.335f, 0.255f, 0.155f}, {0.250f, 0.162f, 0.112f}, {0.300f, 0.305f, 0.285f}, {0.400f, 0.370f, 0.310f}, {0.175f, 0.200f, 0.190f}},      // ribs
+  {{0.300f, 0.240f, 0.155f}, {0.215f, 0.108f, 0.075f}, {0.330f, 0.288f, 0.222f}, {0.255f, 0.200f, 0.138f}, {0.330f, 0.195f, 0.130f}, {0.240f, 0.228f, 0.210f}, {0.370f, 0.305f, 0.195f}, {0.285f, 0.180f, 0.128f}},      // arches
+  {{0.090f, 0.088f, 0.085f}, {0.270f, 0.110f, 0.074f}, {0.360f, 0.345f, 0.318f}, {0.115f, 0.078f, 0.062f}, {0.300f, 0.235f, 0.165f}, {0.150f, 0.158f, 0.166f}, {0.190f, 0.090f, 0.062f}, {0.300f, 0.290f, 0.268f}},      // of today: black, red, white, dark brown, clay, slate
+  {{0.212f, 0.084f, 0.058f}, {0.290f, 0.196f, 0.114f}, {0.155f, 0.064f, 0.054f}, {0.222f, 0.112f, 0.084f}, {0.290f, 0.232f, 0.155f}, {0.158f, 0.082f, 0.060f}, {0.205f, 0.108f, 0.104f}, {0.205f, 0.195f, 0.178f}},      // tenements: red, tan, dark red, rose; sand, brownstone, plum, painted grey
+  {{0.222f, 0.096f, 0.062f}, {0.315f, 0.225f, 0.138f}, {0.172f, 0.078f, 0.055f}, {0.345f, 0.268f, 0.172f}, {0.280f, 0.152f, 0.092f}, {0.292f, 0.238f, 0.165f}, {0.240f, 0.110f, 0.074f}, {0.205f, 0.145f, 0.105f}},      // towers of flats from before the war: red, tan, dark red, buff; orange, sand, rust, brown
+};
+const float BROW[Town::KINDS] = {.62f, .42f, .16f, .16f, .24f, .40f, .78f, 0, .54f, .70f, .28f, .40f, .70f, .40f, .74f, .43f};
 string tables() { const int K = Town::KINDS; char b[200]; string n = std::to_string(K), m = std::to_string(K * 8), s = "const mediump vec3 TINT[" + m + "]=vec3[" + m + "]("; for (int k = 0; k < K; k++) for (int t = 0; t < 8; t++) { V3 c = k != Town::PLAIN ? TINT[k][t] : V3{.16f, .15f, .14f} * ((.7f + .2f * (t & 3)) * (t > 3 ? 1.75f : 1)); snprintf(b, 200, "%svec3(%.3f,%.3f,%.3f)", k + t ? "," : "", c.x, c.y, c.z); s += b; }
   s += ");\nconst highp float DEEP[" + n + "]=float[" + n + "]("; for (int k = 0; k < K; k++) { snprintf(b, 200, "%s%.3f", k ? "," : "", DEEP[k]); s += b; } s += ");\nconst highp vec4 SIGNS[" + n + "]=vec4[" + n + "]("; for (int k = 0; k < K; k++) { snprintf(b, 200, "%svec4(%.4f,%.4f,%.4f,%.4f)", k ? "," : "", SIGNS[k][0] / Town::TW, SIGNS[k][1] / Town::TW, SIGNS[k][2] / Town::TH, SIGNS[k][3] / Town::TH); s += b; } return s + ");\n"; }
 const char* const OUTS = R"(out highp vec3 vS;out highp vec3 vP;out highp vec2 vU;flat out mediump vec3 vN;flat out mediump vec4 vK;flat out highp vec3 vH;flat out mediump vec3 vT;flat out mediump vec3 vF;
@@ -46,7 +49,7 @@ mediump float trade(highp float x,highp float s){return floor(mod(floor(x)*3.+di
 #ifndef FAR
 )" ROOMIN R"(
 #endif
-mediump vec3 around(mediump vec3 r,highp float D){float a=r.x/(abs(r.x)+abs(r.z)+1e-3);a=(r.z>0.?1.-a:a-1.)*13.04;float i=floor(a),j=fract(a),h=.08+.32*fract(i*i*.3713+i*.137+.41),h2=.08+.32*fract((i+1.)*(i+1.)*.3713+(i+1.)*.137+.41);h=mix(h,h2,smoothstep(.95,1.,j));mediump vec3 s=sky(vec3(r.x,max(r.y,0.),r.z));if(r.y>.02&&D<300.){mediump vec2 dk=deck(r);s=misted(s,r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y)*smoothstep(300.,200.,D)));}      // no clouds in panes too far away to show them
+mediump vec3 around(mediump vec3 r,highp float D){float a=r.x/(abs(r.x)+abs(r.z)+1e-3);a=(r.z>0.?1.-a:a-1.)*13.04;float i=floor(a),j=fract(a),h=.08+.32*fract(i*i*.3713+i*.137+.41),h2=.08+.32*fract((i+1.)*(i+1.)*.3713+(i+1.)*.137+.41);h=mix(h,h2,smoothstep(.95,1.,j));mediump vec3 s=sky(vec3(r.x,max(r.y,0.),r.z));if(r.y>.02&&D<130.){mediump vec2 dk=deck(r);s=misted(s,r,mix(vec2(0.,1.),dk,smoothstep(.02,.2,r.y)*smoothstep(130.,80.,D)));}      // no clouds in panes too far away to show them
 s=mix(vec3(dot(s,vec3(.25,.6,.15))),s,.74);mediump vec3 b=mix(uBounce*.6+uAmb*.14,s*.40+uBounce*.16,.62);return mix(b,s,smoothstep(h-.006,h+.006,r.y));}
 void main(){highp vec3 V=vP-cameraPosition;highp float D=length(V);mediump vec3 v=V/D,n=vN,S=uSun,SC=uSunCol;int k=int(vK.x+.5);
 // what this program paints: SIDES the walls and their windows, else what lies flat, and houses of nothing but brick. PARTS: what stands out of a wall close to you
@@ -61,19 +64,19 @@ const bool flat_=false;
 const bool flat_=true;
 #endif
 mediump vec3 c,tint=vT;mediump float rail_=0.,cloth=0.,g=0.,ao=1.,self=1.,ro=.85;highp vec3 h=vec3(.5);
-highp vec2 wp=abs(vN.y)>.5?vP.xz:abs(vN.x)>.5?vP.zy:vP.xy;const mediump vec3 AV[3]=vec3[3](vec3(.21,.112,.084),vec3(.503,.449,.36),vec3(.52));int L=k==0||k==2||k==8||k==13?0:k==1||k==5||k==7||(k>8&&k<13)?1:2;mediump float panes=k==4?6.:k==1||k==3||k==8||k==10||k==11?4.:2.;bool work=k==3||k==4||k==10||k==11;
+highp vec2 wp=abs(vN.y)>.5?vP.xz:abs(vN.x)>.5?vP.zy:vP.xy;const mediump vec3 AV[3]=vec3[3](vec3(.21,.112,.084),vec3(.503,.449,.36),vec3(.52));int L=k==0||k==2||k==8||k>12?0:k==1||k==5||k==7||(k>8&&k<13)?1:2;mediump float panes=k==4?6.:k==14?3.:k==15?4.:k==1||k==3||k==8||k==10||k==11?4.:2.;bool work=k==3||k==4||k==10||k==11;
 #ifdef FAR
 const bool wear=false;
 #else
 const bool wear=true;
 #endif
-if(up){mediump vec4 q=texture(uWall,vec3(vP.xz/2.1,n.y>0.?4.:5.));mediump float z=texture(uWall,vec3(vP.xz/23.,7.)).b;c=q.rgb*(n.y>0.?(.85+.9*z):.7);if(n.y>0.){if(k==7){if(vH.z>.9&&vH.z<1.1)c=vec3(.40,.385,.355)*(.62+.40*z+.30*q.g);}      // the stone on top of a parapet
+if(up){mediump vec4 q=texture(uWall,vec3(vP.xz/2.1,n.y>0.?4.:5.));mediump float z=texture(uWall,vec3(vP.xz/23.,7.)).b;c=q.rgb*(n.y>0.?(.52+.55*z):.7);if(n.y>0.){if(k==7){if(vH.z>.9&&vH.z<1.1)c=vec3(.40,.385,.355)*(.62+.40*z+.30*q.g);}      // the stone on top of a parapet
 else{int R=int(vH.z+.5)&7;highp vec2 f2=fwidth(vP.xz);highp float f=max(max(f2.x,f2.y),.002);mediump float y=dot(q.rgb,vec3(.33)),blot=texture(uWall,vec3(vP.zx/9.3,7.)).a,w=.70+.45*z+.22*blot;
-if(R==1){highp float j=abs(fract(vP.x/1.05)-.5)*1.05;c=vec3(.33,.335,.33)*w*(1.-.35*smoothstep(.55,.75,blot))*(1.-.30*(1.-smoothstep(.010,.010+f,j))*min(1.,.02/f));}      // a white skin in strips
+if(R==1){highp float j=abs(fract(vP.x/1.05)-.5)*1.05;c=vec3(.265,.265,.255)*w*(1.-.35*smoothstep(.55,.75,blot))*(1.-.30*(1.-smoothstep(.010,.010+f,j))*min(1.,.02/f));}      // a white skin in strips
 else if(R==2){highp float j=abs(fract(vP.z/.95)-.5)*.95;c=vec3(.052,.050,.049)*w*(1.+.9*smoothstep(.5,.7,z))*(1.-.4*(1.-smoothstep(.012,.012+f,j))*min(1.,.024/f));}      // tar and felt
-else if(R==3){highp vec2 e=vP.xz/.62,g=abs(fract(e)-.5)*.62,i=floor(e);mediump float jn=max(1.-smoothstep(.007,.007+f,.31-g.x),1.-smoothstep(.007,.007+f,.31-g.y))*min(1.,.014/f);c=mix(vec3(.255,.105,.068),vec3(.225,.115,.080),fract(sin(dot(i,vec2(12.9,78.2)))*437.5))*w*(1.-.5*jn);}      // a terrace of clay tiles
-else if(R==4)c=vec3(.30,.265,.205)*w*(.55+2.6*y);      // yellow gravel
-else if(R==5)c=vec3(.205,.245,.285)*w*(.75+1.2*y);      // painted blue grey
+else if(R==3){highp vec2 e=vP.xz/.62,g=abs(fract(e)-.5)*.62,i=floor(e);mediump float jn=max(1.-smoothstep(.007,.007+f,.31-g.x),1.-smoothstep(.007,.007+f,.31-g.y))*min(1.,.014/f);c=mix(vec3(.150,.092,.070),vec3(.128,.094,.076),fract(sin(dot(i,vec2(12.9,78.2)))*437.5))*w*(1.-.5*jn);}      // a terrace of clay tiles
+else if(R==4)c=vec3(.135,.124,.108)*w*(.55+2.6*y);      // old gravel
+else if(R==5)c=vec3(.170,.180,.188)*w*(.75+1.2*y);      // painted grey
 else if(R==6){mediump float s1=texture(uWall,vec3(vP.xz/2.3,7.)).a,s2=texture(uWall,vec3(vP.zx/.61,7.)).a,s3=texture(uWall,vec3(vP.xz/.17,7.)).a;mediump vec3 t=mix(vec3(.050,.066,.030),vec3(.078,.092,.040),smoothstep(.40,.62,s2));t=mix(t,vec3(.100,.052,.036),smoothstep(.58,.70,s1)*.75);t=mix(t,vec3(.105,.092,.072),smoothstep(.62,.74,s2*.6+blot*.4)*.8);c=t*(.62+.75*s3)*(.80+.35*z);highp vec2 cell=vec2(7.,9.),g=abs(fract(vP.xz/cell)-.5)*cell,sl=abs(fract(vP.xz/.6)-.5)*.6;highp float e=min(g.x,g.y);mediump float grit=texture(uWall,vec3(vP.xz/.09,7.)).a,jt=1.-smoothstep(.008,.008+f,.3-max(sl.x,sl.y));c=mix(c,vec3(.20,.19,.175)*(.5+.9*grit),1.-smoothstep(.78+.1*s2,.84+.1*s2+f,e));c=mix(c,vec3(.27,.262,.245)*(.70+.35*blot+.15*s3)*(1.-.55*jt*min(1.,.03/f)),1.-smoothstep(.6,.6+f,e));}      // stonecrop between paths of slabs
 }}}
 else if(plain){highp vec2 f2=fwidth(wp);highp float f=max(max(f2.x,f2.y),.001);mediump float z=texture(uWall,vec3(wp/9.,7.)).b,fine_=texture(uWall,vec3(wp/1.1,7.)).a,near_=1.-smoothstep(.02,.07,f);
@@ -86,7 +89,8 @@ int m=int(-20.5-vH.y);mediump vec4 q=texture(uWall,vec3((abs(n.y)>.5?vP.xz:wp)/2
 #ifndef PARTS
 if(k==9){highp vec2 t_=fract(vU)*vec2(6.4,7.2);highp float y_=mod(t_.y,3.6);if(t_.x>.02&&t_.x<3.03&&y_>.22&&y_<1.36&&(lay<.5||lay>1.5||t_.y>3.6)){c=vec3(.030,.036,.040);g=1.;b.a=0.;ao=max(ao,.8);self=max(self,.5);rail_=smoothstep(24.,34.,D)*(y_>1.25?.9:.20);}}      // behind the railing the window goes on down to the floor; from far off the bars are a grey veil
 #endif
-if(b.a>.02){mediump float z=texture(uWall,vec3(wp/31.+vH.z*.13,7.)).b;mediump vec3 w=vec3(1.);if(wear&&D<130.)w=mix(texture(uWall,vec3(wp/(L==0?1.37:1.7),float(L))).rgb/AV[L],w,smoothstep(90.,130.,D));if(k==6)w=mix(w,vec3(.93),.82*smoothstep(.10,.32,w.r-w.b));if(L==0)w=mix(w,vec3(dot(w,vec3(.33))),k==2?.85:.35);else if(k==9||k==10){w=mix(vec3(dot(w,vec3(.33))),vec3(1.),.55);if(CLOSEBY&&k==10&&D<60.){highp vec2 j=abs(fract(vU*vec2(32.,36.)+.5)-.5)*.2,f2=fwidth(vU)*vec2(6.4,7.2);highp float f=max(max(f2.x,f2.y),.001);w*=1.-.30*(1.-smoothstep(.004,.004+f,min(j.x,j.y)))*min(1.,.012/f);}}      /* small square tiles */c=mix(c,c*1.333*tint*w*(.78+.44*z),b.a);if(L<2)ro=.9;}
+if(b.a>.02){mediump float z=texture(uWall,vec3(wp/31.+vH.z*.13,7.)).b;mediump vec3 w=vec3(1.);if(wear&&D<130.)w=mix(texture(uWall,vec3(wp/(L==0?1.37:1.7),float(L))).rgb/AV[L],w,smoothstep(90.,130.,D));if(k==6)w=mix(vec3(dot(w,vec3(.33))),vec3(.93),.80);if(L==0)w=mix(w,vec3(dot(w,vec3(.33))),k==2?.85:.35);else if(k==9||k==10){w=mix(vec3(dot(w,vec3(.33))),vec3(1.),.55);if(CLOSEBY&&k==10&&D<60.){highp vec2 j=abs(fract(vU*vec2(32.,36.)+.5)-.5)*.2,f2=fwidth(vU)*vec2(6.4,7.2);highp float f=max(max(f2.x,f2.y),.001);w*=1.-.30*(1.-smoothstep(.004,.004+f,min(j.x,j.y)))*min(1.,.012/f);}}      /* small square tiles */c=mix(c,c*1.333*tint*w*(.78+.44*z),b.a);if(L<2)ro=.9;}
+if(k==14&&g<.02&&(int(vK.y+.5)&1)==1&&vU.y>.5)c=mix(c*vec3(.34,.26,.20),c,b.a);      // on every other tenement the hoods and the cornice are of brownstone
 
 #ifndef FAR
 mediump vec2 e=(b.xy*2.-1.)*.8;if(vH.y>-10.5)n=normalize(vN+vec3(vN.z,0.,-vN.x)*e.x+vec3(0.,e.y,0.));
@@ -114,11 +118,11 @@ mediump float F=(k==3?.34:k==4?.20:.15)+.66*fr;mediump vec3 e=around(rr,D)*(.35+
 if(CLOSEBY)gl=shopin(vec2(fract(vU.x)*6.4,vU.y*7.2),vec3(dot(v,vec3(vN.z,0.,-vN.x)),v.y,-dot(v,vN)),st,li,D);
 else{mediump vec2 u=vec2(fract(vU.x),min(vU.y*2.571,1.));mediump float l=clamp(log2(fwidth(vU.x)*1024.),2.,6.);gl=textureLod(uShop,vec3(u.x,.503+.485*u.y,st),l).rgb*.95;mediump vec4 a=textureLod(uShop,vec3(u.x,.004+.492*u.y,st),l);gl=gl*(1.-a.a)+a.rgb*(1.+li*.55);}      // far off nobody sees how deep it is
 gl=gl*(uNight>.5?(h.z<.22?.10:.80):uSun.y<.4?.90:.80)*(1.-F)+e*F;}mediump float sp=max(dot(rr,S),0.);sp*=sp;sp*=sp;sp*=sp;sp*=sp;sp*=sp;sp*=sp;gl+=SC*(sp*sp*sh*self*2.5);
-mediump float dark=uNight,dusk=uSun.y<.4?1.:0.,hz=h.z,on;if(work){highp vec3 fl=dice(vec2(floor(vU.y*2.)*1.7+vH.z*11.,vH.z*2.3+vK.w*.0+4.));hz=fl.x>.62?.50+.5*h.z+.06:fl.x>.40?h.z*.80:h.z*.56;h.x=mix(h.x,fl.y,.8);h.y=mix(h.y,.5,.6);}on=max(dark*step(.52,hz),dusk*step(.80,hz));      /* offices: a floor is at work, or it has gone home */
+mediump float dark=min(1.,uNight*1.9),dusk=uSun.y<.4?1.:0.,hz=h.z,on;if(work){highp vec3 fl=dice(vec2(floor(vU.y*2.)*1.7+vH.z*11.,vH.z*2.3+vK.w*.0+4.));hz=fl.x>.62?.50+.5*h.z+.06:fl.x>.40?h.z*.80:h.z*.56;h.x=mix(h.x,fl.y,.8);h.y=mix(h.y,.5,.6);}on=max(dark*step(.52,hz),dusk*step(.80,hz));      /* offices: a floor is at work, or it has gone home */
 if(!shop){mediump float up2=fract(vU.y*2.),pow_=on*(.55+.95*h.y)*mix(.55,1.15,dark)*(work?.72:1.);mediump vec3 warm=work?mix(vec3(1.,.90,.74),vec3(.86,.95,1.),step(.45,h.x)):mix(vec3(1.,.68,.40),vec3(1.,.82,.60),h.x),mean=warm*(pow_*(.20+.26*up2));
 #ifndef FAR
-highp float px=length(vec2(dFdx(vU.x),dFdy(vU.x)))*6.4;mediump float away=smoothstep(.055,.16,px);if(away<.99&&vH.y>-10.5){mediump float W=work?6.4:3.2;highp vec2 at=vec2(fract(vU.x*6.4/W)*W,up2*3.0);mediump vec3 rm=vec3(0.);if(cloth<.99)rm=roomin(at,vec3(dot(v,vec3(vN.z,0.,-vN.x)),v.y*.84,-dot(v,vN)),W,work?8.+floor(h.y*3.99):floor(h.y*7.99),h.x>.5,on*(.62+.60*fract(h.z*9.7))*mix(.6,1.,dark),li,px,D);
-rm=mix(rm,c*(li*.8+warm*(pow_*(.75+.5*up2))),cloth)+vec3(.006)*li;gl=mix(rm*(1.-F)*(k==3?vec3(.72,.86,.90):k==4?vec3(.86,.72,.52):vec3(.90,.94,.93))+e*F+SC*(sp*sp*sh*self*2.5),gl+mean*(1.-fr),away);}else
+highp float px=length(vec2(dFdx(vU.x),dFdy(vU.x)))*6.4;mediump float lit_=max(dark,dusk*.6),away=smoothstep(.024+.030*lit_,.062+.075*lit_,px);if(away<.99&&vH.y>-10.5){mediump float W=work?6.4:3.2;highp vec2 at=vec2(fract(vU.x*6.4/W)*W,up2*3.0);mediump vec3 rm=vec3(0.);if(cloth<.99)rm=roomin(at,vec3(dot(v,vec3(vN.z,0.,-vN.x)),v.y*.84,-dot(v,vN)),W,work?8.+floor(h.y*3.99):floor(h.y*7.99),h.x>.5,on*(.62+.60*fract(h.z*9.7))*mix(.6,1.,dark),li,px,D);
+rm=mix(rm,c*(li*.8+warm*(pow_*(.75+.5*up2))),cloth)+vec3(.006)*li;gl=mix(rm*((1.-F)*mix(.50,1.,max(dark,dusk)))*(k==3?vec3(.72,.86,.90):k==4?vec3(.86,.72,.52):vec3(.90,.94,.93))+e*F+SC*(sp*sp*sh*self*2.5),gl+mean*(1.-fr),away);}else
 #endif
 gl+=mean*(1.-fr);}lit=mix(lit,gl,g);}
 frag=outc(vec4(fine(tone(through(lit,v,D,vP.y,uRV*(vP-uRC)))),1.));})";

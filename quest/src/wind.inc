@@ -5,30 +5,45 @@ void main(){vec4 s=instanceMatrix[3];float t=fract(uTime*.155+instanceMatrix[0].
 vec3 V=c-cameraPosition;float D=length(V);vec3 v=V/D,r=normalize(vec3(-v.z,1e-4,v.x)),u=cross(r,v);float R=.34+1.6*t,a=h+t*1.6;vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy;vP=c+(r*q.x+u*q.y)*R;vQ=position.xy;vF=vec2(smoothstep(0.,.12,t)*(1.-t)*(1.-t*.35)*instanceMatrix[1].w*smoothstep(.7,2.6,D)*smoothstep(75.,55.,D),h);vA=uRV*(vP-uRC);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);})";
 const char* const STEAMF = R"(in highp vec3 vP;in highp vec3 vA;in highp vec2 vQ;flat in mediump vec2 vF;)" LAMPS R"(
 void main(){highp float r=dot(vQ,vQ);highp vec2 q=vQ*2.6+vF.y*vec2(3.,5.);mediump float n=sin(q.x*1.7+sin(q.y*1.3+uTime*.7))*sin(q.y*1.9+sin(q.x*1.1-uTime*.5))*.5+sin(q.x*3.7+q.y*2.9+vF.y)*.22,a=clamp(1.-r+n*.95*(.25+r),0.,1.)*smoothstep(1.,.35,r);a=a*(.4+.6*a)*vF.x*.44;if(a<.004)discard;vec3 V=vP-cameraPosition;float D=length(V);vec3 v=V/D;mediump float th=max(dot(v,uSun),0.);th*=th;vec3 c=vec3(.80)*(uAmb*1.2+uBounce*.5+uSunCol*(.13+.42*th*th))+lamps(vP,vec3(0.,.7,0.))*.55;vec4 o=outc(vec4(fine(tone(through(c,v,D,vP.y,vA))),1.));o.a=a;frag=o;})";
-// a streak in the air, a ribbon along x. LONG: a line the wind draws in a gust; else a speck of dust, drawn as long as it seems to go while you look. uBlow: how the air goes past you (w: how hard the gust is)
-const char* const STREAKV = R"(in vec3 position;in mat4 instanceMatrix;uniform vec3 uCam;uniform vec3 uGone;uniform vec4 uBlow;uniform vec4 uAir;uniform float uTime;out highp vec2 vQ;flat out mediump float vF;
-void main(){vec4 s=instanceMatrix[3];
+// what you see of the wind, each a ribbon along x. LONG: a line a gust draws in the air, which runs ahead, turns over once and fades behind. SLIP: the air that slides past when you are fast: long soft threads all round you, never before your eyes. Else a speck of dust, drawn as long as it seems to go while you look
+// uBlow: how the air goes past you (w: how hard the gust is), uRun: how much of it has gone by
+const char* const STREAKV = R"(in vec3 position;in mat4 instanceMatrix;uniform vec3 uCam;uniform vec3 uGone;uniform vec4 uBlow;uniform vec4 uAir;uniform float uTime;uniform highp float uRun;out highp vec2 vQ;flat out mediump float vF;out mediump float vK;
 #ifdef LONG
-const vec3 B=vec3(52.,15.,52.);vec3 d=normalize(vec3(uAir.x,.0,uAir.y));float t=fract(uTime*(.20+.12*s.w)+s.w*7.),L=5.+5.*s.w;vec3 q=s.xyz*B+uGone*1.25;float k=uBlow.w*sin(t*3.1416);
+vec3 path(vec3 P,vec3 d,float x,float L,float w){float a=smoothstep(.44,.66,x)*6.2832,R=.55+.5*fract(w*3.7);vec3 e=vec3(-d.z,0.,d.x);return P+d*((x-.5)*L*2.+R*sin(a))+vec3(0.,1.,0.)*(R*(1.-cos(a))+.35*sin(x*5.+w*20.+uTime*.7))+e*(.5*sin(x*3.7+w*31.)+.22*a*(fract(w*9.1)-.5));}
+#endif
+void main(){vec4 s=instanceMatrix[3];float x=position.x;vK=1.;
+#ifdef LONG
+const vec3 B=vec3(56.,16.,56.);vec3 d=normalize(vec3(uAir.x,.0,uAir.y));float t=fract(uTime*(.16+.10*s.w)+s.w*7.),L=5.+4.*s.w;vec3 q=s.xyz*B+uGone*1.1;float k=uBlow.w;
+#elif defined(SLIP)
+vec3 d=uBlow.xyz;float v=length(d);d=v>.01?d/v:vec3(1.,0.,0.);float k=smoothstep(13.,32.,v)*(.45+.55*s.w);
 #else
 const vec3 B=vec3(15.,10.,15.);vec3 d=uBlow.xyz;float v=length(d);d=v>.01?d/v:vec3(1.,0.,0.);float L=.012+min(v*.013,.50);vec3 q=s.xyz*B+uGone+vec3(sin(uTime*.7+s.w*40.),cos(uTime*.5+s.w*60.),sin(uTime*.6+s.w*50.))*.25;float k=smoothstep(3.,14.,v)*(.35+.65*s.w);
 #endif
-vec3 o=uCam;vec3 P=o+mod(q-o,B)-B*.5,e=abs(P-o)/(B*.5);k*=1.-smoothstep(.7,1.,max(e.x,max(e.y,e.z)));float x=position.x;
+#ifdef SLIP
+vec3 e=normalize(cross(d,abs(d.y)>.92?vec3(1.,0.,0.):vec3(0.,1.,0.))),f=cross(e,d);float a=s.x*6.2832,R=1.7+3.6*s.y*s.y,L=.9+min(v*.045,2.1)*(.5+s.w),z=mod(s.z*26.+uRun,26.)-13.,w=z+x*L;
+vec3 c=uCam+(e*cos(a)+f*sin(a))*(R+.05*sin(w*1.9+s.w*50.))+(e*sin(a)-f*cos(a))*(.09*sin(w*1.3+s.w*80.)+.04*sin(w*3.1))+d*w,T=d;k*=1.-smoothstep(7.,12.,abs(z));
+#else
+vec3 o=uCam;vec3 P=o+mod(q-o,B)-B*.5,g=abs(P-o)/(B*.5);k*=1.-smoothstep(.7,1.,max(g.x,max(g.y,g.z)));
 #ifdef LONG
-float w=x*2.4+s.w*20.;vec3 c=P+d*(x*L)+vec3(0.,1.,0.)*(sin(w+uTime*.9)*.42+.25*sin(w*2.3))+vec3(-d.z,0.,d.x)*(cos(w*.8+uTime*.6)*.6),T=normalize(d*L+vec3(0.,1.,0.)*(cos(w+uTime*.9)*1.0));
+float h=x*.5+.5,H=t*1.9-.25;vK=smoothstep(H-.55,H-.12,h)*(1.-smoothstep(H,H+.10,h));vec3 c=path(P,d,h,L,s.w),T=path(P,d,h+.01,L,s.w)-c;
 #else
 vec3 c=P+d*(x*L),T=d;
 #endif
-vec3 V=c-cameraPosition;float D=length(V);vec3 u=cross(T,V/D);u/=max(length(u),.05);float W=
+#endif
+vec3 V=c-cameraPosition;float D=length(V);vec3 u=cross(normalize(T),V/D);u/=max(length(u),.05);float W=
 #ifdef LONG
-.012+D*.0007;
+.014+D*.0010;
+#elif defined(SLIP)
+.006+D*.0016;
 #else
 .0016+D*.00055;
 #endif
 c+=u*(position.y*W);vQ=position.xy;vF=k*smoothstep(.5,1.6,D);gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(c-cameraPosition),1.);})";
-const char* const STREAKF = R"(in highp vec2 vQ;flat in mediump float vF;void main(){mediump float a=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y)*vF;
+const char* const STREAKF = R"(in highp vec2 vQ;flat in mediump float vF;in mediump float vK;void main(){mediump float y=1.-vQ.y*vQ.y,a=(1.-vQ.x*vQ.x)*y*vF*vK;if(a<.004)discard;
 #ifdef LONG
-a*=.34;
+a*=.66*y;
+#elif defined(SLIP)
+a*=.50*y;
 #else
 a*=.42;
 #endif
@@ -123,7 +138,7 @@ static Shape_ pigeon() {
 template <class P, class K> void airy(World& w, vector<uint8_t>& geo, P& prog, K& keep) {
   auto grid = [&](int a, int b, float half) { vector<V3> v; vector<uint16_t> ix; for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++) { v.push_back({((float)i / a * 2 - 1) * half, ((float)j / b * 2 - 1) * half, 0}); v.push_back(Z1); } for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { const int o = j * (a + 1) + i; for (int q : {0, 1, a + 2, 0, a + 2, a + 1}) ix.push_back(o + q); } const int n = v.size() * 12, vo = keep(geo, v.data(), n), io = keep(geo, ix.data(), ix.size() * 2); Geo G{'H', io, (int)ix.size(), (int)v.size() / 2}; G.a = {{0, 3, 'f', 24, vo, n, 0}, {1, 3, 'f', 24, vo + 12, n, 0}}; w.geos.push_back(G); return (int)w.geos.size() - 1; };
   auto one = [&](const char* tag, int m, int g, bool clear, float a = 0) { if (clear) { Mat& M = w.mats[m]; M.transp = 1; M.depthW = 0; } Obj o{}; o.tag = tag; o.mat = m; o.geo = g; o.order = clear ? 0 : 1; o.inst = 2; o.ic = -1; o.whole = true; o.num = {a}; w.objs.push_back(o); };
-  const int flat1 = grid(1, 1, 1); one("steam", prog("", STEAMV, STEAMF, 2), flat1, true); one("streak", prog("#define LONG\n", STREAKV, STREAKF, 2), grid(14, 1, 1), true, 0); one("streak", prog("", STREAKV, STREAKF, 2), flat1, true, 1); one("rain", prog("", RAINV, RAINF, 2), flat1, true, 0); one("rain", prog("#define MANY\n", RAINV, RAINF, 2), flat1, true, 1); one("splash", prog("", SPLASHV, SPLASHF, 2), flat1, true); one("whirl", prog("", WHIRLV, LEAFF, 2), flat1, false); one("wash", prog("", WASHV, WASHF, 2), grid(8, 6, .5f), false);
+  const int flat1 = grid(1, 1, 1); one("steam", prog("", STEAMV, STEAMF, 2), flat1, true); one("streak", prog("#define LONG\n", STREAKV, STREAKF, 2), grid(36, 1, 1), true, 0); one("streak", prog("", STREAKV, STREAKF, 2), flat1, true, 1); one("streak", prog("#define SLIP\n", STREAKV, STREAKF, 2), grid(10, 1, 1), true, 2); one("rain", prog("", RAINV, RAINF, 2), flat1, true, 0); one("rain", prog("#define MANY\n", RAINV, RAINF, 2), flat1, true, 1); one("splash", prog("", SPLASHV, SPLASHF, 2), flat1, true); one("whirl", prog("", WHIRLV, LEAFF, 2), flat1, false); one("wash", prog("", WASHV, WASHF, 2), grid(8, 6, .5f), false);
   { const Shape_ s = pigeon(); const int Z = sizeof(U), n = s.v.size() * Z, vo = keep(geo, s.v.data(), n), io = keep(geo, s.ix.data(), s.ix.size() * 2); LOG("pigeon: %zu triangles", s.ix.size() / 3); Geo G{'H', io, (int)s.ix.size(), (int)s.v.size()}; G.a = {{0, 3, 'f', Z, vo, n, 0}, {1, 3, 'f', Z, vo + 12, n, 0}, {9, 4, 'f', Z, vo + 24, n, 0}, {10, 4, 'f', Z, vo + 40, n, 0}}; w.geos.push_back(G); one("dove", prog("", DOVEV, DOVEF, 2), w.geos.size() - 1, false); }
   { const Shape_ s = panes_(); const int Z = sizeof(U), n = s.v.size() * Z, vo = keep(geo, s.v.data(), n), io = keep(geo, s.ix.data(), s.ix.size() * 2); Geo G{'H', io, (int)s.ix.size(), (int)s.v.size()}; G.rad = 3.2f; G.a = {{0, 3, 'f', Z, vo, n, 0}, {1, 3, 'f', Z, vo + 12, n, 0}, {10, 4, 'f', Z, vo + 40, n, 0}}; w.geos.push_back(G); one("panes", prog("", PANEV, PANEF, 2), w.geos.size() - 1, true); }
 }
@@ -133,7 +148,7 @@ void Street::windy(World& w, City& c, V3 eye, V3 going, float dt) {
   // steam: only from the gratings near you, and which those are is asked seldom
   if (len(eye - steamed) > 5) { steamed = eye; vector<std::pair<float, const Put*>> near; for (auto& p : puts) if (p.k == GRATE || p.k == WORKS) if (const float d = len(p.p - eye); d < 75) near.push_back({d, &p}); std::sort(near.begin(), near.end()); M.clear(); for (size_t i = 0; i < near.size() && i < 4; i++) { const Put& p = *near[i].second; const bool x = std::fabs(std::cos(p.a)) > .5f, up = p.k == WORKS; const float sd = fract(p.p.x * .317f + p.p.z * .193f); const int n = i < 2 ? 15 : 8; for (int k = 0; k < n; k++) put({up ? .25f : x ? 2.6f : 0.f, 0, up ? .25f : x ? 0.f : 2.6f, (k + .3f * sd) / n + sd, 0, 1, 0, .65f + .35f * sd, 0, 0, 1, 0, p.p.x, p.p.y + (up ? 2.85f : 0), p.p.z, fract(sd * 9 + k * .377f)}); } w.instances(*steam, M.data(), M.size() / 16); steam->on = !M.empty(); }
   // streaks: the long ones in a gust, the short ones when enough air goes past you
-  const V3 rel = air - going; const float gust = clamp((A[2] - .42f) * 2.6f, 0, 1), v = len(rel); if (!streak[0]->count) for (int l = 0; l < 2; l++) { M.clear(); for (int k = 0; k < (l ? 44 : 9); k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*streak[l], M.data(), M.size() / 16); } streak[0]->on = gust > .02f; streak[1]->on = v > 3.2f; for (Obj* o : {streak[0], streak[1]}) if (o->on) { w.mats[o->mat].set("uGone", {blown.x, blown.y, blown.z}); w.mats[o->mat].set("uBlow", {rel.x, rel.y, rel.z, gust}); }
+  const V3 rel = air - going; const float gust = clamp((A[2] - .42f) * 2.6f, 0, 1), v = len(rel); if (!streak[0]->count) for (int l = 0; l < 3; l++) { M.clear(); for (int k = 0; k < (l == 0 ? 11 : l == 1 ? 44 : 30); k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*streak[l], M.data(), M.size() / 16); } streak[0]->on = gust > .02f; streak[1]->on = v > 3.2f; streak[2]->on = v > 13; run = std::fmod(run + v * dt, 2600.f); for (Obj* o : streak) if (o->on) { w.mats[o->mat].set("uRun", {run}); w.mats[o->mat].set("uGone", {blown.x, blown.y, blown.z}); w.mats[o->mat].set("uBlow", {rel.x, rel.y, rel.z, gust}); }
   // rain: two boxes of drops round you, a close one and a wide one, and a crown of water wherever one comes down near you
   { const float r = w.g.uRain; for (Obj* o : drops) o->on = r > .02f; splash->on = r > .02f; if (r > .02f) { const V3 v = W * (1.2f + 4.5f * A[2]) - Y1 * 8.6f, rel = v - going; fell += v * dt; for (float V3::* c : {&V3::x, &V3::y, &V3::z}) fell.*c = std::fmod(fell.*c, c == &V3::y ? 28.f : 54.f);
       if (!drops[0]->count) for (int l = 0; l < 2; l++) { M.clear(); for (int k = 0; k < (l ? 1500 : 620); k++) put({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rnd(), rnd(), rnd(), rnd()}); w.instances(*drops[l], M.data(), M.size() / 16); }
